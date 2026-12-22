@@ -1,0 +1,24 @@
+name: mpaint_studio
+description: "MPaint Studio: a sketching and painting app for phones, tablets and computers, built on the MPaint engine."
+publish_to: 'none'
+version: 0.0.1+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  # The MPaint engine. Clone the mpaint repo next to this one (see
+  # docs/TESTING.md); later this becomes a pinned pub.dev version.
+  mpaint:
+    path: ../mpaint/flutter/mpaint
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
