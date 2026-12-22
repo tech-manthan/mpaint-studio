@@ -9,7 +9,7 @@ Flutter on the [MPaint](https://github.com/tech-manthan/mpaint) engine
 
 **Status: early test build.** A canvas with pencil, ink and airbrush, pen
 pressure, eraser, undo and redo, layers with blend modes, and two-finger
-zoom and rotate. It has not yet been tested on real devices.
+zoom and rotate. Tilting the pencil shades with its side. It has not yet been tested on real devices.
 
 ## Run it
 

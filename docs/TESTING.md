@@ -88,13 +88,13 @@ engine's own timing.
 | Smoothness | No stutter while drawing or zooming; 120 Hz screens should feel as smooth as scrolling. |
 | Input to frame | Under about 8 ms on average in the timing box. This is engine time only; the screen adds its own delay on top. |
 | Pressure | Light touches draw thin and pale lines with the pencil, firm ones thick and dark. |
+| Tilt | Tilting the pencil flattens its tip, for shading with the side of it. |
 | Palm | With a stylus, a resting palm leaves no marks after the pen has touched once. |
 | Gestures | Two fingers move, zoom and rotate; a two-finger tap undoes, three fingers redo. |
 | Eraser | The eraser button, or the eraser end of a stylus, removes paint; undo brings it back. |
 | Layers | Add a layer, paint on it, change its opacity and blend mode, move it, hide it, undo each step. |
 | Big brush | The airbrush at size 300 stays smooth. |
 
-Tilt is read and sent to the engine but no brush uses it yet.
 
 To measure the real pen-to-pixel delay, film the pen tip with a phone in
 240 fps slow motion while drawing fast, and count frames between the tip and
