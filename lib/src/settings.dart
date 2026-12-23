@@ -1,0 +1,84 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// The person's choices, kept in a small file in the app's own folder.
+class AppSettings extends ChangeNotifier {
+  AppSettings._(this._file);
+
+  /// Settings that are not saved, for tests and when the folder can't be used.
+  AppSettings.memory() : _file = null;
+
+  final File? _file;
+
+  ThemeMode _theme = ThemeMode.system;
+  bool _leftHanded = false;
+  bool _penOnly = false;
+  bool _showTiming = false;
+  bool _holdToPick = true;
+  bool _onboarded = false;
+
+  ThemeMode get theme => _theme;
+  bool get leftHanded => _leftHanded;
+  bool get penOnly => _penOnly;
+  bool get showTiming => _showTiming;
+  bool get holdToPick => _holdToPick;
+  bool get onboarded => _onboarded;
+
+  set theme(ThemeMode v) => _set(() => _theme = v);
+  set leftHanded(bool v) => _set(() => _leftHanded = v);
+  set penOnly(bool v) => _set(() => _penOnly = v);
+  set showTiming(bool v) => _set(() => _showTiming = v);
+  set holdToPick(bool v) => _set(() => _holdToPick = v);
+  set onboarded(bool v) => _set(() => _onboarded = v);
+
+  static Future<AppSettings> load() async {
+    final dir = await getApplicationSupportDirectory();
+    await dir.create(recursive: true);
+    final s = AppSettings._(File('${dir.path}/settings.json'));
+    try {
+      final j = jsonDecode(await s._file!.readAsString());
+      if (j is Map<String, dynamic>) s._read(j);
+    } on Object {
+      // First run, or a damaged file: start with the defaults.
+    }
+    return s;
+  }
+
+  void _read(Map<String, dynamic> j) {
+    _theme = switch (j['theme']) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    _leftHanded = j['leftHanded'] == true;
+    _penOnly = j['penOnly'] == true;
+    _showTiming = j['showTiming'] == true;
+    _holdToPick = j['holdToPick'] != false;
+    _onboarded = j['onboarded'] == true;
+  }
+
+  Map<String, Object> toJson() => {
+    'theme': switch (_theme) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    },
+    'leftHanded': _leftHanded,
+    'penOnly': _penOnly,
+    'showTiming': _showTiming,
+    'holdToPick': _holdToPick,
+    'onboarded': _onboarded,
+  };
+
+  void _set(void Function() change) {
+    change();
+    notifyListeners();
+    final f = _file;
+    if (f != null) {
+      f.writeAsString(jsonEncode(toJson())).ignore();
+    }
+  }
+}

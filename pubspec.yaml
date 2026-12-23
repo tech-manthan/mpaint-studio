@@ -7,8 +7,10 @@ environment:
   sdk: ^3.8.0
 
 dependencies:
+  archive: ^4.8.0
   flutter:
     sdk: flutter
+  flutter_svg: ^2.6.0
   material_ui: ^1.1.0
   # The MPaint engine. Clone the mpaint repo next to this one (see
   # docs/TESTING.md); later this becomes a pinned pub.dev version.
@@ -24,3 +26,15 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Inter and Space Grotesk, both under the SIL Open Font License 1.1 (the
+  # licence files sit next to them and show in Settings > Open-source licences).
+  assets:
+    - assets/fonts/Inter-OFL.txt
+    - assets/fonts/SpaceGrotesk-OFL.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: Space Grotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk.ttf

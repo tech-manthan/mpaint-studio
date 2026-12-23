@@ -1,21 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint_studio/src/color_panel.dart';
+import 'package:mpaint_studio/src/theme.dart';
 
 void main() {
-  testWidgets('colour panel picks from the square, the hue strip and recent colours', (tester) async {
+  testWidgets('colour panel picks from the square, the hue strip, swatches and hex', (tester) async {
     var color = const Color(0xFFFF0000);
     var eyedropper = 0;
     await tester.pumpWidget(
       MaterialApp(
+        theme: studioTheme(Brightness.light),
         home: Scaffold(
-          body: Center(
+          body: SingleChildScrollView(
             child: StatefulBuilder(
-              builder: (context, setState) => ColorPanel(
+              builder: (context, setState) => ColorSheet(
                 color: color,
                 recent: const [Color(0xFF123456)],
+                palette: const [Color(0xFF00FF00)],
                 onChanged: (c) => setState(() => color = c),
                 onEyedropper: () => eyedropper++,
+                onClose: () {},
               ),
             ),
           ),
@@ -42,18 +46,17 @@ void main() {
     await tester.pump();
     expect(HSVColor.fromColor(color).hue, closeTo(120, 3));
 
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.decoration is BoxDecoration &&
-            (w.decoration! as BoxDecoration).color == const Color(0xFF123456),
-      ),
-    );
+    await tester.tap(find.bySemanticsLabel('#123456'));
     await tester.pump();
     expect(color, const Color(0xFF123456));
 
-    await tester.tap(find.byIcon(Icons.colorize));
+    // A typed hex code.
+    await tester.enterText(find.byType(TextField), '#1E6FD9');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(color, const Color(0xFF1E6FD9));
+
+    await tester.tap(find.byTooltip('Pick a colour from the drawing'));
     expect(eyedropper, 1);
   });
 }

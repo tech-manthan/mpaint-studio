@@ -1,102 +1,183 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A colour picker: a saturation and brightness square, a hue strip, the
-/// colour's hex code, recent colours and an eyedropper button.
-class ColorPanel extends StatelessWidget {
-  const ColorPanel({
+import 'theme.dart';
+import 'ui.dart';
+
+/// The colour panel: a saturation and brightness square, a hue strip, the
+/// hex code, recent colours, the palette and an eyedropper.
+class ColorSheet extends StatelessWidget {
+  const ColorSheet({
     super.key,
     required this.color,
     required this.recent,
+    required this.palette,
     required this.onChanged,
     required this.onEyedropper,
+    required this.onClose,
     this.picking = false,
   });
 
   final Color color;
-  final List<Color> recent;
+  final List<Color> recent, palette;
   final ValueChanged<Color> onChanged;
 
   /// Starts or stops picking a colour from the canvas.
   final VoidCallback onEyedropper;
+  final VoidCallback onClose;
   final bool picking;
 
   @override
   Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
     final hsv = HSVColor.fromColor(color);
-    return Material(
-      color: Colors.black.withValues(alpha: 0.8),
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: SizedBox(
-          width: 260,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 180,
-                child: _SvSquare(hsv: hsv, onChanged: (v) => onChanged(v.toColor())),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 28,
-                child: _HueStrip(hsv: hsv, onChanged: (v) => onChanged(v.toColor())),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white54),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(hex(color), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Pick a colour from the drawing',
-                    isSelected: picking,
-                    onPressed: onEyedropper,
-                    icon: const Icon(Icons.colorize),
-                  ),
-                ],
-              ),
-              if (recent.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final c in recent)
-                      GestureDetector(
-                        onTap: () => onChanged(c),
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: c,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: Colors.white24),
-                          ),
-                        ),
-                      ),
+    Widget swatches(List<Color> list) => Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final s in list)
+          Semantics(
+            button: true,
+            selected: s == color,
+            label: hex(s),
+            child: GestureDetector(
+              onTap: () => onChanged(s),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: s,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    if (s == color) ...[
+                      BoxShadow(color: c.sheet, spreadRadius: 2),
+                      BoxShadow(color: c.accent, spreadRadius: 4),
+                    ] else
+                      BoxShadow(color: c.line, spreadRadius: 1),
                   ],
                 ),
-              ],
-            ],
+              ),
+            ),
+          ),
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHead(
+          'Colour',
+          onClose: onClose,
+          trailing: [
+            ToolButton(
+              icon: 'dropper',
+              label: 'Pick a colour from the drawing',
+              size: 40,
+              selected: picking,
+              onPressed: onEyedropper,
+            ),
+          ],
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            height: 168,
+            child: _SvSquare(hsv: hsv, onChanged: (v) => onChanged(v.toColor())),
           ),
         ),
-      ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 24,
+          child: _HueStrip(hsv: hsv, onChanged: (v) => onChanged(v.toColor())),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          spacing: 10,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.line),
+              ),
+            ),
+            Expanded(
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(color: c.raise, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Text('Hex', style: TextStyle(fontSize: 13, color: c.text2)),
+                    Expanded(
+                      child: _HexField(color: color, onChanged: onChanged),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (recent.isNotEmpty) ...[const SectionLabel('Recent'), swatches(recent)],
+        const SectionLabel('Palette'),
+        swatches(palette),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Text(
+            'Tip: touch and hold the drawing to pick a colour from it.',
+            style: TextStyle(fontSize: 12, color: c.text2),
+          ),
+        ),
+      ],
     );
   }
 
   /// `#RRGGBB` for an opaque colour.
   static String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+}
+
+/// Shows the colour as hex and takes a typed one.
+class _HexField extends StatefulWidget {
+  const _HexField({required this.color, required this.onChanged});
+  final Color color;
+  final ValueChanged<Color> onChanged;
+
+  @override
+  State<_HexField> createState() => _HexFieldState();
+}
+
+class _HexFieldState extends State<_HexField> {
+  late final TextEditingController _text = TextEditingController(text: ColorSheet.hex(widget.color));
+  final _focus = FocusNode();
+
+  @override
+  void didUpdateWidget(_HexField old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && old.color != widget.color) _text.text = ColorSheet.hex(widget.color);
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _submit(String s) {
+    final v = int.tryParse(s.replaceAll('#', '').trim(), radix: 16);
+    if (v != null && s.replaceAll('#', '').trim().length == 6) widget.onChanged(Color(0xFF000000 | v));
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: _text,
+    focusNode: _focus,
+    onSubmitted: _submit,
+    decoration: const InputDecoration(border: InputBorder.none, isDense: true, hintText: '#RRGGBB'),
+    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+  );
 }
 
 class _SvSquare extends StatelessWidget {

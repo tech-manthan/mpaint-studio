@@ -90,32 +90,35 @@ Always test with `--release`: debug builds are much slower.
 
 ## 4. What to check
 
-Keep **Show timing** on (in the ⋯ menu). It shows the GPU in use and the
-engine's own timing.
+The first time the app opens it asks how you draw (pen or finger) and with
+which hand. Turn on **Show timing** in the ⋯ menu: a small box at the top
+shows the engine's own timing.
 
 | Check | Good result |
 |---|---|
 | Lag | The line stays right under the pen tip when you draw fast. Compare with Notes on iPad or Samsung Notes. |
 | Smoothness | No stutter while drawing or zooming; 120 Hz screens should feel as smooth as scrolling. |
-| Input to frame | On a real device, under about 20 ms on average on a 60 Hz screen and about 12 ms on 120 Hz. It counts from the engine getting the pen sample to the frame being handed to the screen, including **waiting for the screen**, which is shown on its own line. Emulator numbers don't count. |
+| Pen to screen | On a real device, under about 20 ms on average on a 60 Hz screen and about 12 ms on 120 Hz. Emulator numbers don't count. |
 | Pressure | Light touches draw thin and pale lines with the pencil, firm ones thick and dark. |
 | Tilt | Tilting the pencil flattens its tip, for shading with the side of it. |
 | Palm | With a stylus, a resting palm leaves no marks after the pen has touched once. |
-| Gestures | Two fingers move, zoom and rotate; a two-finger tap undoes, three fingers redo. |
+| Gestures | Two fingers move, zoom and rotate; a two-finger tap undoes, three fingers redo. A four-finger tap hides all the bars, and another brings them back. |
+| Hold to pick | Touch and hold still on the drawing for about half a second: the colour under your finger becomes the brush colour, and nothing is drawn. It can be turned off in Settings. |
+| Bars | On a phone in portrait the tools sit at the bottom and the size and opacity sliders on the side; in landscape the tools are on the left; on a tablet the tools are at the top. Nothing covers the canvas edges you need, and every button is reachable. |
+| Left hand | Settings, Hand you draw with: Left moves the sliders to the other side. |
+| Light and dark | ⋯ menu, Dark look, or Settings, Look: the whole app switches. |
+| New drawing | ⋯ menu, New drawing: pick Square, Phone wallpaper, A4 page or Wide, and a paper colour. The canvas has that size and paper. |
+| Paper | Layers panel, the ⋯ on the Paper row changes the paper colour of the drawing. It is saved with it. |
+| Brushes | Tap the brush button again for the list; the sliders button on a brush opens its settings (Stroke, Tip, Pen). Reset brings it back. |
 | Eraser | The eraser button, or the eraser end of a stylus, removes paint; undo brings it back. |
-| Layers | Add a layer, paint on it, change its opacity and blend mode, move it, hide it, undo each step. |
-| Big brush | The airbrush at size 300 stays smooth. |
-| Selection | The dashed-square button: draw a loop to select inside it. Strokes, the eraser, smudge and fill then stay inside; the bar's Clear empties it, Invert flips it, Deselect frees the whole canvas. The plus and minus buttons add or take away with the next loop. With a selection, the four-arrow button moves only what is selected, and the dashed line follows. |
-| Move layer | The four-arrow button: drag moves the selected layer, two fingers turn and resize it, Apply keeps it (undo takes it back), Cancel or undo drops it. The edges stay smooth after a turn. |
-| Fill | The bucket button, then a tap inside a closed shape, fills it with the colour; no white rim is left inside the lines. Undo removes it. Two fingers still move the canvas. |
-| Colours | The + at the end of the palette opens a full colour picker. Colours you paint with show up as recent ones. The dropper button picks a colour from the drawing; it turns itself off when you lift the pen. |
-| Brush settings | Tap the brush in use again: sliders for opacity, flow, hardness, smoothing and grain, and switches for pressure. Reset brings the brush back. |
-| Smudge | The hand button drags the paint under the brush along the stroke and blends colours; undo brings the old paint back. It should keep up with a fast stroke. |
-| Grain | Charcoal (and lightly the pencil) shows paper grain that stays fixed to the canvas, not to the pen: going over the same spot builds the colour up in the grain's tops first. |
-| Saving | Draw, close the app fully, open it again: the drawing comes back with its layers. **New drawing** and **My drawings** (⋯ menu) switch between drawings. Undo history starts fresh after reopening. |
-| Rename | Long-press a layer in the layers panel to rename it; the name survives closing the app. |
-| Export | **Share as PNG**, **JPEG** and **with layers (OpenRaster)** open the share sheet. The `.ora` file opens in Krita or MyPaint on a computer with its layers. |
-
+| Smudge | The hand button drags the paint under the brush along the stroke and blends colours; undo brings the old paint back. It should keep up with a fast stroke and carry the colour well along it. |
+| Fill | The bucket button, then a tap inside a closed shape, fills it with the colour; no white rim is left inside the lines. |
+| Colours | The colour circle at the top opens the picker: a square, a hue strip, a hex box, recent colours and a palette. The dropper there picks from the drawing. |
+| Layers | Add a layer, paint on it, change its opacity and blend mode, rename it, duplicate it, move it up and down, hide it, delete it, undo each step. |
+| Selection | The lasso button: draw a loop to select inside it. Strokes, the eraser, smudge and fill then stay inside. The bar has new, add and take away, invert, clear what is selected, deselect and Done. |
+| Move | The four-arrow button: drag moves the layer (or the selection), two fingers turn and resize it, the flip button mirrors it, Apply keeps it (undo takes it back), the cross cancels it. |
+| Saving | Draw, close the app fully, open it again: the drawing comes back with its layers. **My drawings** shows them all with small pictures. |
+| Share | ⋯ menu, Share or export: PNG, PNG without paper, JPEG, or with layers (OpenRaster, opens in Krita or MyPaint). |
 
 To measure the real pen-to-pixel delay, film the pen tip with a phone in
 240 fps slow motion while drawing fast, and count frames between the tip and

@@ -1,155 +1,317 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 
-/// The tools along the top: brushes, eraser, smudge, selection, move and
-/// fill, then undo, redo, layers and the menu.
-class StudioToolBar extends StatelessWidget {
-  const StudioToolBar({
+import 'theme.dart';
+import 'ui.dart';
+
+/// What the pen or finger does on the canvas.
+enum Tool { brush, smudge, eraser, fill, select, move }
+
+String presetIcon(BrushPreset p) => switch (p) {
+  BrushPreset.pencil => 'pencil',
+  BrushPreset.ink => 'ink',
+  BrushPreset.airbrush => 'airbrush',
+  BrushPreset.charcoal => 'charcoal',
+};
+
+String presetName(BrushPreset p) => switch (p) {
+  BrushPreset.pencil => 'Pencil',
+  BrushPreset.ink => 'Ink pen',
+  BrushPreset.airbrush => 'Airbrush',
+  BrushPreset.charcoal => 'Charcoal',
+};
+
+/// The six tools. Tapping the brush while it is in use opens the brushes.
+class ToolDock extends StatelessWidget {
+  const ToolDock({
     super.key,
-    this.twoRows = false,
+    required this.tool,
     required this.preset,
-    required this.eraser,
-    required this.smudge,
-    required this.fill,
-    required this.onFill,
-    required this.transforming,
-    required this.onTransform,
-    required this.selecting,
-    required this.onSelect,
-    this.canUndoAnyway = false,
-    required this.onPreset,
-    required this.onEraser,
-    required this.onSmudge,
-    required this.canUndo,
-    required this.canRedo,
-    required this.onUndo,
-    required this.onRedo,
-    required this.onLayers,
-    required this.onMenu,
-    required this.penOnly,
-    required this.showStats,
+    required this.onTool,
+    this.vertical = false,
+    this.size = 48,
+    this.leading = const [],
   });
-
-  /// Brushes and actions on one row, the other tools on a second (portrait).
-  final bool twoRows;
+  final Tool tool;
   final BrushPreset preset;
-  final bool eraser, smudge, fill, transforming, selecting, canUndoAnyway;
-  final ValueChanged<BrushPreset> onPreset;
-  final VoidCallback onEraser, onSmudge, onFill, onTransform, onSelect;
-  final bool canUndo, canRedo, penOnly, showStats;
-  final VoidCallback onUndo, onRedo, onLayers;
-  final ValueChanged<String> onMenu;
+  final ValueChanged<Tool> onTool;
+  final bool vertical;
+  final double size;
 
-  static const _icons = {
-    BrushPreset.pencil: Icons.edit_outlined,
-    BrushPreset.ink: Icons.brush_outlined,
-    BrushPreset.airbrush: Icons.blur_on,
-    BrushPreset.charcoal: Icons.gesture,
-  };
+  /// Shown before the tools, as the back button on the landscape rail.
+  final List<Widget> leading;
 
-  Widget _pill(List<Widget> children) => Material(
-    color: Colors.black.withValues(alpha: 0.55),
-    borderRadius: BorderRadius.circular(16),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      child: IconButtonTheme(
-        data: IconButtonThemeData(
-          style: IconButton.styleFrom(visualDensity: twoRows ? VisualDensity.compact : VisualDensity.standard),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: children),
-      ),
-    ),
-  );
-
-  List<Widget> _brushes() => [
-    for (final p in BrushPreset.values)
-      IconButton(
-        tooltip: p == preset && !eraser && !smudge && !fill ? '${p.name}: tap again for settings' : p.name,
-        isSelected: !eraser && !smudge && !fill && !selecting && p == preset,
-        onPressed: () => onPreset(p),
-        icon: Icon(_icons[p]),
-      ),
-  ];
-
-  List<Widget> _tools() => [
-    IconButton(tooltip: 'Eraser', isSelected: eraser, onPressed: onEraser, icon: const Icon(Icons.auto_fix_normal)),
-    IconButton(tooltip: 'Smudge', isSelected: smudge, onPressed: onSmudge, icon: const Icon(Icons.back_hand_outlined)),
-    IconButton(
-      tooltip: 'Select with a lasso',
-      isSelected: selecting,
-      onPressed: onSelect,
-      icon: const Icon(Icons.highlight_alt),
-    ),
-    IconButton(
-      tooltip: 'Move, turn or resize the layer or selection',
-      isSelected: transforming,
-      onPressed: onTransform,
-      icon: const Icon(Icons.open_with),
-    ),
-    IconButton(tooltip: 'Fill', isSelected: fill, onPressed: onFill, icon: const Icon(Icons.format_color_fill)),
-  ];
-
-  Widget _layersButton() => IconButton(tooltip: 'Layers', onPressed: onLayers, icon: const Icon(Icons.layers_outlined));
-
-  List<Widget> _actions() => [
-    IconButton(tooltip: 'Undo', onPressed: canUndo || canUndoAnyway ? onUndo : null, icon: const Icon(Icons.undo)),
-    IconButton(tooltip: 'Redo', onPressed: canRedo ? onRedo : null, icon: const Icon(Icons.redo)),
-    if (!twoRows) _layersButton(),
-    PopupMenuButton<String>(
-      onSelected: onMenu,
-      itemBuilder: (_) => [
-        const PopupMenuItem(value: 'fit', child: Text('Fit canvas')),
-        CheckedPopupMenuItem(value: 'pen', checked: penOnly, child: const Text('Draw with pen only')),
-        CheckedPopupMenuItem(value: 'stats', checked: showStats, child: const Text('Show timing')),
-        const PopupMenuItem(value: 'clear', child: Text('Clear layer')),
-        const PopupMenuDivider(),
-        const PopupMenuItem(value: 'new', child: Text('New drawing')),
-        const PopupMenuItem(value: 'drawings', child: Text('My drawings')),
-        const PopupMenuDivider(),
-        const PopupMenuItem(value: 'png', child: Text('Share as PNG')),
-        const PopupMenuItem(value: 'png-clear', child: Text('Share as PNG, no background')),
-        const PopupMenuItem(value: 'jpg', child: Text('Share as JPEG')),
-        const PopupMenuItem(value: 'ora', child: Text('Share with layers (OpenRaster)')),
-      ],
-    ),
+  static const _tools = [
+    (Tool.smudge, 'smudge', 'Smudge'),
+    (Tool.eraser, 'eraser', 'Eraser'),
+    (Tool.fill, 'fill', 'Fill'),
+    (Tool.select, 'lasso', 'Select with a lasso'),
+    (Tool.move, 'move', 'Move, turn or resize'),
   ];
 
   @override
+  Widget build(BuildContext context) => Pill(
+    vertical: vertical,
+    padding: EdgeInsets.all(vertical ? 4 : 6),
+    radius: 22,
+    gap: vertical ? 2 : 4,
+    children: [
+      ...leading,
+      ToolButton(
+        icon: presetIcon(preset),
+        label: tool == Tool.brush ? '${presetName(preset)}. Tap again for brushes' : presetName(preset),
+        selected: tool == Tool.brush,
+        dot: true,
+        size: size,
+        radius: 16,
+        onPressed: () => onTool(Tool.brush),
+      ),
+      for (final (t, icon, label) in _tools)
+        ToolButton(icon: icon, label: label, selected: tool == t, size: size, radius: 16, onPressed: () => onTool(t)),
+    ],
+  );
+}
+
+/// Layers, the current colour and the menu.
+class TopRightPill extends StatelessWidget {
+  const TopRightPill({
+    super.key,
+    required this.color,
+    required this.onLayers,
+    required this.onColor,
+    required this.onMore,
+    this.layersOpen = false,
+    this.colorOpen = false,
+    this.leading = const [],
+  });
+  final Color color;
+  final VoidCallback onLayers, onColor, onMore;
+  final bool layersOpen, colorOpen;
+  final List<Widget> leading;
+
+  @override
   Widget build(BuildContext context) {
-    if (twoRows) {
-      // Narrow phones: every tool in view, no sideways scrolling.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [_pill(_brushes()), const Spacer(), _pill(_actions())]),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              _pill(_tools()),
-              const Spacer(),
-              _pill([_layersButton()]),
-            ],
-          ),
-        ],
-      );
-    }
-    return Material(
-      color: Colors.black.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Row(
-          children: [
-            // Wide screens: the tools scroll sideways if they must; undo,
-            // redo, layers and the menu always stay in view.
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(children: [..._brushes(), ..._tools()]),
-              ),
+    final c = StudioColors.of(context);
+    return Pill(
+      children: [
+        ...leading,
+        ToolButton(icon: 'layers', label: 'Layers', selected: layersOpen, onPressed: onLayers),
+        ToolButton(
+          icon: 'plus',
+          label: 'Colour',
+          selected: colorOpen,
+          onPressed: onColor,
+          child: Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(color: c.sheet, spreadRadius: 2),
+                BoxShadow(color: c.line, spreadRadius: 3),
+              ],
             ),
-            ..._actions(),
-          ],
+          ),
+        ),
+        ToolButton(icon: 'more', label: 'More', onPressed: onMore),
+      ],
+    );
+  }
+}
+
+/// Back to My drawings, the drawing's name and whether it is saved.
+class TitlePill extends StatelessWidget {
+  const TitlePill({super.key, required this.title, required this.saved, required this.onBack, this.sub});
+  final String title;
+  final bool saved;
+  final VoidCallback onBack;
+  final String? sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return Pill(
+      children: [
+        ToolButton(icon: 'back', label: 'My drawings', onPressed: onBack),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 140),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 2, right: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: saved ? const Color(0xFF2A9D5C) : c.text2,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        sub ?? (saved ? 'Saved' : 'Saving…'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: c.text2),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A slider standing up, with its name above.
+class UpSlider extends StatelessWidget {
+  const UpSlider({
+    super.key,
+    required this.label,
+    required this.semantic,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.length = 130,
+  });
+  final String label, semantic;
+  final double value, min, max, length;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 4,
+    children: [
+      Text(
+        label,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StudioColors.of(context).text2),
+      ),
+      SizedBox(
+        width: 36,
+        height: length,
+        child: RotatedBox(
+          quarterTurns: 3,
+          child: Semantics(
+            label: semantic,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 6,
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// Brush size and opacity, then undo and redo, for the thumb.
+class ThumbRail extends StatelessWidget {
+  const ThumbRail({
+    super.key,
+    required this.size,
+    required this.maxSize,
+    required this.opacity,
+    required this.onSize,
+    required this.onOpacity,
+    this.onUndo,
+    this.onRedo,
+    this.showUndo = true,
+    this.lengths = (130, 96),
+    this.row = false,
+  });
+  final double size, maxSize, opacity;
+  final ValueChanged<double> onSize, onOpacity;
+  final VoidCallback? onUndo, onRedo;
+  final bool showUndo;
+  final (double, double) lengths;
+
+  /// The two sliders side by side (phone landscape).
+  final bool row;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final sliders = [
+      UpSlider(
+        label: 'Size',
+        semantic: 'Brush size',
+        value: size,
+        min: 1,
+        max: maxSize,
+        onChanged: onSize,
+        length: lengths.$1,
+      ),
+      UpSlider(
+        label: 'Opacity',
+        semantic: 'Brush opacity',
+        value: opacity,
+        min: 0.05,
+        max: 1,
+        onChanged: onOpacity,
+        length: lengths.$2,
+      ),
+    ];
+    return Pill(
+      vertical: !row,
+      radius: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+      gap: row ? 2 : 14,
+      children: [
+        ...sliders,
+        if (showUndo) ...[
+          Container(width: 28, height: 1, color: c.line),
+          ToolButton(icon: 'undo', label: 'Undo', onPressed: onUndo),
+          ToolButton(icon: 'redo', label: 'Redo', onPressed: onRedo),
+        ],
+      ],
+    );
+  }
+}
+
+/// A small label in a pill: the brush and its size, or a hint.
+class HintChip extends StatelessWidget {
+  const HintChip(this.text, {super.key, this.onTap});
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return Material(
+      color: c.bar,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 0,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: c.shadows),
+          child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ),
       ),
     );
@@ -160,154 +322,125 @@ class StudioToolBar extends StatelessWidget {
 class SelectionBar extends StatelessWidget {
   const SelectionBar({
     super.key,
-    required this.selecting,
     required this.mode,
     required this.hasSelection,
     required this.onMode,
-    required this.onAll,
     required this.onInvert,
     required this.onClear,
     required this.onDeselect,
     required this.onDone,
+    this.compact = false,
   });
-
-  final bool selecting, hasSelection;
   final SelectMode mode;
+  final bool hasSelection, compact;
   final ValueChanged<SelectMode> onMode;
-  final VoidCallback onAll, onInvert, onClear, onDeselect, onDone;
+  final VoidCallback onInvert, onClear, onDeselect, onDone;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.black.withValues(alpha: 0.75),
-    borderRadius: BorderRadius.circular(24),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: IconButtonTheme(
-          data: IconButtonThemeData(style: IconButton.styleFrom(visualDensity: VisualDensity.compact)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selecting) ...[
-                for (final (m, icon, tip) in [
-                  (SelectMode.replace, Icons.crop_square, 'New selection'),
-                  (SelectMode.add, Icons.add_box_outlined, 'Add to the selection'),
-                  (SelectMode.subtract, Icons.indeterminate_check_box_outlined, 'Take away from the selection'),
-                ])
-                  IconButton(tooltip: tip, isSelected: mode == m, onPressed: () => onMode(m), icon: Icon(icon)),
-                IconButton(tooltip: 'Select all', onPressed: onAll, icon: const Icon(Icons.select_all)),
-              ],
-              if (hasSelection) ...[
-                IconButton(tooltip: 'Invert', onPressed: onInvert, icon: const Icon(Icons.flip)),
-                IconButton(
-                  tooltip: 'Clear what is selected',
-                  onPressed: onClear,
-                  icon: const Icon(Icons.delete_outline),
-                ),
-                IconButton(tooltip: 'Deselect', onPressed: onDeselect, icon: const Icon(Icons.deselect)),
-              ],
-              if (selecting)
-                IconButton.filled(tooltip: 'Done selecting', onPressed: onDone, icon: const Icon(Icons.check)),
-            ],
+  Widget build(BuildContext context) {
+    final s = compact ? 39.0 : 44.0;
+    return Pill(
+      gap: compact ? 1 : 2,
+      children: [
+        for (final (m, icon, tip) in [
+          (SelectMode.replace, 'selnew', 'New selection'),
+          (SelectMode.add, 'seladd', 'Add to the selection'),
+          (SelectMode.subtract, 'selsub', 'Take away from the selection'),
+        ])
+          ToolButton(icon: icon, label: tip, size: s, selected: mode == m, onPressed: () => onMode(m)),
+        _Divider(margin: compact ? 1 : 4),
+        ToolButton(icon: 'invert', label: 'Invert the selection', size: s, onPressed: onInvert),
+        ToolButton(icon: 'trash', label: 'Clear what is selected', size: s, onPressed: hasSelection ? onClear : null),
+        ToolButton(icon: 'deselect', label: 'Deselect', size: s, onPressed: hasSelection ? onDeselect : null),
+        Padding(
+          padding: EdgeInsets.only(left: compact ? 2 : 4),
+          child: StudioButton('Done', onPressed: onDone, padding: compact ? 12 : 16),
+        ),
+      ],
+    );
+  }
+}
+
+/// Turn and size readout, flip, reset, cancel and apply.
+class MoveBar extends StatelessWidget {
+  const MoveBar({
+    super.key,
+    required this.transform,
+    required this.onFlip,
+    required this.onReset,
+    required this.onCancel,
+    required this.onApply,
+    this.compact = false,
+  });
+  final ViewTransform transform;
+  final VoidCallback onFlip, onReset, onCancel, onApply;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final s = compact ? 40.0 : 44.0;
+    final deg = '${(transform.rotation * 180 / math.pi).round()}°';
+    final pct = '${(transform.scale * 100).round()}%';
+    return Pill(
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 8),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(
+              fontSize: compact ? 12 : 13,
+              fontWeight: FontWeight.w600,
+              color: c.text2,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+            child: compact
+                ? Column(mainAxisSize: MainAxisSize.min, children: [Text(deg), Text(pct)])
+                : Text('$deg · $pct'),
           ),
         ),
-      ),
-    ),
+        ToolButton(icon: 'flip', label: 'Flip across', size: s, onPressed: onFlip),
+        ToolButton(icon: 'reset', label: 'Reset', size: s, onPressed: onReset),
+        ToolButton(icon: 'close', label: 'Cancel the move', size: s, onPressed: onCancel),
+        Padding(
+          padding: EdgeInsets.only(left: compact ? 2 : 4),
+          child: StudioButton('Apply', onPressed: onApply, padding: compact ? 12 : 16),
+        ),
+      ],
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider({this.margin = 4});
+  final double margin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 1,
+    height: 28,
+    margin: EdgeInsets.symmetric(horizontal: margin),
+    color: StudioColors.of(context).line,
   );
 }
 
-/// The colour swatches and the + that opens the full picker.
-class ColorPalette extends StatelessWidget {
-  const ColorPalette({
-    super.key,
-    required this.colors,
-    required this.selected,
-    required this.onPick,
-    required this.onMore,
-    this.vertical = false,
-  });
-  final bool vertical;
-  final List<Color> colors;
-  final Color selected;
-  final ValueChanged<Color> onPick;
-
-  /// Opens the full colour picker.
-  final VoidCallback onMore;
+/// The engine's timing, small, for testing.
+class TimingChip extends StatelessWidget {
+  const TimingChip({super.key, required this.stats});
+  final MPaintStats stats;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      // Every swatch and the + on one row (or column), shrunk to fit.
-      const gap = 8.0;
-      final room = (vertical ? box.maxHeight : box.maxWidth) - 20;
-      final n = colors.length + 1;
-      final side = room.isFinite ? ((room - gap * (n - 1)) / n).clamp(20.0, 32.0) : 32.0;
-      return _build(side, gap);
-    },
-  );
-
-  Widget _build(double side, double gap) => Center(
-    child: Material(
-      color: Colors.black.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(28),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Flex(
-          direction: vertical ? Axis.vertical : Axis.horizontal,
-          mainAxisSize: MainAxisSize.min,
-          spacing: gap,
-          children: [
-            for (final c in colors)
-              GestureDetector(
-                onTap: () => onPick(c),
-                child: Container(
-                  width: side,
-                  height: side,
-                  decoration: BoxDecoration(
-                    color: c,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: c == selected ? Colors.white : Colors.white24,
-                      width: c == selected ? 3 : 1,
-                    ),
-                  ),
-                ),
-              ),
-            // Any other colour: shows the current one if it isn't above.
-            Tooltip(
-              message: 'More colours',
-              child: GestureDetector(
-                onTap: onMore,
-                child: Container(
-                  width: side,
-                  height: side,
-                  decoration: BoxDecoration(
-                    color: colors.contains(selected) ? null : selected,
-                    gradient: colors.contains(selected)
-                        ? const SweepGradient(
-                            colors: [
-                              Colors.red,
-                              Colors.yellow,
-                              Colors.green,
-                              Colors.cyan,
-                              Colors.blue,
-                              Colors.purple,
-                              Colors.red,
-                            ],
-                          )
-                        : null,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colors.contains(selected) ? Colors.white24 : Colors.white,
-                      width: colors.contains(selected) ? 1 : 3,
-                    ),
-                  ),
-                  child: Icon(Icons.add, size: side * 0.56, color: Colors.white),
-                ),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: const Color(0xC717171A), borderRadius: BorderRadius.circular(10)),
+      child: Text(
+        'Pen to screen ${stats.inputToFrameMs.toStringAsFixed(1)} ms   '
+        'Frame ${stats.frameMs.toStringAsFixed(1)} ms',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
     ),

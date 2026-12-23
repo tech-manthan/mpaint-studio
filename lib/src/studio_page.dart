@@ -5,16 +5,31 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:share_plus/share_plus.dart';
 
-import 'brush_panel.dart';
 import 'color_panel.dart';
 import 'drawing_store.dart';
-import 'layers_panel.dart';
-import 'stats_overlay.dart';
+import 'gallery_page.dart';
+import 'settings.dart';
+import 'settings_page.dart';
+import 'sheets.dart';
+import 'theme.dart';
 import 'toolbars.dart';
+import 'ui.dart';
 
-/// The drawing screen: canvas, brushes, colours, eraser, undo and layers.
+/// Which panel is open over the canvas.
+enum Panel { none, brushes, brushSettings, color, layers, share }
+
+/// How the drawing screen is laid out.
+enum Form { phone, phoneLandscape, tablet }
+
+Form formOf(Size size) {
+  if (size.shortestSide >= 600) return Form.tablet;
+  return size.width > size.height ? Form.phoneLandscape : Form.phone;
+}
+
+/// The drawing screen.
 class StudioPage extends StatefulWidget {
-  const StudioPage({super.key});
+  const StudioPage({super.key, required this.settings});
+  final AppSettings settings;
 
   @override
   State<StudioPage> createState() => _StudioPageState();
@@ -32,44 +47,49 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// The file the open drawing saves to.
   File? _file;
   String _savedState = '';
+  bool _saved = true;
   Future<void>? _saving;
   Timer? _autosave;
-
-  static const _newSize = 2048;
-  static const _paper = Color(0xFFFBF8F1);
 
   BrushPreset _preset = BrushPreset.pencil;
 
   /// Each brush as the person has set it up.
   final Map<BrushPreset, BrushSettings> _brushes = {for (final p in BrushPreset.values) p: BrushSettings.preset(p)};
-  bool _showBrush = false;
-
   BrushSettings get _brush => _brushes[_preset] ?? BrushSettings.preset(_preset);
+  double get _maxSize => switch (_preset) {
+    BrushPreset.airbrush => 300,
+    BrushPreset.charcoal => 120,
+    _ => 200,
+  };
+
   Color _color = const Color(0xFF1D1D21);
-  bool _eraser = false;
-  bool _smudge = false;
-  bool _fill = false;
+  final List<Color> _recent = [];
 
-  /// Moving, turning or resizing the selected layer.
-  bool _transforming = false;
+  Tool _tool = Tool.brush;
 
-  /// Drawing lassos to select.
-  bool _selecting = false;
+  /// The tool to go back to after selecting or moving.
+  Tool _paintTool = Tool.brush;
+
   SelectMode _selectMode = SelectMode.replace;
 
   /// Outlines of what is selected, in canvas pixels, shown dashed.
   List<List<Offset>> _outlines = const [];
 
-  /// The move in progress, so the outlines can follow it.
+  /// The move in progress, so the outlines and the readout can follow it.
   ViewTransform _moveXf = ViewTransform.identity;
-  bool _showColor = false;
 
-  /// Picking a colour from the canvas instead of painting.
+  Panel _panel = Panel.none;
+  BrushPreset _settingsPreset = BrushPreset.pencil;
+  bool _showMore = false;
+
+  /// Picking a colour from the canvas with the colour panel's eyedropper.
   bool _picking = false;
-  final List<Color> _recent = [];
-  bool _penOnly = false;
-  bool _showStats = true;
-  bool _showLayers = false;
+
+  /// Hidden with a four-finger tap.
+  bool _barsHidden = false;
+
+  ViewTransform _view = ViewTransform.identity;
+
   int? _layer;
   List<MPaintLayer> _layers = const [];
   int _layersRevision = -1;
@@ -80,13 +100,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     Color(0xFF1D1D21),
     Color(0xFF6B6B70),
     Color(0xFFFFFFFF),
-    Color(0xFFD62839),
+    Color(0xFFC43D24),
     Color(0xFFF4A259),
     Color(0xFFF6D743),
     Color(0xFF2A9D5C),
     Color(0xFF1E6FD9),
     Color(0xFF7B4FD6),
+    Color(0xFF8B5A3C),
+    Color(0xFFF2B8C6),
+    Color(0xFF0F5257),
   ];
+
+  AppSettings get _settings => widget.settings;
 
   @override
   void initState() {
@@ -98,7 +123,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       return;
     }
     WidgetsBinding.instance.addObserver(this);
+    _settings.addListener(_onSettings);
     unawaited(_start());
+  }
+
+  void _onSettings() {
+    if (mounted) setState(() {});
   }
 
   /// Opens the drawing from last time, or starts a new one.
@@ -125,11 +155,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     if (canvas != null) {
       _useCanvas(canvas, last);
     } else {
-      _useCanvas(engine.newCanvas(width: _newSize, height: _newSize, background: _paper), _store?.newDrawing());
+      _useCanvas(_newCanvas(const NewDrawingSpec(2048, 2048, StudioColors.paper)), _store?.newDrawing());
     }
     _poll = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
     _autosave = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_save()));
   }
+
+  MPaintCanvas _newCanvas(NewDrawingSpec spec) =>
+      _engine!.newCanvas(width: spec.width, height: spec.height, background: spec.paper);
 
   /// Shows [canvas], saving to [file], and frees the canvas shown before.
   void _useCanvas(MPaintCanvas canvas, File? file) {
@@ -139,13 +172,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _file = file;
       _viewKey = GlobalKey<MPaintCanvasViewState>();
       _layer = null;
-      _transforming = false;
-      _selecting = false;
+      _tool = _paintTool;
       _outlines = const [];
+      _panel = Panel.none;
+      _showMore = false;
       _layersRevision = -1;
       _stats = null;
     });
     _savedState = _stateOf(canvas);
+    _saved = true;
     _applyBrush();
     canvas.color = _color;
     _refreshLayers();
@@ -161,7 +196,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Changes whenever there is something new to save.
   String _stateOf(MPaintCanvas c) {
     final s = c.stats;
-    return '${s.dabs}/${s.undoSteps}/${s.redoSteps}/${s.layersRevision}';
+    return '${s.dabs}/${s.undoSteps}/${s.redoSteps}/${s.layersRevision}/${c.background.toARGB32()}';
   }
 
   /// Saves the open drawing if it changed. Runs one save at a time.
@@ -198,12 +233,23 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _newDrawing() async {
-    final engine = _engine;
-    if (engine == null) return;
+  Future<void> _startNew(NewDrawingSpec spec) async {
+    if (_engine == null) return;
     await _save();
     if (!mounted) return;
-    _useCanvas(engine.newCanvas(width: _newSize, height: _newSize, background: _paper), _store?.newDrawing());
+    _useCanvas(_newCanvas(spec), _store?.newDrawing());
+  }
+
+  Future<void> _newDrawing() async {
+    _closeAll();
+    final spec = await showModalBottomSheet<NewDrawingSpec>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: StudioColors.of(context).sheet,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (_) => const NewDrawingSheet(),
+    );
+    if (spec != null) await _startNew(spec);
   }
 
   Future<void> _openDrawing(File file) async {
@@ -222,28 +268,51 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _showDrawings() async {
+  Future<void> _showGallery() async {
     final store = _store;
     if (store == null) return;
+    _closeAll();
+    _endTransform(apply: true);
     await _save();
-    final list = await store.list();
     if (!mounted) return;
-    final picked = await showModalBottomSheet<File>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => _DrawingsSheet(entries: list, open: _file),
+    final result = await Navigator.push<GalleryResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GalleryPage(store: store, current: _file, onSettings: _showSettings),
+      ),
     );
-    if (picked != null) await _openDrawing(picked);
+    switch (result) {
+      case OpenDrawing(:final file):
+        await _openDrawing(file);
+      case StartDrawing(:final spec):
+        await _startNew(spec);
+      case null:
+    }
   }
 
-  /// Saves a copy as [extension] in the Exports folder and opens the share
-  /// sheet, so the person can send it or save it where they like.
-  Future<void> _export(String extension, {bool transparent = false}) async {
+  void _showSettings() {
+    _closeAll();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SettingsPage(settings: _settings, engineAdapter: _engine?.adapterName),
+      ),
+    );
+  }
+
+  /// Saves a copy in the Exports folder and opens the share sheet, so the
+  /// person can send it or save it where they like.
+  Future<void> _export(ShareFormat format) async {
     final c = _canvas, store = _store, f = _file;
     if (c == null || store == null || f == null) return;
-    final out = store.exportFile(f, extension);
+    final ext = switch (format) {
+      ShareFormat.png || ShareFormat.pngClear => 'png',
+      ShareFormat.jpeg => 'jpg',
+      ShareFormat.ora => 'ora',
+    };
+    final out = store.exportFile(f, ext);
     try {
-      await c.save(out.path, transparent: transparent);
+      await c.save(out.path, transparent: format == ShareFormat.pngClear);
     } on MPaintException catch (e) {
       _toast('Couldn\'t export: ${e.message}');
       return;
@@ -258,6 +327,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _settings.removeListener(_onSettings);
     _poll?.cancel();
     _autosave?.cancel();
     _canvas?.dispose();
@@ -269,7 +339,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final c = _canvas;
     if (c == null || !mounted) return;
     final s = c.stats;
-    setState(() => _stats = s);
+    final saved = _saving == null && _stateOf(c) == _savedState;
+    setState(() {
+      _stats = s;
+      _saved = saved;
+    });
     if (s.layersRevision != _layersRevision) {
       _layersRevision = s.layersRevision;
       _refreshLayers();
@@ -290,28 +364,65 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _applyBrush() {
     final brush = _brush;
-    // Smudging uses the brush's shape with a soft edge and a steady pull,
-    // whatever the brush's own flow is.
-    // A strong pull and dabs a little further apart carry the paint most of
-    // the way along the drag, with about a third fewer GPU passes.
+    // Smudging uses the brush's shape with a soft edge and a strong pull,
+    // with dabs a little further apart: it carries the paint most of the way
+    // along the drag, with about a third fewer GPU passes.
     _canvas?.setBrush(
-      _smudge
+      _tool == Tool.smudge
           ? brush.copyWith(flow: 0.9, hardness: 0.3, grain: 0, spacing: brush.spacing < 0.12 ? 0.12 : brush.spacing)
           : brush,
     );
   }
 
-  void _pickPreset(BrushPreset p) {
-    _endTransform(apply: true);
+  void _closeAll() {
+    if (_panel == Panel.none && !_showMore && !_picking) return;
     setState(() {
-      _selecting = false;
-      // Tapping the brush already in use opens its settings.
-      _showBrush = p == _preset && !_eraser && !_smudge && !_fill ? !_showBrush : false;
-      _preset = p;
-      _eraser = false;
-      _smudge = false;
-      _fill = false;
+      _panel = Panel.none;
+      _showMore = false;
+      _picking = false;
     });
+  }
+
+  void _openPanel(Panel p) {
+    setState(() {
+      _panel = _panel == p ? Panel.none : p;
+      _showMore = false;
+      _picking = false;
+    });
+  }
+
+  void _pickTool(Tool t) {
+    if (t == Tool.brush && _tool == Tool.brush) {
+      _openPanel(Panel.brushes);
+      return;
+    }
+    if (_tool == Tool.move && t != Tool.move) _endTransform(apply: true);
+    if (t == Tool.move) {
+      _startTransform();
+      return;
+    }
+    setState(() {
+      _tool = t;
+      if (t != Tool.select) _paintTool = t;
+      _panel = Panel.none;
+      _showMore = false;
+      _picking = false;
+    });
+    _applyBrush();
+  }
+
+  void _pickPreset(BrushPreset p) {
+    setState(() {
+      _preset = p;
+      _tool = Tool.brush;
+      _paintTool = Tool.brush;
+      _panel = Panel.none;
+    });
+    _applyBrush();
+  }
+
+  void _setBrush(BrushSettings b, [BrushPreset? p]) {
+    setState(() => _brushes[p ?? _preset] = b);
     _applyBrush();
   }
 
@@ -319,8 +430,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     setState(() {
       _color = c;
       // A new colour is for painting or filling, not erasing or smudging.
-      _eraser = false;
-      _smudge = false;
+      if (_tool == Tool.eraser || _tool == Tool.smudge) {
+        _tool = Tool.brush;
+        _paintTool = Tool.brush;
+      }
     });
     _canvas?.color = c;
     _applyBrush();
@@ -328,63 +441,53 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// Remembers a colour once it has been used in a stroke.
   void _rememberColor() {
-    if (_eraser || _smudge || _recent.firstOrNull == _color) return;
+    if (_tool != Tool.brush && _tool != Tool.fill) return;
+    if (_recent.firstOrNull == _color) return;
     setState(() {
       _recent.remove(_color);
       _recent.insert(0, _color);
-      if (_recent.length > 16) _recent.removeLast();
+      if (_recent.length > 12) _recent.removeLast();
     });
-  }
-
-  void _toggleSmudge() {
-    _endTransform(apply: true);
-    setState(() {
-      _selecting = false;
-      _smudge = !_smudge;
-      _eraser = false;
-      _fill = false;
-    });
-    _applyBrush();
   }
 
   void _startTransform() {
     final c = _canvas;
-    if (c == null || _transforming) return;
+    if (c == null || _tool == Tool.move) return;
     c.beginTransform(layer: _layer);
     setState(() {
-      _transforming = true;
-      _selecting = false;
+      _tool = Tool.move;
       _moveXf = ViewTransform.identity;
-      _showBrush = false;
-      _showColor = false;
-      _showLayers = false;
+      _panel = Panel.none;
+      _showMore = false;
       _picking = false;
     });
   }
 
   void _endTransform({required bool apply}) {
-    if (!_transforming) return;
+    if (_tool != Tool.move) return;
     _canvas?.endTransform(apply: apply);
     setState(() {
-      _transforming = false;
+      _tool = _paintTool;
       // A moved selection stays selected where it went.
       if (apply) _outlines = _movedOutlines();
       _moveXf = ViewTransform.identity;
     });
+    _applyBrush();
   }
 
   List<List<Offset>> _movedOutlines() => [
     for (final o in _outlines) [for (final p in o) _moveXf.apply(p)],
   ];
 
-  void _toggleSelecting() {
-    _endTransform(apply: true);
-    setState(() {
-      _selecting = !_selecting;
-      _fill = false;
-      _picking = false;
-      _showBrush = false;
-    });
+  /// Flips what is being moved across its middle.
+  void _flip() {
+    final c = _canvas, view = _viewKey.currentState;
+    if (c == null || view == null) return;
+    final b = c.selectionBounds;
+    final mid = b?.center ?? Offset(c.width / 2, c.height / 2);
+    final now = view.layerTransform;
+    final m = now.apply(mid);
+    view.setLayerTransform(now.then(ViewTransform(-1, 0, 0, 1, 2 * m.dx, 0)));
   }
 
   void _lasso(List<Offset> outline) {
@@ -419,6 +522,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         ..._outlines,
         [Offset.zero, Offset(w, 0), Offset(w, h), Offset(0, h)],
       ];
+      _selectMode = SelectMode.add;
     });
   }
 
@@ -430,333 +534,472 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     });
   }
 
-  void _toggleFill() {
-    setState(() {
-      _fill = !_fill;
-      _eraser = false;
-      _smudge = false;
-    });
-    _applyBrush();
+  void _undo() {
+    if (_tool == Tool.move) {
+      _endTransform(apply: false);
+    } else {
+      _canvas?.undo();
+    }
   }
+
+  String get _title {
+    final f = _file;
+    return f == null ? 'Drawing' : DrawingEntry(f, DateTime(0)).name;
+  }
+
+  String get _chip => '${presetName(_preset)} · ${_brush.radius.round()} px';
 
   @override
   Widget build(BuildContext context) {
     final canvas = _canvas;
+    final c = StudioColors.of(context);
     if (canvas == null) {
       return Scaffold(
+        backgroundColor: c.desk,
         body: Center(
           child: _error == null
-              ? const CircularProgressIndicator()
+              ? CircularProgressIndicator(color: c.accent)
               : Padding(padding: const EdgeInsets.all(24), child: Text('MPaint could not start.\n$_error')),
         ),
       );
     }
-    final pad = MediaQuery.paddingOf(context);
     final size = MediaQuery.sizeOf(context);
-    // In landscape the colours go down the right side, to leave the most
-    // height for the canvas.
-    final wide = size.width > size.height;
-    // Keep the fitted canvas clear of the toolbars, so strokes can start
-    // anywhere on it.
-    // In portrait the tools take a second row under the top bar.
-    final below = pad.top + (wide ? 64 : 112);
-    final fitPadding = EdgeInsets.fromLTRB(
-      pad.left + 64,
-      below,
-      pad.right + (wide ? 64 : 12),
-      pad.bottom + (wide ? 12 : 64),
-    );
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: MPaintCanvasView(
-              key: _viewKey,
-              canvas: canvas,
-              layer: _layer,
-              penOnly: _penOnly,
-              eraser: _eraser,
-              smudge: _smudge,
-              onPick: _picking ? _setColor : null,
-              onTapCanvas: _fill && !_picking && !_transforming && !_selecting
-                  ? (p) => canvas.fill(p, layer: _layer)
-                  : null,
-              transformLayer: _transforming,
-              onLayerTransform: (t) {
-                if (_outlines.isNotEmpty) setState(() => _moveXf = t);
-              },
-              onLasso: _selecting && !_transforming && !_picking ? _lasso : null,
-              selectionOutlines: _transforming ? _movedOutlines() : _outlines,
-              onPickEnd: () => setState(() => _picking = false),
-              onStrokeEnd: _rememberColor,
-              deskColor: const Color(0xFF26262B),
-              fitPadding: fitPadding,
-            ),
-          ),
-          Positioned(
-            left: 12,
-            right: 12,
-            top: pad.top + 8,
-            child: StudioToolBar(
-              twoRows: !wide,
-              preset: _preset,
-              eraser: _eraser,
-              smudge: _smudge,
-              fill: _fill,
-              onFill: () {
-                _endTransform(apply: true);
-                setState(() => _selecting = false);
-                _toggleFill();
-              },
-              selecting: _selecting,
-              onSelect: _toggleSelecting,
-              transforming: _transforming,
-              onTransform: _startTransform,
-              onPreset: _pickPreset,
-              onEraser: () {
-                _endTransform(apply: true);
-                setState(() {
-                  _selecting = false;
-                  _eraser = !_eraser;
-                  _smudge = false;
-                  _fill = false;
-                });
-                _applyBrush();
-              },
-              onSmudge: _toggleSmudge,
-              canUndo: _stats?.canUndo ?? false,
-              canRedo: _stats?.canRedo ?? false,
-              // Undo while moving a layer cancels the move.
-              onUndo: () => _transforming ? _endTransform(apply: false) : canvas.undo(),
-              canUndoAnyway: _transforming,
-              onRedo: canvas.redo,
-              onLayers: () {
-                _endTransform(apply: true);
-                setState(() => _showLayers = !_showLayers);
-              },
-              onMenu: (v) => setState(() {
-                switch (v) {
-                  case 'fit':
-                    _viewKey.currentState?.fit();
-                  case 'pen':
-                    _penOnly = !_penOnly;
-                  case 'stats':
-                    _showStats = !_showStats;
-                  case 'clear':
-                    if (_layer != null) canvas.clearLayer(_layer);
-                  case 'new':
-                    unawaited(_newDrawing());
-                  case 'drawings':
-                    unawaited(_showDrawings());
-                  case 'png':
-                    unawaited(_export('png'));
-                  case 'png-clear':
-                    unawaited(_export('png', transparent: true));
-                  case 'jpg':
-                    unawaited(_export('jpg'));
-                  case 'ora':
-                    unawaited(_export('ora'));
-                }
-              }),
-              penOnly: _penOnly,
-              showStats: _showStats,
-            ),
-          ),
-          Positioned(
-            left: pad.left + 12,
-            top: below + 12,
-            bottom: pad.bottom + (wide ? 12 : 90),
-            child: _SizeSlider(
-              value: _brush.radius,
-              max: switch (_preset) {
-                BrushPreset.airbrush => 300,
-                BrushPreset.charcoal => 120,
-                _ => 80,
-              },
-              onChanged: (v) {
-                setState(() => _brushes[_preset] = _brush.copyWith(radius: v));
-                _applyBrush();
-              },
-            ),
-          ),
-          Positioned(
-            left: wide ? null : 12,
-            right: pad.right + 12,
-            top: wide ? below + 12 : null,
-            bottom: pad.bottom + 12,
-            child: ColorPalette(
-              vertical: wide,
-              colors: palette,
-              selected: _color,
-              onPick: _setColor,
-              onMore: () => setState(() {
-                _showColor = !_showColor;
-                _picking = false;
-              }),
-            ),
-          ),
-          if (_showColor)
-            Positioned(
-              right: pad.right + (wide ? 64 : 12),
-              bottom: wide ? null : pad.bottom + 100,
-              top: wide ? below + 12 : null,
-              child: ColorPanel(
-                color: _color,
-                recent: _recent,
-                picking: _picking,
-                onChanged: _setColor,
-                onEyedropper: () => setState(() => _picking = !_picking),
-              ),
-            ),
-          if (_transforming)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: pad.bottom + (wide ? 16 : 96),
-              child: Center(
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.75),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('Drag to move, pinch to turn and resize', style: TextStyle(fontSize: 12)),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextButton(onPressed: () => _endTransform(apply: false), child: const Text('Cancel')),
-                            const SizedBox(width: 8),
-                            FilledButton(onPressed: () => _endTransform(apply: true), child: const Text('Apply')),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (!_transforming && (_selecting || _outlines.isNotEmpty))
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: pad.bottom + (wide ? 16 : 96),
-              child: Center(
-                child: SelectionBar(
-                  selecting: _selecting,
-                  mode: _selectMode,
-                  hasSelection: _outlines.isNotEmpty,
-                  onMode: (m) => setState(() => _selectMode = m),
-                  onAll: () {
-                    canvas.selectAll();
-                    final (w, h) = (canvas.width.toDouble(), canvas.height.toDouble());
-                    setState(() {
-                      _outlines = [
-                        [Offset.zero, Offset(w, 0), Offset(w, h), Offset(0, h)],
-                      ];
-                      _selectMode = SelectMode.add;
-                    });
-                  },
-                  onInvert: _invertSelection,
-                  onClear: () => canvas.clearSelected(layer: _layer),
-                  onDeselect: _deselect,
-                  onDone: () => setState(() => _selecting = false),
-                ),
-              ),
-            ),
-          if (_showBrush)
-            Positioned(
-              left: pad.left + 64,
-              top: below + 12,
-              child: BrushPanel(
-                preset: _preset,
-                brush: _brush,
-                onChanged: (b) {
-                  setState(() => _brushes[_preset] = b);
-                  _applyBrush();
-                },
-              ),
-            ),
-          if (_showLayers)
-            Positioned(
-              right: 12,
-              top: below + 12,
-              child: LayersPanel(
-                canvas: canvas,
-                layers: _layers,
-                selected: _layer,
-                onSelect: (id) => setState(() => _layer = id),
-                onRename: (id, name) => canvas.renameLayer(id, name),
-              ),
-            ),
-          // Top right, under the tools: clear of the palette and the bars
-          // at the bottom. Hidden while a panel uses that corner.
-          if (_showStats && _stats != null && !_showLayers && !(_showColor && wide))
-            Positioned(
-              right: pad.right + (wide ? 64 : 12),
-              top: below + 12,
-              child: StatsOverlay(stats: _stats!, adapter: _engine?.adapterName ?? ''),
-            ),
-        ],
+    final pad = MediaQuery.paddingOf(context);
+    final form = formOf(size);
+    final left = _settings.leftHanded;
+    final bars = !_barsHidden;
+    final moving = _tool == Tool.move;
+    final selecting = _tool == Tool.select;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    // Keep the fitted canvas clear of the bars, so strokes can start anywhere
+    // on it.
+    final fit = switch (form) {
+      Form.phone => EdgeInsets.fromLTRB(
+        pad.left + (left ? 12 : 76),
+        pad.top + 70,
+        pad.right + (left ? 76 : 12),
+        pad.bottom + 140,
       ),
+      Form.phoneLandscape => EdgeInsets.fromLTRB(pad.left + 76, pad.top + 12, pad.right + 76, pad.bottom + 12),
+      Form.tablet => EdgeInsets.fromLTRB(pad.left + 90, pad.top + 90, pad.right + 90, pad.bottom + 60),
+    };
+
+    final view = MPaintCanvasView(
+      key: _viewKey,
+      canvas: canvas,
+      layer: _layer,
+      penOnly: _settings.penOnly,
+      eraser: _tool == Tool.eraser,
+      smudge: _tool == Tool.smudge,
+      onPick: _picking ? _setColor : null,
+      onPickEnd: () => setState(() => _picking = false),
+      onHoldPick: _settings.holdToPick && !moving && !selecting ? _setColor : null,
+      onTapCanvas: _tool == Tool.fill && !_picking
+          ? (p) {
+              canvas.fill(p, layer: _layer);
+              _rememberColor();
+            }
+          : null,
+      transformLayer: moving,
+      onLayerTransform: (t) => setState(() => _moveXf = t),
+      onLasso: selecting && !_picking ? _lasso : null,
+      selectionOutlines: moving ? _movedOutlines() : _outlines,
+      onFourFingerTap: () => setState(() => _barsHidden = !_barsHidden),
+      onStrokeEnd: _rememberColor,
+      onViewChanged: (t) {
+        if (form == Form.tablet) setState(() => _view = t);
+      },
+      deskColor: c.desk,
+      fitPadding: fit,
+    );
+
+    final dock = ToolDock(tool: _tool, preset: _preset, onTool: _pickTool);
+    final rightPill = TopRightPill(
+      color: _color,
+      layersOpen: _panel == Panel.layers,
+      colorOpen: _panel == Panel.color,
+      onLayers: () => _openPanel(Panel.layers),
+      onColor: () => _openPanel(Panel.color),
+      onMore: () => setState(() {
+        _showMore = !_showMore;
+        _panel = Panel.none;
+      }),
+      leading: [
+        if (form == Form.tablet)
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _openPanel(Panel.brushes),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              child: Text(_chip, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+          ),
+      ],
+    );
+    final title = TitlePill(
+      title: _title,
+      saved: _saved,
+      onBack: _showGallery,
+      sub: form == Form.tablet ? '${_saved ? 'Saved' : 'Saving…'} · ${canvas.width} × ${canvas.height}' : null,
+    );
+    final rail = ThumbRail(
+      size: _brush.radius,
+      maxSize: _maxSize,
+      opacity: _brush.opacity,
+      onSize: (v) => _setBrush(_brush.copyWith(radius: v)),
+      onOpacity: (v) => _setBrush(_brush.copyWith(opacity: v)),
+      onUndo: (_stats?.canUndo ?? false) || moving ? _undo : null,
+      onRedo: (_stats?.canRedo ?? false) ? canvas.redo : null,
+      showUndo: form != Form.phoneLandscape,
+      row: form == Form.phoneLandscape,
+      lengths: switch (form) {
+        Form.tablet => (170, 130),
+        Form.phoneLandscape => (150, 150),
+        Form.phone => (size.height < 700 ? 100 : 130, size.height < 700 ? 76 : 96),
+      },
+    );
+    final selBar = SelectionBar(
+      mode: _selectMode,
+      hasSelection: _outlines.isNotEmpty,
+      compact: size.width < 420,
+      onMode: (m) => setState(() => _selectMode = m),
+      onInvert: _invertSelection,
+      onClear: () => canvas.clearSelected(layer: _layer),
+      onDeselect: _deselect,
+      onDone: () => _pickTool(_paintTool),
+    );
+    final moveBar = MoveBar(
+      transform: _moveXf,
+      compact: size.width < 430,
+      onFlip: _flip,
+      onReset: () => _viewKey.currentState?.setLayerTransform(ViewTransform.identity),
+      onCancel: () => _endTransform(apply: false),
+      onApply: () => _endTransform(apply: true),
+    );
+    final hint = moving
+        ? 'Drag to move · pinch to turn and resize'
+        : selecting
+        ? 'Draw around what you want to select'
+        : null;
+    final timing = _settings.showTiming && _stats != null ? TimingChip(stats: _stats!) : null;
+
+    Widget at({double? l, double? t, double? r, double? b, required Widget child}) =>
+        Positioned(left: l, top: t, right: r, bottom: b, child: child);
+    Widget centered({double? t, double? b, required Widget child}) => Positioned(
+      left: 0,
+      right: 0,
+      top: t,
+      bottom: b,
+      child: Center(child: child),
+    );
+    final top = pad.top + 12;
+    final children = <Widget>[Positioned.fill(child: view)];
+    if (bars) {
+      switch (form) {
+        case Form.phone:
+          children.addAll([
+            at(l: pad.left + 12, t: top, child: title),
+            at(r: pad.right + 12, t: top, child: rightPill),
+            Positioned(
+              left: left ? null : pad.left + 12,
+              right: left ? pad.right + 12 : null,
+              top: pad.top + 70,
+              bottom: pad.bottom + 140,
+              child: Center(child: rail),
+            ),
+            if (hint != null) centered(t: pad.top + 72, child: HintChip(hint)),
+            if (timing != null && hint == null) at(r: pad.right + 14, t: pad.top + 72, child: timing),
+            if (moving)
+              centered(b: pad.bottom + 22, child: moveBar)
+            else if (selecting)
+              centered(b: pad.bottom + 22, child: selBar)
+            else ...[
+              centered(
+                b: pad.bottom + 92,
+                child: HintChip(_chip, onTap: () => _openPanel(Panel.brushes)),
+              ),
+              centered(b: pad.bottom + 22, child: dock),
+            ],
+          ]);
+        case Form.phoneLandscape:
+          final toolRail = ToolDock(
+            tool: _tool,
+            preset: _preset,
+            onTool: _pickTool,
+            vertical: true,
+            size: 44,
+            leading: [ToolButton(icon: 'back', label: 'My drawings', onPressed: _showGallery)],
+          );
+          final undo = Pill(
+            children: [
+              ToolButton(icon: 'undo', label: 'Undo', onPressed: rail.onUndo),
+              ToolButton(icon: 'redo', label: 'Redo', onPressed: rail.onRedo),
+            ],
+          );
+          children.addAll([
+            Positioned(
+              left: left ? null : pad.left + 12,
+              right: left ? pad.right + 12 : null,
+              top: 0,
+              bottom: 0,
+              child: Center(child: toolRail),
+            ),
+            centered(t: top, child: HintChip(hint ?? '$_title · $_chip')),
+            at(l: left ? pad.left + 12 : null, r: left ? null : pad.right + 12, t: top, child: rightPill),
+            if (!moving && !selecting) ...[
+              at(l: left ? pad.left + 12 : null, r: left ? null : pad.right + 12, t: pad.top + 74, child: rail),
+              at(l: left ? pad.left + 12 : null, r: left ? null : pad.right + 12, b: pad.bottom + 12, child: undo),
+            ],
+            if (timing != null) at(l: pad.left + 80, b: pad.bottom + 12, child: timing),
+            if (moving) centered(b: pad.bottom + 12, child: moveBar),
+            if (selecting) centered(b: pad.bottom + 12, child: selBar),
+          ]);
+        case Form.tablet:
+          children.addAll([
+            at(l: pad.left + 16, t: pad.top + 16, child: title),
+            at(r: pad.right + 16, t: pad.top + 16, child: rightPill),
+            if (hint != null)
+              centered(t: pad.top + 22, child: HintChip(hint))
+            else
+              centered(t: pad.top + 14, child: dock),
+            Positioned(
+              left: left ? null : pad.left + 16,
+              right: left ? pad.right + 16 : null,
+              top: 0,
+              bottom: 0,
+              child: Center(child: rail),
+            ),
+            at(
+              l: pad.left + 16,
+              b: pad.bottom + 16,
+              child: HintChip(
+                '${(_view.scale * 100).round()}% · ${(_view.rotation * 180 / 3.14159265).round()}°',
+                onTap: () => _viewKey.currentState?.fit(),
+              ),
+            ),
+            if (timing != null) at(l: pad.left + 16, t: pad.top + 84, child: timing),
+            if (moving) centered(b: pad.bottom + 20, child: moveBar),
+            if (selecting) centered(b: pad.bottom + 20, child: selBar),
+          ]);
+      }
+    }
+
+    // Panels.
+    final panelBody = switch (_panel) {
+      Panel.none => null,
+      Panel.brushes => BrushesSheet(
+        preset: _preset,
+        onPick: _pickPreset,
+        onSettings: (p) => setState(() {
+          _settingsPreset = p;
+          _panel = Panel.brushSettings;
+        }),
+        onClose: _closeAll,
+      ),
+      Panel.brushSettings => BrushSettingsSheet(
+        preset: _settingsPreset,
+        brush: _brushes[_settingsPreset] ?? BrushSettings.preset(_settingsPreset),
+        maxSize: _maxSize,
+        onChanged: (b) => _setBrush(b, _settingsPreset),
+        onBack: () => setState(() => _panel = Panel.brushes),
+        onClose: _closeAll,
+      ),
+      Panel.color => ColorSheet(
+        color: _color,
+        recent: _recent,
+        palette: palette,
+        picking: _picking,
+        onChanged: _setColor,
+        onEyedropper: () => setState(() {
+          _picking = true;
+          _panel = Panel.none;
+        }),
+        onClose: _closeAll,
+      ),
+      Panel.layers => LayersSheet(
+        canvas: canvas,
+        layers: _layers,
+        selected: _layer,
+        onSelect: (id) => setState(() => _layer = id),
+        onClose: _closeAll,
+      ),
+      Panel.share => ShareSheet(
+        title: _title,
+        subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
+        onShare: (f) {
+          _closeAll();
+          unawaited(_export(f));
+        },
+        onClose: _closeAll,
+      ),
+    };
+    if (panelBody != null) {
+      final scroll = SingleChildScrollView(child: panelBody);
+      switch (form) {
+        case Form.phone:
+          children.addAll([
+            Positioned.fill(child: _Scrim(onTap: _closeAll)),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: (size.height - pad.top - 40).clamp(200, 640)),
+                child: _SheetBox(
+                  radius: const BorderRadius.vertical(top: Radius.circular(26)),
+                  padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + pad.bottom),
+                  handle: true,
+                  child: scroll,
+                ),
+              ),
+            ),
+          ]);
+        case Form.phoneLandscape:
+          children.addAll([
+            Positioned.fill(child: _Scrim(onTap: _closeAll)),
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: left ? null : 0,
+              left: left ? 0 : null,
+              width: 372 + (left ? pad.left : pad.right),
+              child: _SheetBox(
+                radius: left
+                    ? const BorderRadius.horizontal(right: Radius.circular(26))
+                    : const BorderRadius.horizontal(left: Radius.circular(26)),
+                padding: EdgeInsets.fromLTRB(
+                  18 + (left ? pad.left : 0),
+                  16 + pad.top,
+                  18 + (left ? 0 : pad.right),
+                  20 + pad.bottom,
+                ),
+                child: scroll,
+              ),
+            ),
+          ]);
+        case Form.tablet:
+          children.addAll([
+            Positioned.fill(child: _Scrim(onTap: _closeAll, clear: true)),
+            Positioned(
+              right: pad.right + 16,
+              top: pad.top + 86,
+              width: 372,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: (size.height - pad.top - 110).clamp(200, 720)),
+                child: _SheetBox(
+                  radius: BorderRadius.circular(22),
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                  border: true,
+                  child: scroll,
+                ),
+              ),
+            ),
+          ]);
+      }
+    }
+    if (_showMore) {
+      children.addAll([
+        Positioned.fill(child: _Scrim(onTap: _closeAll, clear: true)),
+        Positioned(
+          right: form == Form.phoneLandscape && left ? null : pad.right + 12,
+          left: form == Form.phoneLandscape && left ? pad.left + 12 : null,
+          top: pad.top + (form == Form.tablet ? 86 : 70),
+          child: MoreMenu(
+            penOnly: _settings.penOnly,
+            dark: dark,
+            timing: _settings.showTiming,
+            onShare: () => _openPanel(Panel.share),
+            onNew: _newDrawing,
+            onDrawings: _showGallery,
+            onFit: () {
+              _closeAll();
+              _viewKey.currentState?.fit();
+            },
+            onSettings: _showSettings,
+            onPenOnly: (v) => _settings.penOnly = v,
+            onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
+            onTiming: (v) => _settings.showTiming = v,
+          ),
+        ),
+      ]);
+    }
+    if (_picking) {
+      children.add(centered(t: pad.top + 72, child: const HintChip('Touch the drawing to pick a colour')));
+    }
+
+    return Scaffold(
+      backgroundColor: c.desk,
+      body: Stack(children: children),
     );
   }
 }
 
-class _SizeSlider extends StatelessWidget {
-  const _SizeSlider({required this.value, required this.max, required this.onChanged});
-  final double value, max;
-  final ValueChanged<double> onChanged;
+class _Scrim extends StatelessWidget {
+  const _Scrim({required this.onTap, this.clear = false});
+  final VoidCallback onTap;
+
+  /// Closes on a tap outside without darkening the canvas.
+  final bool clear;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.black.withValues(alpha: 0.55),
-    borderRadius: BorderRadius.circular(16),
-    child: SizedBox(
-      width: 44,
-      child: Column(
-        children: [
-          const SizedBox(height: 8),
-          Text(value.round().toString(), style: const TextStyle(fontSize: 11)),
-          Expanded(
-            child: RotatedBox(
-              quarterTurns: 3,
-              child: Slider(value: value.clamp(1, max), min: 1, max: max, onChanged: onChanged),
-            ),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Close panel',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ColoredBox(color: clear ? Colors.transparent : StudioColors.of(context).scrim),
     ),
   );
 }
 
-class _DrawingsSheet extends StatelessWidget {
-  const _DrawingsSheet({required this.entries, required this.open});
-  final List<DrawingEntry> entries;
-  final File? open;
+class _SheetBox extends StatelessWidget {
+  const _SheetBox({
+    required this.radius,
+    required this.padding,
+    required this.child,
+    this.handle = false,
+    this.border = false,
+  });
+  final BorderRadius radius;
+  final EdgeInsets padding;
+  final Widget child;
+  final bool handle, border;
 
   @override
   Widget build(BuildContext context) {
-    if (entries.isEmpty) {
-      return const SizedBox(height: 160, child: Center(child: Text('No saved drawings yet.')));
-    }
-    final loc = MaterialLocalizations.of(context);
-    return ListView(
-      shrinkWrap: true,
-      children: [
-        for (final e in entries)
-          ListTile(
-            leading: const Icon(Icons.image_outlined),
-            title: Text(e.name),
-            subtitle: Text(
-              '${loc.formatMediumDate(e.modified)}, ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(e.modified))}',
-            ),
-            selected: e.file.path == open?.path,
-            onTap: () => Navigator.pop(context, e.file),
-          ),
-      ],
+    final c = StudioColors.of(context);
+    return Material(
+      color: c.sheet,
+      borderRadius: radius,
+      elevation: 0,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: border ? Border.all(color: c.line) : null,
+          boxShadow: const [BoxShadow(color: Color(0x2E000000), blurRadius: 30, offset: Offset(0, -8))],
+        ),
+        padding: padding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (handle)
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(3)),
+                ),
+              ),
+            Flexible(child: child),
+          ],
+        ),
+      ),
     );
   }
 }

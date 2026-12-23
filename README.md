@@ -7,13 +7,20 @@ Flutter on the [MPaint](https://github.com/tech-manthan/mpaint) engine
 > MPaint Studio and MPaint are separate projects from MyPaint and are not
 > affiliated with it.
 
-**Status: early test build.** A canvas with pencil, ink, airbrush and charcoal (with paper grain), pen
-pressure, eraser, smudge, fill, an eyedropper and colour picker, lasso
-selection, moving, turning and resizing a layer or selection, undo and redo,
-layers with blend modes, and two-finger zoom and rotate. Tilting the pencil shades with its side. Drawings save by
-themselves and reopen with their layers; they can be shared as PNG, JPEG or
-OpenRaster (`.ora`, which Krita and MyPaint open with layers). It has not yet
-been tested on a real phone or tablet, only on an Android emulator.
+**Status: early test build.** A canvas with pencil, ink, airbrush and
+charcoal (with paper grain), pen pressure and tilt, eraser, smudge, fill, a
+colour picker with touch-and-hold colour picking, lasso selection, moving,
+turning, resizing and flipping a layer or selection, undo and redo, layers
+with blend modes, and two-finger zoom and rotate. New drawings come in four
+sizes and four paper colours. Drawings save by themselves and can be shared
+as PNG, JPEG or OpenRaster (`.ora`, which Krita and MyPaint open with
+layers). The look is "Paper and ink", in light and dark, with layouts for
+phones, phones on their side and tablets, and a left-hand setting. It has not
+yet been tested on a real phone or tablet, only on an Android emulator.
+
+Fonts: [Inter](https://github.com/rsms/inter) and
+[Space Grotesk](https://github.com/floriankarsten/space-grotesk), both under
+the SIL Open Font License 1.1 (see `assets/fonts`).
 
 ## Run it
 

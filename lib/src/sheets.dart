@@ -1,0 +1,744 @@
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mpaint/mpaint.dart';
+
+import 'preset_previews.dart';
+import 'theme.dart';
+import 'toolbars.dart';
+import 'gallery_page.dart';
+import 'ui.dart';
+
+/// The four brushes, each with a stroke preview and a settings button.
+class BrushesSheet extends StatelessWidget {
+  const BrushesSheet({
+    super.key,
+    required this.preset,
+    required this.onPick,
+    required this.onSettings,
+    required this.onClose,
+  });
+  final BrushPreset preset;
+  final ValueChanged<BrushPreset> onPick, onSettings;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHead('Brushes', onClose: onClose),
+        for (final p in BrushPreset.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: p == preset ? c.accentSoft : Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: p == preset ? c.accent : c.line, width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => onPick(p),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                        child: Row(
+                          spacing: 12,
+                          children: [
+                            Container(
+                              width: 132,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: StudioColors.paper,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              alignment: Alignment.center,
+                              child: SvgPicture.string(
+                                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 36">'
+                                '${presetPreviews[p.name] ?? ''}</svg>',
+                                width: 128,
+                                height: 34,
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 2,
+                                children: [
+                                  Text(
+                                    presetName(p),
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    presetDescriptions[p.name] ?? '',
+                                    style: TextStyle(fontSize: 12, color: c.text2, height: 1.3),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  ToolButton(icon: 'sliders', label: '${presetName(p)} settings', onPressed: () => onSettings(p)),
+                  const SizedBox(width: 4),
+                ],
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'Eraser and smudge use the brush tip you pick here.',
+            style: TextStyle(fontSize: 12, color: c.text2),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One brush's settings, in three tabs: stroke, tip and pen.
+class BrushSettingsSheet extends StatefulWidget {
+  const BrushSettingsSheet({
+    super.key,
+    required this.preset,
+    required this.brush,
+    required this.maxSize,
+    required this.onChanged,
+    required this.onBack,
+    required this.onClose,
+  });
+  final BrushPreset preset;
+  final BrushSettings brush;
+  final double maxSize;
+  final ValueChanged<BrushSettings> onChanged;
+  final VoidCallback onBack, onClose;
+
+  @override
+  State<BrushSettingsSheet> createState() => _BrushSettingsSheetState();
+}
+
+class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
+  var _tab = 0;
+
+  static double _pressureMin(double shipped) => shipped < 1 ? shipped : 0.3;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.brush;
+    final shipped = BrushSettings.preset(widget.preset);
+    void set(BrushSettings n) => widget.onChanged(n);
+    String pct(double v) => '${(v * 100).round()}%';
+    final tabs = [
+      [
+        LabeledSlider(
+          label: 'Size',
+          value: b.radius,
+          min: 1,
+          max: widget.maxSize,
+          text: '${b.radius.round()} px',
+          onChanged: (v) => set(b.copyWith(radius: v)),
+        ),
+        LabeledSlider(
+          label: 'Opacity',
+          value: b.opacity,
+          min: 0.05,
+          max: 1,
+          text: pct(b.opacity),
+          onChanged: (v) => set(b.copyWith(opacity: v)),
+        ),
+        LabeledSlider(
+          label: 'Flow',
+          value: b.flow,
+          min: 0.01,
+          max: 1,
+          text: pct(b.flow),
+          onChanged: (v) => set(b.copyWith(flow: v)),
+        ),
+        LabeledSlider(
+          label: 'Spacing',
+          value: b.spacing,
+          min: 0.02,
+          max: 0.5,
+          text: pct(b.spacing),
+          onChanged: (v) => set(b.copyWith(spacing: v)),
+        ),
+        LabeledSlider(
+          label: 'Smoothing',
+          value: b.smoothing,
+          text: pct(b.smoothing),
+          onChanged: (v) => set(b.copyWith(smoothing: v)),
+        ),
+      ],
+      [
+        LabeledSlider(
+          label: 'Hardness',
+          value: b.hardness,
+          text: pct(b.hardness),
+          onChanged: (v) => set(b.copyWith(hardness: v)),
+        ),
+        LabeledSlider(
+          label: 'Angle',
+          value: b.angle,
+          max: 3.14159,
+          text: '${(b.angle * 180 / 3.14159).round()}°',
+          onChanged: (v) => set(b.copyWith(angle: v)),
+        ),
+        LabeledSlider(
+          label: 'Roundness',
+          value: b.roundness,
+          min: 0.05,
+          max: 1,
+          text: pct(b.roundness),
+          onChanged: (v) => set(b.copyWith(roundness: v)),
+        ),
+        LabeledSlider(
+          label: 'Tilt shape',
+          value: b.tiltShape,
+          text: pct(b.tiltShape),
+          onChanged: (v) => set(b.copyWith(tiltShape: v)),
+        ),
+        LabeledSlider(
+          label: 'Paper grain',
+          value: b.grain,
+          text: pct(b.grain),
+          onChanged: (v) => set(b.copyWith(grain: v)),
+        ),
+        if (b.grain > 0)
+          LabeledSlider(
+            label: 'Grain size',
+            value: b.grainScale,
+            min: 0.5,
+            max: 6,
+            text: '${b.grainScale.toStringAsFixed(1)}x',
+            onChanged: (v) => set(b.copyWith(grainScale: v)),
+          ),
+      ],
+      [
+        SwitchRow(
+          label: 'Pressure changes size',
+          sub: 'Light pressure draws thinner lines',
+          value: b.sizeMin < 1,
+          onChanged: (on) => set(b.copyWith(sizeMin: on ? _pressureMin(shipped.sizeMin) : 1)),
+        ),
+        if (b.sizeMin < 1)
+          LabeledSlider(
+            label: 'Thinnest',
+            value: b.sizeMin,
+            max: 0.99,
+            text: pct(b.sizeMin),
+            onChanged: (v) => set(b.copyWith(sizeMin: v)),
+          ),
+        const Divider(),
+        SwitchRow(
+          label: 'Pressure changes flow',
+          sub: 'Light pressure lays down less paint',
+          value: b.flowMin < 1,
+          onChanged: (on) => set(b.copyWith(flowMin: on ? _pressureMin(shipped.flowMin) : 1)),
+        ),
+        if (b.flowMin < 1)
+          LabeledSlider(
+            label: 'Lightest',
+            value: b.flowMin,
+            max: 0.99,
+            text: pct(b.flowMin),
+            onChanged: (v) => set(b.copyWith(flowMin: v)),
+          ),
+      ],
+    ];
+    final c = StudioColors.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHead(
+          presetName(widget.preset),
+          onBack: widget.onBack,
+          onClose: widget.onClose,
+          trailing: [
+            TextButton(
+              onPressed: () => set(shipped.copyWith(radius: b.radius)),
+              child: Text(
+                'Reset',
+                style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        Segmented<int>(
+          items: const [(0, 'Stroke'), (1, 'Tip'), (2, 'Pen')],
+          value: _tab,
+          onChanged: (v) => setState(() => _tab = v),
+        ),
+        const SizedBox(height: 8),
+        ...tabs[_tab],
+      ],
+    );
+  }
+}
+
+/// The layers, top first, the paper under them, and what can be done to the
+/// selected layer.
+class LayersSheet extends StatelessWidget {
+  const LayersSheet({
+    super.key,
+    required this.canvas,
+    required this.layers,
+    required this.selected,
+    required this.onSelect,
+    required this.onClose,
+  });
+  final MPaintCanvas canvas;
+  final List<MPaintLayer> layers;
+  final int? selected;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onClose;
+
+  static String blendName(MPaintBlendMode m) {
+    final n = m.name.replaceAllMapped(RegExp('[A-Z]'), (x) => ' ${x[0]!.toLowerCase()}');
+    return n[0].toUpperCase() + n.substring(1);
+  }
+
+  Future<void> _rename(BuildContext context, MPaintLayer layer) async {
+    final controller = TextEditingController(text: layer.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rename layer'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 64,
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Rename')),
+        ],
+      ),
+    );
+    controller.dispose();
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isNotEmpty) canvas.renameLayer(layer.id, trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final top = layers.reversed.toList();
+    final current = layers.where((l) => l.id == selected).firstOrNull ?? layers.lastOrNull;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHead(
+          'Layers',
+          onClose: onClose,
+          trailing: [
+            ToolButton(
+              icon: 'plus',
+              label: 'Add a layer',
+              size: 40,
+              onPressed: () {
+                final index = current == null ? layers.length : layers.indexOf(current) + 1;
+                onSelect(canvas.addLayer(index: index));
+              },
+            ),
+          ],
+        ),
+        for (final (i, l) in top.indexed)
+          Material(
+            color: l.id == current?.id ? c.accentSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => onSelect(l.id),
+              onLongPress: () => _rename(context, l),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: StudioColors.paper,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: c.line),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${layers.length - i}',
+                        style: const TextStyle(color: Color(0xFF55555C), fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            l.name.isEmpty ? 'Layer ${layers.length - i}' : l.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '${(l.opacity * 100).round()}% · ${blendName(l.blend)}',
+                            style: TextStyle(fontSize: 12, color: c.text2),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ToolButton(
+                      icon: l.visible ? 'eye' : 'eyeoff',
+                      label: l.visible ? 'Hide ${l.name}' : 'Show ${l.name}',
+                      color: c.text2,
+                      onPressed: () =>
+                          canvas.setLayerProps(l.id, opacity: l.opacity, visible: !l.visible, blend: l.blend),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+          child: Row(
+            spacing: 12,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: canvas.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.line),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    const Text('Paper', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    Text('${canvas.width} × ${canvas.height} px', style: TextStyle(fontSize: 12, color: c.text2)),
+                  ],
+                ),
+              ),
+              PopupMenuButton<Color>(
+                tooltip: 'Paper colour',
+                icon: StudioIcon('more', size: 18, color: c.text2),
+                onSelected: (color) => canvas.background = color,
+                itemBuilder: (_) => [
+                  for (final (name, color) in NewDrawingSheet.papers)
+                    PopupMenuItem(
+                      value: color,
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: c.line),
+                            ),
+                          ),
+                          Text('$name paper'),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (current != null)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: c.raise, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              children: [
+                LabeledSlider(
+                  label: 'Opacity',
+                  value: current.opacity,
+                  onChanged: (v) => canvas.setLayerProps(
+                    current.id,
+                    opacity: v,
+                    visible: current.visible,
+                    blend: current.blend,
+                    record: false,
+                  ),
+                  onChangeEnd: (_) => canvas.recordLayerProps(current.id, current),
+                ),
+                Row(
+                  children: [
+                    const SizedBox(width: 96, child: Text('Blend', style: TextStyle(fontSize: 14))),
+                    Expanded(
+                      child: DropdownButton<MPaintBlendMode>(
+                        value: current.blend,
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final m in MPaintBlendMode.values) DropdownMenuItem(value: m, child: Text(blendName(m))),
+                        ],
+                        onChanged: (m) {
+                          if (m != null) {
+                            canvas.setLayerProps(
+                              current.id,
+                              opacity: current.opacity,
+                              visible: current.visible,
+                              blend: m,
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    ToolButton(icon: 'rename', label: 'Rename layer', onPressed: () => _rename(context, current)),
+                    ToolButton(
+                      icon: 'duplicate',
+                      label: 'Duplicate layer',
+                      onPressed: () => onSelect(canvas.duplicateLayer(current.id)),
+                    ),
+                    ToolButton(
+                      icon: 'up',
+                      label: 'Move layer up',
+                      onPressed: layers.last.id == current.id
+                          ? null
+                          : () => canvas.moveLayer(current.id, layers.indexOf(current) + 1),
+                    ),
+                    ToolButton(
+                      icon: 'down',
+                      label: 'Move layer down',
+                      onPressed: layers.first.id == current.id
+                          ? null
+                          : () => canvas.moveLayer(current.id, layers.indexOf(current) - 1),
+                    ),
+                    ToolButton(
+                      icon: 'trash',
+                      label: 'Delete layer',
+                      color: c.accent,
+                      onPressed: layers.length > 1 ? () => canvas.removeLayer(current.id) : null,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The file types a drawing can be shared as.
+enum ShareFormat { png, pngClear, jpeg, ora }
+
+/// Pick a file type, then share.
+class ShareSheet extends StatefulWidget {
+  const ShareSheet({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onShare,
+    required this.onClose,
+  });
+  final String title, subtitle;
+  final ValueChanged<ShareFormat> onShare;
+  final VoidCallback onClose;
+
+  @override
+  State<ShareSheet> createState() => _ShareSheetState();
+}
+
+class _ShareSheetState extends State<ShareSheet> {
+  var _format = ShareFormat.png;
+
+  static const _cards = [
+    (ShareFormat.png, 'PNG', 'Sharp, full quality picture'),
+    (ShareFormat.pngClear, 'PNG without paper', 'See-through where nothing is drawn'),
+    (ShareFormat.jpeg, 'JPEG', 'Smaller file, good for messages'),
+    (ShareFormat.ora, 'OpenRaster (.ora)', 'Keeps every layer. Opens in Krita and MyPaint'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHead('Share drawing', onClose: widget.onClose),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 3,
+            children: [
+              Text(widget.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(widget.subtitle, style: TextStyle(fontSize: 13, color: c.text2)),
+            ],
+          ),
+        ),
+        RadioGroup<ShareFormat>(
+          groupValue: _format,
+          onChanged: (v) => setState(() => _format = v ?? _format),
+          child: Column(
+            spacing: 8,
+            children: [
+              for (final (f, name, desc) in _cards)
+                Material(
+                  color: f == _format ? c.accentSoft : Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: f == _format ? c.accent : c.line, width: 1.5),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => setState(() => _format = f),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      child: Row(
+                        children: [
+                          Radio<ShareFormat>(value: f),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 2,
+                              children: [
+                                Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                                Text(desc, style: TextStyle(fontSize: 12, color: c.text2)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        StudioButton('Share', icon: 'share', height: 52, onPressed: () => widget.onShare(_format)),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            'Your drawing is also saved on this device as you draw.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: c.text2),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The More menu.
+class MoreMenu extends StatelessWidget {
+  const MoreMenu({
+    super.key,
+    required this.penOnly,
+    required this.dark,
+    required this.timing,
+    required this.onShare,
+    required this.onNew,
+    required this.onDrawings,
+    required this.onPenOnly,
+    required this.onDark,
+    required this.onTiming,
+    required this.onFit,
+    required this.onSettings,
+  });
+  final bool penOnly, dark, timing;
+  final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
+  final ValueChanged<bool> onPenOnly, onDark, onTiming;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    Widget row(String icon, String label, VoidCallback onTap) => InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: SizedBox(
+        height: 46,
+        child: Row(
+          children: [
+            const SizedBox(width: 12),
+            StudioIcon(icon, size: 20, color: c.text2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+            ),
+          ],
+        ),
+      ),
+    );
+    Widget toggle(String label, bool value, ValueChanged<bool> onChanged) => MergeSemantics(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onChanged(!value),
+        child: SizedBox(
+          height: 46,
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+              ),
+              Transform.scale(
+                scale: 0.85,
+                child: Switch(value: value, onChanged: onChanged),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final divider = Divider(height: 9, indent: 8, endIndent: 8, color: c.line);
+    return Container(
+      width: 264,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: c.sheet,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c.line),
+        boxShadow: c.shadows,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row('share', 'Share or export', onShare),
+            row('plus', 'New drawing', onNew),
+            row('grid', 'My drawings', onDrawings),
+            row('search', 'Fit to screen', onFit),
+            divider,
+            toggle('Pen only', penOnly, onPenOnly),
+            toggle('Dark look', dark, onDark),
+            toggle('Show timing', timing, onTiming),
+            divider,
+            row('gear', 'Settings', onSettings),
+          ],
+        ),
+      ),
+    );
+  }
+}
