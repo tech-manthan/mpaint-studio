@@ -164,7 +164,7 @@ shows the engine's own timing.
 | Light and dark | ⋯ menu, Dark look, or Settings, Look: the whole app switches. |
 | New drawing | ⋯ menu, New drawing: pick Square, Phone wallpaper, A4 page or Wide, and a paper colour. The canvas has that size and paper. |
 | Paper | Layers panel, the ⋯ on the Paper row changes the paper colour of the drawing. It is saved with it. |
-| Brushes | Tap the brush button again for the list: 24 brushes in five groups (Sketching, Inking, Painting, Airbrush, Texture), each with a stroke picture. Each should feel different: the flat brush and brush pen turn with the stroke, spray paint, stipple, splatter and grass throw dots or blades around the line. The sliders button opens a brush's settings (Stroke, Tip, Pen, Random). Reset brings it back. |
+| Brushes | Tap the brush button again for the list: 40 brushes in five groups (Sketching, Inking, Painting, Airbrush, Texture), each with a stroke picture. Each should feel different: the flat brush and brush pen turn with the stroke, spray paint, stipple, splatter, sponge, sparkle, grass and leaves throw dots, blades or leaves around the line; the palette knife lays a thin flat blade of paint. The sliders button opens a brush's settings (Stroke, Tip, Pen, Random). Reset brings it back. |
 | Eraser | The eraser button, or the eraser end of a stylus, removes paint; undo brings it back. |
 | Smudge | The hand button drags the paint under the brush along the stroke and blends colours; undo brings the old paint back. It should keep up with a fast stroke and carry the colour well along it. |
 | Fill | The bucket button, then a tap inside a closed shape, fills it with the colour; no white rim is left inside the lines. |
