@@ -47,6 +47,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   Color _color = const Color(0xFF1D1D21);
   bool _eraser = false;
   bool _smudge = false;
+  bool _fill = false;
   bool _showColor = false;
 
   /// Picking a colour from the canvas instead of painting.
@@ -280,10 +281,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _pickPreset(BrushPreset p) {
     setState(() {
       // Tapping the brush already in use opens its settings.
-      _showBrush = p == _preset && !_eraser && !_smudge ? !_showBrush : false;
+      _showBrush = p == _preset && !_eraser && !_smudge && !_fill ? !_showBrush : false;
       _preset = p;
       _eraser = false;
       _smudge = false;
+      _fill = false;
     });
     _applyBrush();
   }
@@ -291,6 +293,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _setColor(Color c) {
     setState(() {
       _color = c;
+      // A new colour is for painting or filling, not erasing or smudging.
       _eraser = false;
       _smudge = false;
     });
@@ -312,6 +315,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     setState(() {
       _smudge = !_smudge;
       _eraser = false;
+      _fill = false;
+    });
+    _applyBrush();
+  }
+
+  void _toggleFill() {
+    setState(() {
+      _fill = !_fill;
+      _eraser = false;
+      _smudge = false;
     });
     _applyBrush();
   }
@@ -353,6 +366,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               eraser: _eraser,
               smudge: _smudge,
               onPick: _picking ? _setColor : null,
+              onTapCanvas: _fill && !_picking ? (p) => canvas.fill(p, layer: _layer) : null,
               onPickEnd: () => setState(() => _picking = false),
               onStrokeEnd: _rememberColor,
               deskColor: const Color(0xFF26262B),
@@ -367,11 +381,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               preset: _preset,
               eraser: _eraser,
               smudge: _smudge,
+              fill: _fill,
+              onFill: _toggleFill,
               onPreset: _pickPreset,
               onEraser: () {
                 setState(() {
                   _eraser = !_eraser;
                   _smudge = false;
+                  _fill = false;
                 });
                 _applyBrush();
               },
@@ -497,6 +514,8 @@ class _TopBar extends StatelessWidget {
     required this.preset,
     required this.eraser,
     required this.smudge,
+    required this.fill,
+    required this.onFill,
     required this.onPreset,
     required this.onEraser,
     required this.onSmudge,
@@ -511,9 +530,9 @@ class _TopBar extends StatelessWidget {
   });
 
   final BrushPreset preset;
-  final bool eraser, smudge;
+  final bool eraser, smudge, fill;
   final ValueChanged<BrushPreset> onPreset;
-  final VoidCallback onEraser, onSmudge;
+  final VoidCallback onEraser, onSmudge, onFill;
   final bool canUndo, canRedo, penOnly, showStats;
   final VoidCallback onUndo, onRedo, onLayers;
   final ValueChanged<String> onMenu;
@@ -542,8 +561,10 @@ class _TopBar extends StatelessWidget {
                 children: [
                   for (final p in BrushPreset.values)
                     IconButton(
-                      tooltip: p == preset && !eraser && !smudge ? '${p.name}: tap again for settings' : p.name,
-                      isSelected: !eraser && !smudge && p == preset,
+                      tooltip: p == preset && !eraser && !smudge && !fill
+                          ? '${p.name}: tap again for settings'
+                          : p.name,
+                      isSelected: !eraser && !smudge && !fill && p == preset,
                       onPressed: () => onPreset(p),
                       icon: Icon(_icons[p]),
                     ),
@@ -558,6 +579,12 @@ class _TopBar extends StatelessWidget {
                     isSelected: smudge,
                     onPressed: onSmudge,
                     icon: const Icon(Icons.back_hand_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Fill',
+                    isSelected: fill,
+                    onPressed: onFill,
+                    icon: const Icon(Icons.format_color_fill),
                   ),
                 ],
               ),
