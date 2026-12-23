@@ -100,6 +100,12 @@ class SettingsPage extends StatelessWidget {
                   onChanged: (v) => settings.drawAhead = v,
                 ),
                 SwitchRow(
+                  label: 'Hold at the end to make shapes',
+                  sub: 'Rest the pen before lifting to turn a line, circle or box neat',
+                  value: settings.quickShape,
+                  onChanged: (v) => settings.quickShape = v,
+                ),
+                SwitchRow(
                   label: 'Touch and hold to pick colour',
                   value: settings.holdToPick,
                   onChanged: (v) => settings.holdToPick = v,

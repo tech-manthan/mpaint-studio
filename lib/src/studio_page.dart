@@ -92,6 +92,24 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Hidden with a four-finger tap.
   bool _barsHidden = false;
 
+  /// What the last stroke snapped to, shown for a moment.
+  String? _shapeNote;
+  Timer? _shapeNoteTimer;
+
+  void _showShape(MPaintShape shape) {
+    _shapeNoteTimer?.cancel();
+    setState(
+      () => _shapeNote = switch (shape) {
+        MPaintShape.line => 'Straight line',
+        MPaintShape.ellipse => 'Ellipse',
+        MPaintShape.box => 'Box',
+      },
+    );
+    _shapeNoteTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _shapeNote = null);
+    });
+  }
+
   /// The memory warning was shown for this drawing.
   bool _memoryWarned = false;
 
@@ -355,6 +373,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _poll?.cancel();
     _autosave?.cancel();
     _keys.dispose();
+    _shapeNoteTimer?.cancel();
     _canvas?.dispose();
     _engine?.dispose();
     super.dispose();
@@ -770,6 +789,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onLasso: selecting && !_picking ? _lasso : null,
       selectionOutlines: moving ? _movedOutlines() : _outlines,
       onFourFingerTap: () => setState(() => _barsHidden = !_barsHidden),
+      onShapeSnapped: _settings.quickShape && !moving && !selecting ? _showShape : null,
       onStrokeEnd: _rememberColor,
       onViewChanged: (t) {
         if (form == Form.tablet || form == Form.laptop) setState(() => _view = t);
@@ -1099,6 +1119,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     }
     if (_picking) {
       children.add(centered(t: pad.top + 72, child: const HintChip('Touch the drawing to pick a colour')));
+    } else if (_shapeNote != null) {
+      children.add(centered(t: pad.top + (form == Form.tablet ? 86 : 72), child: HintChip(_shapeNote!)));
     }
 
     return Focus(
@@ -1250,6 +1272,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             right: 0,
             child: Center(child: HintChip('Click the drawing to pick a colour')),
           ),
+        if (_shapeNote != null && !_picking)
+          Positioned(top: 14, left: 0, right: 0, child: Center(child: HintChip(_shapeNote!))),
         if (timing != null) Positioned(top: 14, right: 14, child: timing),
         if (moving) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: moveBar)),
         if (selecting) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: selBar)),

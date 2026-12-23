@@ -199,7 +199,13 @@ void main() {
     await tester.tap(find.text('Keep the line up with the pen'));
     await tester.pump();
     expect(s.drawAhead, isFalse);
+    expect(s.quickShape, isTrue, reason: 'shapes are on by default');
+    await tester.tap(find.text('Hold at the end to make shapes'));
+    await tester.pump();
+    expect(s.quickShape, isFalse);
     await tester.scrollUntilVisible(find.text('Dark'), 200);
+    await tester.ensureVisible(find.text('Dark'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
     await tester.pump();
     expect(s.theme, ThemeMode.dark);

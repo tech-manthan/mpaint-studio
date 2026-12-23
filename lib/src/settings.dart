@@ -19,6 +19,7 @@ class AppSettings extends ChangeNotifier {
   bool _showTiming = false;
   bool _holdToPick = true;
   bool _drawAhead = true;
+  bool _quickShape = true;
   bool _onboarded = false;
 
   ThemeMode get theme => _theme;
@@ -29,6 +30,10 @@ class AppSettings extends ChangeNotifier {
 
   /// Draw a short guess ahead of the pen so the line keeps up with it.
   bool get drawAhead => _drawAhead;
+
+  /// Holding the pen still at the end of a stroke makes it a neat line,
+  /// ellipse or box.
+  bool get quickShape => _quickShape;
   bool get onboarded => _onboarded;
 
   set theme(ThemeMode v) => _set(() => _theme = v);
@@ -37,6 +42,7 @@ class AppSettings extends ChangeNotifier {
   set showTiming(bool v) => _set(() => _showTiming = v);
   set holdToPick(bool v) => _set(() => _holdToPick = v);
   set drawAhead(bool v) => _set(() => _drawAhead = v);
+  set quickShape(bool v) => _set(() => _quickShape = v);
   set onboarded(bool v) => _set(() => _onboarded = v);
 
   static Future<AppSettings> load() async {
@@ -63,6 +69,7 @@ class AppSettings extends ChangeNotifier {
     _showTiming = j['showTiming'] == true;
     _holdToPick = j['holdToPick'] != false;
     _drawAhead = j['drawAhead'] != false;
+    _quickShape = j['quickShape'] != false;
     _onboarded = j['onboarded'] == true;
   }
 
@@ -77,6 +84,7 @@ class AppSettings extends ChangeNotifier {
     'showTiming': _showTiming,
     'holdToPick': _holdToPick,
     'drawAhead': _drawAhead,
+    'quickShape': _quickShape,
     'onboarded': _onboarded,
   };
 
