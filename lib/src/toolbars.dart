@@ -10,18 +10,22 @@ import 'ui.dart';
 enum Tool { brush, smudge, eraser, fill, select, move }
 
 String presetIcon(BrushPreset p) => switch (p) {
-  BrushPreset.pencil => 'pencil',
-  BrushPreset.ink => 'ink',
-  BrushPreset.airbrush => 'airbrush',
-  BrushPreset.charcoal => 'charcoal',
+  BrushPreset.ink || BrushPreset.technicalPen || BrushPreset.fineliner || BrushPreset.calligraphy => 'ink',
+  BrushPreset.brushPen || BrushPreset.marker => 'pen',
+  BrushPreset.charcoal || BrushPreset.chalk || BrushPreset.pastel || BrushPreset.crayon => 'charcoal',
+  _ => switch (p.category) {
+    BrushCategory.sketching => 'pencil',
+    BrushCategory.inking => 'ink',
+    BrushCategory.painting => 'smudge',
+    BrushCategory.airbrush => 'airbrush',
+    BrushCategory.texture => 'airbrush',
+  },
 };
 
-String presetName(BrushPreset p) => switch (p) {
-  BrushPreset.pencil => 'Pencil',
-  BrushPreset.ink => 'Ink pen',
-  BrushPreset.airbrush => 'Airbrush',
-  BrushPreset.charcoal => 'Charcoal',
-};
+String presetName(BrushPreset p) => p.label;
+
+/// A see-through stroke of the brush, made by the engine's renderer.
+String presetPreview(BrushPreset p) => 'assets/brushes/${p.name.toLowerCase()}.png';
 
 /// The six tools. Tapping the brush while it is in use opens the brushes.
 class ToolDock extends StatelessWidget {

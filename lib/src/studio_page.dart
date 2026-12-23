@@ -61,8 +61,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   final Map<BrushPreset, BrushSettings> _brushes = {for (final p in BrushPreset.values) p: BrushSettings.preset(p)};
   BrushSettings get _brush => _brushes[_preset] ?? BrushSettings.preset(_preset);
   double get _maxSize => switch (_preset) {
-    BrushPreset.airbrush => 300,
-    BrushPreset.charcoal => 120,
+    // Scatter brushes throw dots many radii away, so their dots stay small.
+    BrushPreset.spray || BrushPreset.stipple || BrushPreset.splatter => 30,
+    BrushPreset.grass => 60,
+    BrushPreset.charcoal || BrushPreset.chalk || BrushPreset.pastel => 120,
+    _ when _preset.category == BrushCategory.airbrush => 300,
     _ => 200,
   };
 

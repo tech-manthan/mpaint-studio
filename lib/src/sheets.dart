@@ -1,4 +1,3 @@
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 
@@ -25,6 +24,96 @@ class BrushesSheet extends StatelessWidget {
   /// One short row per brush with its icon, for the laptop's side dock.
   final bool compact;
 
+  Widget _row(BuildContext context, BrushPreset p) {
+    final c = StudioColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: p == preset ? c.accentSoft : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: p == preset ? c.accent : c.line, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => onPick(p),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Container(
+                        width: 132,
+                        height: 36,
+                        decoration: BoxDecoration(color: StudioColors.paper, borderRadius: BorderRadius.circular(8)),
+                        alignment: Alignment.center,
+                        child: Image.asset(
+                          presetPreview(p),
+                          width: 128,
+                          height: 33,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
+                            Text(presetName(p), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                            Text(
+                              presetDescriptions[p.name] ?? '',
+                              style: TextStyle(fontSize: 12, color: c.text2, height: 1.3),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            ToolButton(icon: 'sliders', label: '${presetName(p)} settings', onPressed: () => onSettings(p)),
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A small chip per brush, for the laptop's side dock.
+  Widget _chip(BuildContext context, BrushPreset p) {
+    final c = StudioColors.of(context);
+    final on = p == preset;
+    return Tooltip(
+      message: presetDescriptions[p.name] ?? presetName(p),
+      child: Material(
+        color: on ? c.accentSoft : Colors.transparent,
+        shape: StadiumBorder(side: BorderSide(color: on ? c.accent : c.line)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => onPick(p),
+          onLongPress: () => onSettings(p),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                StudioIcon(presetIcon(p), size: 16),
+                Text(presetName(p), style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
@@ -32,75 +121,31 @@ class BrushesSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHead('Brushes', onClose: onClose),
-        for (final p in BrushPreset.values)
+        SheetHead(
+          'Brushes',
+          onClose: onClose,
+          trailing: [
+            if (compact)
+              ToolButton(icon: 'sliders', label: '${presetName(preset)} settings', onPressed: () => onSettings(preset)),
+          ],
+        ),
+        for (final cat in BrushCategory.values) ...[
           Padding(
-            padding: EdgeInsets.only(bottom: compact ? 6 : 8),
-            child: Material(
-              color: p == preset ? c.accentSoft : Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: p == preset ? c.accent : c.line, width: 1.5),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => onPick(p),
-                      child: Padding(
-                        padding: compact
-                            ? const EdgeInsets.fromLTRB(12, 4, 4, 4)
-                            : const EdgeInsets.fromLTRB(10, 8, 4, 8),
-                        child: Row(
-                          spacing: 12,
-                          children: [
-                            if (compact)
-                              StudioIcon(presetIcon(p), size: 20)
-                            else
-                              Container(
-                                width: 132,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: StudioColors.paper,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                alignment: Alignment.center,
-                                child: SvgPicture.string(
-                                  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 36">'
-                                  '${presetPreviews[p.name] ?? ''}</svg>',
-                                  width: 128,
-                                  height: 34,
-                                ),
-                              ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: 2,
-                                children: [
-                                  Text(
-                                    presetName(p),
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                                  ),
-                                  if (!compact)
-                                    Text(
-                                      presetDescriptions[p.name] ?? '',
-                                      style: TextStyle(fontSize: 12, color: c.text2, height: 1.3),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  ToolButton(icon: 'sliders', label: '${presetName(p)} settings', onPressed: () => onSettings(p)),
-                  const SizedBox(width: 4),
-                ],
-              ),
+            padding: EdgeInsets.only(top: compact ? 4 : 6, bottom: 6, left: 2),
+            child: Text(
+              cat.label.toUpperCase(),
+              style: TextStyle(fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: c.text2),
             ),
           ),
+          if (compact)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [for (final p in BrushPreset.values.where((p) => p.category == cat)) _chip(context, p)],
+            )
+          else
+            for (final p in BrushPreset.values.where((p) => p.category == cat)) _row(context, p),
+        ],
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
@@ -113,7 +158,7 @@ class BrushesSheet extends StatelessWidget {
   }
 }
 
-/// One brush's settings, in three tabs: stroke, tip and pen.
+/// One brush's settings, in four tabs: stroke, tip, pen and randomness.
 class BrushSettingsSheet extends StatefulWidget {
   const BrushSettingsSheet({
     super.key,
@@ -175,7 +220,7 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           label: 'Spacing',
           value: b.spacing,
           min: 0.02,
-          max: 0.5,
+          max: shipped.spacing > 0.4 ? (shipped.spacing * 2).clamp(0.5, 4.0) : 0.5,
           text: pct(b.spacing),
           onChanged: (v) => set(b.copyWith(spacing: v)),
         ),
@@ -213,6 +258,12 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           value: b.tiltShape,
           text: pct(b.tiltShape),
           onChanged: (v) => set(b.copyWith(tiltShape: v)),
+        ),
+        LabeledSlider(
+          label: 'Turn with the stroke',
+          value: b.followDirection,
+          text: pct(b.followDirection),
+          onChanged: (v) => set(b.copyWith(followDirection: v)),
         ),
         LabeledSlider(
           label: 'Paper grain',
@@ -261,6 +312,47 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
             onChanged: (v) => set(b.copyWith(flowMin: v)),
           ),
       ],
+      [
+        LabeledSlider(
+          label: 'Scatter',
+          value: b.scatter,
+          max: 20,
+          text: b.scatter == 0 ? 'Off' : '${b.scatter.toStringAsFixed(1)}x',
+          onChanged: (v) => set(b.copyWith(scatter: v)),
+        ),
+        LabeledSlider(
+          label: 'Dabs per step',
+          value: b.count.toDouble(),
+          min: 1,
+          max: 16,
+          text: '${b.count}',
+          onChanged: (v) => set(b.copyWith(count: v.round())),
+        ),
+        LabeledSlider(
+          label: 'Size changes',
+          value: b.sizeJitter,
+          text: pct(b.sizeJitter),
+          onChanged: (v) => set(b.copyWith(sizeJitter: v)),
+        ),
+        LabeledSlider(
+          label: 'Flow changes',
+          value: b.flowJitter,
+          text: pct(b.flowJitter),
+          onChanged: (v) => set(b.copyWith(flowJitter: v)),
+        ),
+        LabeledSlider(
+          label: 'Angle changes',
+          value: b.angleJitter,
+          text: pct(b.angleJitter),
+          onChanged: (v) => set(b.copyWith(angleJitter: v)),
+        ),
+        LabeledSlider(
+          label: 'Colour changes',
+          value: b.lightnessJitter,
+          text: pct(b.lightnessJitter),
+          onChanged: (v) => set(b.copyWith(lightnessJitter: v)),
+        ),
+      ],
     ];
     final c = StudioColors.of(context);
     return Column(
@@ -282,7 +374,7 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           ],
         ),
         Segmented<int>(
-          items: const [(0, 'Stroke'), (1, 'Tip'), (2, 'Pen')],
+          items: const [(0, 'Stroke'), (1, 'Tip'), (2, 'Pen'), (3, 'Random')],
           value: _tab,
           onChanged: (v) => setState(() => _tab = v),
         ),

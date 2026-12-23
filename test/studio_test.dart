@@ -103,9 +103,16 @@ void main() {
             await tester.tap(find.byTooltip('Pencil. Tap again for brushes'));
             await tester.pump();
             expect(find.text('Brushes'), findsOneWidget);
+            expect(find.text('TEXTURE'), findsOneWidget);
+            await tester.ensureVisible(find.byTooltip('Ink pen settings'));
+            await tester.pump();
             await tester.tap(find.byTooltip('Ink pen settings'));
             await tester.pump();
             expect(tester.takeException(), isNull, reason: 'brush settings');
+            await tester.tap(find.text('Random'));
+            await tester.pump();
+            expect(find.text('Scatter'), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'random tab');
             await tester.tap(find.byTooltip('Close').first);
             await tester.pump();
             // Lasso and move modes swap the dock for their bars.

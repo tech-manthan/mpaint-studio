@@ -29,6 +29,7 @@ flutter:
   # Inter and Space Grotesk, both under the SIL Open Font License 1.1 (the
   # licence files sit next to them and show in Settings > Open-source licences).
   assets:
+    - assets/brushes/
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/SpaceGrotesk-OFL.txt
   fonts:
