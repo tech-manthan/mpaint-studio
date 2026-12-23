@@ -2,9 +2,12 @@
 // at a desktop build of the engine (see docs/TESTING.md); skipped otherwise.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/settings.dart';
 import 'package:mpaint_studio/src/studio_page.dart';
 import 'package:mpaint_studio/src/theme.dart';
@@ -124,6 +127,101 @@ void main() {
           },
         );
       }
+    }
+  }
+
+  for (final b in Brightness.values) {
+    for (final leftHanded in [false, true]) {
+      testWidgets(
+        'laptop, ${b.name}, ${leftHanded ? 'left' : 'right'}-handed: menus, dock, keys and mouse',
+        skip: _skip != null,
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          tester.view.physicalSize = const Size(1440, 900) * 2;
+          tester.view.devicePixelRatio = 2;
+          addTearDown(tester.view.reset);
+          final s = AppSettings.memory()..leftHanded = leftHanded;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: studioTheme(b),
+              home: StudioPage(settings: s),
+            ),
+          );
+          for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+            await tester.pump();
+          }
+          tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+          await tester.pump(const Duration(seconds: 1));
+          // Menus, the always-open dock and the status bar are all there.
+          for (final t in ['File', 'Edit', 'Layer', 'Select', 'View', 'Help', 'Brushes', 'Colour', 'Layers']) {
+            expect(find.text(t), findsWidgets, reason: t);
+          }
+          expect(find.byTooltip('Eraser (E)'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'no overflow');
+          String zoom() => (find.textContaining('Zoom ').evaluate().single.widget as Text).data!;
+
+          // Keys pick tools.
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+          await tester.pump();
+          expect(find.text('Eraser · E'), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+          await tester.pump();
+          expect(find.text('Pencil · B'), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+          await tester.pump();
+          expect(find.text('Done'), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
+          expect(find.text('Done'), findsNothing);
+
+          // Ctrl and scroll zooms, a plain scroll and space-drag move.
+          final before = zoom();
+          final middle = tester.getCenter(find.byType(MPaintCanvasView));
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendEventToBinding(PointerScrollEvent(position: middle, scrollDelta: const Offset(0, -300)));
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          await tester.pump();
+          expect(zoom(), isNot(before), reason: 'zoomed');
+          await tester.sendEventToBinding(PointerScrollEvent(position: middle, scrollDelta: const Offset(40, 0)));
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+          final drag = await tester.startGesture(middle, kind: PointerDeviceKind.mouse);
+          await drag.moveBy(const Offset(60, 30));
+          await drag.up();
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+
+          // Undo with the keyboard, the shortcuts list, and a menu.
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.pumpAndSettle();
+          expect(find.text('Keyboard shortcuts'), findsOneWidget);
+          await tester.tap(find.byTooltip('Close').last);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('File'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Share or export…'));
+          await tester.pumpAndSettle();
+          expect(find.text('Share drawing'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'share dialog fits');
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pump();
+          expect(find.text('Share drawing'), findsNothing);
+          // Tab hides every bar, and brings them back.
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(find.text('File'), findsNothing);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(find.text('File'), findsOneWidget);
+          debugDefaultTargetPlatformOverride = null;
+        },
+      );
     }
   }
 }

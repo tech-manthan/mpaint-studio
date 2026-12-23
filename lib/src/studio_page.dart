@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,6 +14,7 @@ import 'settings.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
 import 'theme.dart';
+import 'laptop.dart';
 import 'toolbars.dart';
 import 'ui.dart';
 
@@ -19,9 +22,10 @@ import 'ui.dart';
 enum Panel { none, brushes, brushSettings, color, layers, share }
 
 /// How the drawing screen is laid out.
-enum Form { phone, phoneLandscape, tablet }
+enum Form { phone, phoneLandscape, tablet, laptop }
 
 Form formOf(Size size) {
+  if (onComputer && size.width >= 1100 && size.height >= 600) return Form.laptop;
   if (size.shortestSide >= 600) return Form.tablet;
   return size.width > size.height ? Form.phoneLandscape : Form.phone;
 }
@@ -87,6 +91,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// Hidden with a four-finger tap.
   bool _barsHidden = false;
+
+  /// Space is held: the mouse moves the canvas.
+  bool _spaceHeld = false;
+  final _keys = FocusNode(debugLabel: 'studio keys');
+  Form _form = Form.phone;
 
   ViewTransform _view = ViewTransform.identity;
 
@@ -337,6 +346,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _settings.removeListener(_onSettings);
     _poll?.cancel();
     _autosave?.cancel();
+    _keys.dispose();
     _canvas?.dispose();
     _engine?.dispose();
     super.dispose();
@@ -400,7 +410,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _pickTool(Tool t) {
     if (t == Tool.brush && _tool == Tool.brush) {
-      _openPanel(Panel.brushes);
+      // On a computer the brushes are always in the side dock.
+      if (_form != Form.laptop) _openPanel(Panel.brushes);
       return;
     }
     if (_tool == Tool.move && t != Tool.move) _endTransform(apply: true);
@@ -554,6 +565,136 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     return f == null ? 'Drawing' : DrawingEntry(f, DateTime(0)).name;
   }
 
+  /// Whether a text box has the keyboard, so letters are typing, not tools.
+  bool get _typing {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    return ctx != null && (ctx.widget is EditableText || ctx.findAncestorWidgetOfExactType<EditableText>() != null);
+  }
+
+  void _addLayer() {
+    final c = _canvas;
+    if (c == null) return;
+    final i = _layers.indexWhere((l) => l.id == _layer);
+    final id = c.addLayer(index: i < 0 ? _layers.length : i + 1);
+    setState(() => _layer = id);
+  }
+
+  void _duplicateLayer() {
+    final c = _canvas, l = _layer ?? _layers.firstOrNull?.id;
+    if (c == null || l == null) return;
+    setState(() => _layer = c.duplicateLayer(l));
+  }
+
+  void _deleteLayer() {
+    final c = _canvas, l = _layer;
+    if (c == null || l == null || _layers.length < 2) return;
+    c.removeLayer(l);
+    setState(() => _layer = null);
+  }
+
+  void _selectAll() {
+    final c = _canvas;
+    if (c == null) return;
+    c.selectAll();
+    final (w, h) = (c.width.toDouble(), c.height.toDouble());
+    setState(() {
+      _outlines = [
+        [Offset.zero, Offset(w, 0), Offset(w, h), Offset(0, h)],
+      ];
+      _selectMode = SelectMode.add;
+    });
+  }
+
+  void _resize(double factor) =>
+      _setBrush(_brush.copyWith(radius: (_brush.radius * factor).clamp(1.0, _maxSize).toDouble()));
+
+  void _showShortcuts() => unawaited(showDialog<void>(context: context, builder: (_) => const ShortcutsDialog()));
+
+  void _showAbout() => showAboutDialog(
+    context: context,
+    applicationName: 'MPaint Studio',
+    applicationLegalese: 'Built on the MPaint engine. MPaint and MPaint Studio are not part of MyPaint.',
+  );
+
+  /// Keys for tools and commands, on any device with a keyboard.
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (_typing) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.space) {
+      final held = e is! KeyUpEvent;
+      if (held != _spaceHeld) setState(() => _spaceHeld = held);
+      return KeyEventResult.handled;
+    }
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    final cmd = keys.isControlPressed || keys.isMetaPressed;
+    final shift = keys.isShiftPressed;
+    final view = _viewKey.currentState;
+    final repeat = e is KeyRepeatEvent;
+    void Function()? action;
+    if (cmd) {
+      action = switch (k) {
+        LogicalKeyboardKey.keyZ => shift ? _canvas?.redo : _undo,
+        LogicalKeyboardKey.keyY => _canvas?.redo,
+        LogicalKeyboardKey.keyN when !repeat => shift ? _addLayer : () => unawaited(_newDrawing()),
+        LogicalKeyboardKey.keyJ when !repeat => _duplicateLayer,
+        LogicalKeyboardKey.keyE when !repeat => () => _openPanel(Panel.share),
+        LogicalKeyboardKey.comma when !repeat => _showSettings,
+        LogicalKeyboardKey.digit0 => () => view?.fit(),
+        LogicalKeyboardKey.equal || LogicalKeyboardKey.add => () => view?.zoomBy(1.25),
+        LogicalKeyboardKey.minus => () => view?.zoomBy(0.8),
+        LogicalKeyboardKey.keyA when !repeat => _selectAll,
+        LogicalKeyboardKey.keyD when !repeat => _deselect,
+        LogicalKeyboardKey.keyI when shift && !repeat => _invertSelection,
+        _ => null,
+      };
+    } else if (repeat) {
+      action = switch (k) {
+        LogicalKeyboardKey.bracketLeft => () => _resize(1 / 1.15),
+        LogicalKeyboardKey.bracketRight => () => _resize(1.15),
+        _ => null,
+      };
+    } else {
+      action = switch (k) {
+        LogicalKeyboardKey.keyB => () => _pickTool(Tool.brush),
+        LogicalKeyboardKey.keyS => () => _pickTool(Tool.smudge),
+        LogicalKeyboardKey.keyE => () => _pickTool(Tool.eraser),
+        LogicalKeyboardKey.keyG => () => _pickTool(Tool.fill),
+        LogicalKeyboardKey.keyL => () => _pickTool(Tool.select),
+        LogicalKeyboardKey.keyV => () => _pickTool(Tool.move),
+        LogicalKeyboardKey.keyI => () => setState(() {
+          _picking = !_picking;
+          _panel = Panel.none;
+        }),
+        LogicalKeyboardKey.bracketLeft => () => _resize(1 / 1.15),
+        LogicalKeyboardKey.bracketRight => () => _resize(1.15),
+        LogicalKeyboardKey.keyR => () => view?.rotateBy((shift ? -15 : 15) * math.pi / 180),
+        LogicalKeyboardKey.tab => () => setState(() => _barsHidden = !_barsHidden),
+        LogicalKeyboardKey.slash when shift => _showShortcuts,
+        LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter => () {
+          if (_tool == Tool.move) {
+            _endTransform(apply: true);
+          } else if (_tool == Tool.select) {
+            _pickTool(_paintTool);
+          }
+        },
+        LogicalKeyboardKey.escape => () {
+          if (_tool == Tool.move) {
+            _endTransform(apply: false);
+          } else {
+            _closeAll();
+          }
+        },
+        LogicalKeyboardKey.delete ||
+        LogicalKeyboardKey.backspace => _outlines.isEmpty ? null : () => _canvas?.clearSelected(layer: _layer),
+        _ => null,
+      };
+    }
+    if (action == null) return KeyEventResult.ignored;
+    action();
+    return KeyEventResult.handled;
+  }
+
   String get _chip => '${presetName(_preset)} · ${_brush.radius.round()} px';
 
   @override
@@ -573,6 +714,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final form = formOf(size);
+    _form = form;
     final left = _settings.leftHanded;
     final bars = !_barsHidden;
     final moving = _tool == Tool.move;
@@ -590,6 +732,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ),
       Form.phoneLandscape => EdgeInsets.fromLTRB(pad.left + 76, pad.top + 12, pad.right + 76, pad.bottom + 12),
       Form.tablet => EdgeInsets.fromLTRB(pad.left + 90, pad.top + 90, pad.right + 90, pad.bottom + 60),
+      Form.laptop => const EdgeInsets.all(24),
     };
 
     final view = MPaintCanvasView(
@@ -597,6 +740,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       canvas: canvas,
       layer: _layer,
       penOnly: _settings.penOnly,
+      panWithMouse: _spaceHeld,
       eraser: _tool == Tool.eraser,
       smudge: _tool == Tool.smudge,
       onPick: _picking ? _setColor : null,
@@ -615,7 +759,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onFourFingerTap: () => setState(() => _barsHidden = !_barsHidden),
       onStrokeEnd: _rememberColor,
       onViewChanged: (t) {
-        if (form == Form.tablet) setState(() => _view = t);
+        if (form == Form.tablet || form == Form.laptop) setState(() => _view = t);
       },
       deskColor: c.desk,
       fitPadding: fit,
@@ -663,7 +807,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       showUndo: form != Form.phoneLandscape,
       row: form == Form.phoneLandscape,
       lengths: switch (form) {
-        Form.tablet => (170, 130),
+        Form.tablet || Form.laptop => (170, 130),
         Form.phoneLandscape => (150, 150),
         Form.phone => (size.height < 700 ? 100 : 130, size.height < 700 ? 76 : 96),
       },
@@ -702,6 +846,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       bottom: b,
       child: Center(child: child),
     );
+    if (form == Form.laptop) {
+      return _laptop(context, canvas: canvas, view: view, hint: hint, timing: timing, selBar: selBar, moveBar: moveBar);
+    }
     final top = pad.top + 12;
     final children = <Widget>[Positioned.fill(child: view)];
     if (bars) {
@@ -791,6 +938,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             if (moving) centered(b: pad.bottom + 20, child: moveBar),
             if (selecting) centered(b: pad.bottom + 20, child: selBar),
           ]);
+        case Form.laptop:
+          break;
       }
     }
 
@@ -905,6 +1054,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               ),
             ),
           ]);
+        case Form.laptop:
+          break;
       }
     }
     if (_showMore) {
@@ -937,9 +1088,236 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       children.add(centered(t: pad.top + 72, child: const HintChip('Touch the drawing to pick a colour')));
     }
 
-    return Scaffold(
-      backgroundColor: c.desk,
-      body: Stack(children: children),
+    return Focus(
+      focusNode: _keys,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Scaffold(
+        backgroundColor: c.desk,
+        body: Stack(children: children),
+      ),
+    );
+  }
+
+  /// The computer layout: menus across the top, tools on the left, brush,
+  /// colour and layers always open on the right, and a status bar.
+  Widget _laptop(
+    BuildContext context, {
+    required MPaintCanvas canvas,
+    required Widget view,
+    required String? hint,
+    required Widget? timing,
+    required Widget selBar,
+    required Widget moveBar,
+  }) {
+    final c = StudioColors.of(context);
+    final left = _settings.leftHanded;
+    final bars = !_barsHidden;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final moving = _tool == Tool.move, selecting = _tool == Tool.select;
+    final actions = LaptopMenuActions(
+      onNew: () => unawaited(_newDrawing()),
+      onDrawings: () => unawaited(_showGallery()),
+      onShare: () => _openPanel(Panel.share),
+      onSettings: _showSettings,
+      onUndo: (_stats?.canUndo ?? false) || moving ? _undo : null,
+      onRedo: (_stats?.canRedo ?? false) ? canvas.redo : null,
+      onEyedropper: () => setState(() => _picking = true),
+      onAddLayer: _addLayer,
+      onDuplicateLayer: _duplicateLayer,
+      onDeleteLayer: _layers.length > 1 && _layer != null ? _deleteLayer : null,
+      onLasso: () => _pickTool(Tool.select),
+      onSelectAll: _selectAll,
+      onDeselect: _outlines.isEmpty ? null : _deselect,
+      onInvert: _outlines.isEmpty ? null : _invertSelection,
+      onClearSelected: _outlines.isEmpty ? null : () => canvas.clearSelected(layer: _layer),
+      onFit: () => _viewKey.currentState?.fit(),
+      onZoomIn: () => _viewKey.currentState?.zoomBy(1.25),
+      onZoomOut: () => _viewKey.currentState?.zoomBy(0.8),
+      onTurnLeft: () => _viewKey.currentState?.rotateBy(-math.pi / 12),
+      onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
+      onHideBars: () => setState(() => _barsHidden = !_barsHidden),
+      onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
+      onTiming: (v) => _settings.showTiming = v,
+      onShortcuts: _showShortcuts,
+      onAbout: _showAbout,
+      dark: dark,
+      timing: _settings.showTiming,
+    );
+    final rail = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 12,
+        children: [
+          ToolDock(tool: _tool, preset: _preset, onTool: _pickTool, vertical: true, size: 44, shortcuts: true),
+          Pill(
+            vertical: true,
+            radius: 22,
+            children: [
+              ToolButton(
+                icon: 'dropper',
+                label: 'Pick a colour (I)',
+                selected: _picking,
+                size: 44,
+                onPressed: () => setState(() => _picking = !_picking),
+              ),
+              ToolButton(icon: 'undo', label: 'Undo', size: 44, onPressed: actions.onUndo),
+              ToolButton(icon: 'redo', label: 'Redo', size: 44, onPressed: actions.onRedo),
+            ],
+          ),
+        ],
+      ),
+    );
+    final dock = Container(
+      width: 340,
+      decoration: BoxDecoration(
+        color: c.sheet,
+        border: Border(
+          left: left ? BorderSide.none : BorderSide(color: c.line),
+          right: left ? BorderSide(color: c.line) : BorderSide.none,
+        ),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BrushesSheet(
+              preset: _preset,
+              compact: true,
+              onPick: _pickPreset,
+              onSettings: (p) => setState(() {
+                _settingsPreset = p;
+                _panel = Panel.brushSettings;
+              }),
+            ),
+            LabeledSlider(
+              label: 'Size',
+              value: _brush.radius,
+              min: 1,
+              max: _maxSize,
+              text: '${_brush.radius.round()} px',
+              onChanged: (v) => _setBrush(_brush.copyWith(radius: v)),
+            ),
+            LabeledSlider(
+              label: 'Opacity',
+              value: _brush.opacity,
+              min: 0.05,
+              onChanged: (v) => _setBrush(_brush.copyWith(opacity: v)),
+            ),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider()),
+            ColorSheet(
+              color: _color,
+              recent: _recent,
+              palette: palette,
+              picking: _picking,
+              onChanged: _setColor,
+              onEyedropper: () => setState(() => _picking = true),
+            ),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider()),
+            LayersSheet(
+              canvas: canvas,
+              layers: _layers,
+              selected: _layer,
+              onSelect: (id) => setState(() => _layer = id),
+            ),
+          ],
+        ),
+      ),
+    );
+    final area = Stack(
+      children: [
+        Positioned.fill(child: view),
+        if (hint != null) Positioned(top: 14, left: 0, right: 0, child: Center(child: HintChip(hint))),
+        if (_picking)
+          const Positioned(
+            top: 14,
+            left: 0,
+            right: 0,
+            child: Center(child: HintChip('Click the drawing to pick a colour')),
+          ),
+        if (timing != null) Positioned(top: 14, right: 14, child: timing),
+        if (moving) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: moveBar)),
+        if (selecting) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: selBar)),
+      ],
+    );
+    final dialog = switch (_panel) {
+      Panel.brushSettings => BrushSettingsSheet(
+        preset: _settingsPreset,
+        brush: _brushes[_settingsPreset] ?? BrushSettings.preset(_settingsPreset),
+        maxSize: _maxSize,
+        onChanged: (b) => _setBrush(b, _settingsPreset),
+        onClose: _closeAll,
+      ),
+      Panel.share => ShareSheet(
+        title: _title,
+        subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
+        onShare: (f) {
+          _closeAll();
+          unawaited(_export(f));
+        },
+        onClose: _closeAll,
+      ),
+      _ => null,
+    };
+    final size = MediaQuery.sizeOf(context);
+    return Focus(
+      focusNode: _keys,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Scaffold(
+        backgroundColor: c.desk,
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                if (bars) LaptopMenuBar(actions: actions, title: _title, saved: _saved),
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (bars && !left) rail,
+                      if (bars && left) dock,
+                      Expanded(child: area),
+                      if (bars && left) rail,
+                      if (bars && !left) dock,
+                    ],
+                  ),
+                ),
+                if (bars)
+                  LaptopStatusBar(
+                    canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+                    zoom: _view.scale / MediaQuery.devicePixelRatioOf(context),
+                    turn: _view.rotation * 180 / math.pi,
+                    tool: switch (_tool) {
+                      Tool.brush => '${presetName(_preset)} · B',
+                      Tool.smudge => 'Smudge · S',
+                      Tool.eraser => 'Eraser · E',
+                      Tool.fill => 'Fill · G',
+                      Tool.select => 'Lasso · L',
+                      Tool.move => 'Move · V',
+                    },
+                    onFit: actions.onFit,
+                  ),
+              ],
+            ),
+            if (dialog != null) ...[
+              Positioned.fill(child: _Scrim(onTap: _closeAll)),
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 420, maxHeight: (size.height - 80).clamp(200, 720)),
+                  child: _SheetBox(
+                    radius: BorderRadius.circular(22),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                    border: true,
+                    child: SingleChildScrollView(child: dialog),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,0 +1,304 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'theme.dart';
+import 'ui.dart';
+
+/// Whether the app runs on a computer, where the laptop layout is used on a
+/// big enough window.
+bool get onComputer => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => true,
+  _ => false,
+};
+
+/// A key with Ctrl, or Command on a Mac, for the menu's key hints.
+SingleActivator cmd(LogicalKeyboardKey key, {bool shift = false}) {
+  final mac = defaultTargetPlatform == TargetPlatform.macOS;
+  return SingleActivator(key, control: !mac, meta: mac, shift: shift);
+}
+
+/// What the laptop menu bar can do.
+class LaptopMenuActions {
+  const LaptopMenuActions({
+    required this.onNew,
+    required this.onDrawings,
+    required this.onShare,
+    required this.onSettings,
+    required this.onUndo,
+    required this.onRedo,
+    required this.onEyedropper,
+    required this.onAddLayer,
+    required this.onDuplicateLayer,
+    required this.onDeleteLayer,
+    required this.onLasso,
+    required this.onSelectAll,
+    required this.onDeselect,
+    required this.onInvert,
+    required this.onClearSelected,
+    required this.onFit,
+    required this.onZoomIn,
+    required this.onZoomOut,
+    required this.onTurnLeft,
+    required this.onTurnRight,
+    required this.onHideBars,
+    required this.onDark,
+    required this.onTiming,
+    required this.onShortcuts,
+    required this.onAbout,
+    required this.dark,
+    required this.timing,
+  });
+  final VoidCallback onNew, onDrawings, onShare, onSettings, onEyedropper, onAddLayer, onDuplicateLayer;
+  final VoidCallback? onUndo, onRedo, onDeleteLayer, onClearSelected, onDeselect, onInvert;
+  final VoidCallback onLasso, onSelectAll, onFit, onZoomIn, onZoomOut, onTurnLeft, onTurnRight, onHideBars;
+  final VoidCallback onShortcuts, onAbout;
+  final ValueChanged<bool> onDark, onTiming;
+  final bool dark, timing;
+}
+
+/// The bar across the top of the laptop layout: the menus, the drawing's
+/// name and Share.
+class LaptopMenuBar extends StatelessWidget {
+  const LaptopMenuBar({super.key, required this.actions, required this.title, required this.saved});
+  final LaptopMenuActions actions;
+  final String title;
+  final bool saved;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final a = actions;
+    Widget item(String label, VoidCallback? onPressed, {MenuSerializableShortcut? shortcut}) =>
+        MenuItemButton(onPressed: onPressed, shortcut: shortcut, child: Text(label));
+    Widget check(String label, bool value, ValueChanged<bool> onChanged) =>
+        CheckboxMenuButton(value: value, onChanged: (v) => onChanged(v ?? false), child: Text(label));
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: c.bar,
+        border: Border(bottom: BorderSide(color: c.line)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          const Text(
+            'MPaint Studio',
+            style: TextStyle(fontFamily: titleFont, fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: 12),
+          MenuBar(
+            style: MenuStyle(
+              backgroundColor: WidgetStatePropertyAll(c.bar),
+              elevation: const WidgetStatePropertyAll(0),
+              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+            ),
+            children: [
+              SubmenuButton(
+                menuChildren: [
+                  item('New drawing…', a.onNew, shortcut: cmd(LogicalKeyboardKey.keyN)),
+                  item('My drawings', a.onDrawings),
+                  item('Share or export…', a.onShare, shortcut: cmd(LogicalKeyboardKey.keyE)),
+                  const Divider(),
+                  item('Settings', a.onSettings, shortcut: cmd(LogicalKeyboardKey.comma)),
+                ],
+                child: const Text('File'),
+              ),
+              SubmenuButton(
+                menuChildren: [
+                  item('Undo', a.onUndo, shortcut: cmd(LogicalKeyboardKey.keyZ)),
+                  item('Redo', a.onRedo, shortcut: cmd(LogicalKeyboardKey.keyZ, shift: true)),
+                  const Divider(),
+                  item(
+                    'Pick a colour from the drawing',
+                    a.onEyedropper,
+                    shortcut: const SingleActivator(LogicalKeyboardKey.keyI),
+                  ),
+                ],
+                child: const Text('Edit'),
+              ),
+              SubmenuButton(
+                menuChildren: [
+                  item('New layer', a.onAddLayer, shortcut: cmd(LogicalKeyboardKey.keyN, shift: true)),
+                  item('Duplicate layer', a.onDuplicateLayer, shortcut: cmd(LogicalKeyboardKey.keyJ)),
+                  item('Delete layer', a.onDeleteLayer),
+                ],
+                child: const Text('Layer'),
+              ),
+              SubmenuButton(
+                menuChildren: [
+                  item('Lasso', a.onLasso, shortcut: const SingleActivator(LogicalKeyboardKey.keyL)),
+                  item('Select all', a.onSelectAll, shortcut: cmd(LogicalKeyboardKey.keyA)),
+                  item('Deselect', a.onDeselect, shortcut: cmd(LogicalKeyboardKey.keyD)),
+                  item('Invert selection', a.onInvert, shortcut: cmd(LogicalKeyboardKey.keyI, shift: true)),
+                  item(
+                    'Clear what is selected',
+                    a.onClearSelected,
+                    shortcut: const SingleActivator(LogicalKeyboardKey.delete),
+                  ),
+                ],
+                child: const Text('Select'),
+              ),
+              SubmenuButton(
+                menuChildren: [
+                  item('Fit to window', a.onFit, shortcut: cmd(LogicalKeyboardKey.digit0)),
+                  item('Zoom in', a.onZoomIn, shortcut: cmd(LogicalKeyboardKey.equal)),
+                  item('Zoom out', a.onZoomOut, shortcut: cmd(LogicalKeyboardKey.minus)),
+                  item(
+                    'Turn left',
+                    a.onTurnLeft,
+                    shortcut: const SingleActivator(LogicalKeyboardKey.keyR, shift: true),
+                  ),
+                  item('Turn right', a.onTurnRight, shortcut: const SingleActivator(LogicalKeyboardKey.keyR)),
+                  item('Hide the bars', a.onHideBars, shortcut: const SingleActivator(LogicalKeyboardKey.tab)),
+                  const Divider(),
+                  check('Dark look', a.dark, a.onDark),
+                  check('Show timing', a.timing, a.onTiming),
+                ],
+                child: const Text('View'),
+              ),
+              SubmenuButton(
+                menuChildren: [
+                  item(
+                    'Keyboard shortcuts',
+                    a.onShortcuts,
+                    shortcut: const SingleActivator(LogicalKeyboardKey.slash, shift: true),
+                  ),
+                  item('About MPaint Studio', a.onAbout),
+                ],
+                child: const Text('Help'),
+              ),
+            ],
+          ),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: saved ? const Color(0xFF2A9D5C) : c.text2, shape: BoxShape.circle),
+                ),
+                Text(saved ? 'Saved' : 'Saving…', style: TextStyle(fontSize: 12, color: c.text2)),
+              ],
+            ),
+          ),
+          StudioButton('Share', icon: 'share', height: 34, padding: 14, onPressed: a.onShare),
+        ],
+      ),
+    );
+  }
+}
+
+/// The thin bar along the bottom of the laptop layout.
+class LaptopStatusBar extends StatelessWidget {
+  const LaptopStatusBar({
+    super.key,
+    required this.canvasSize,
+    required this.zoom,
+    required this.turn,
+    required this.tool,
+    this.onFit,
+  });
+  final Size canvasSize;
+  final double zoom, turn;
+  final String tool;
+  final VoidCallback? onFit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final style = TextStyle(fontSize: 12, color: c.text2, fontFeatures: const [FontFeature.tabularFigures()]);
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: c.bar,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        spacing: 18,
+        children: [
+          Text('${canvasSize.width.round()} × ${canvasSize.height.round()} px', style: style),
+          InkWell(
+            onTap: onFit,
+            child: Text('Zoom ${(zoom * 100).round()}%', style: style),
+          ),
+          Text('Turn ${turn.round()}°', style: style),
+          Expanded(
+            child: Text(
+              'Space to pan · Ctrl scroll to zoom · R to turn',
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: style,
+            ),
+          ),
+          Text(tool, style: style),
+        ],
+      ),
+    );
+  }
+}
+
+/// The keys, for Help > Keyboard shortcuts.
+const keyboardShortcuts = [
+  ('B, S, E, G, L, V', 'Brush, smudge, eraser, fill, lasso, move'),
+  ('I', 'Pick a colour from the drawing'),
+  ('[ and ]', 'Smaller and bigger brush'),
+  ('Ctrl Z, Ctrl Shift Z', 'Undo, redo'),
+  ('Space and drag', 'Move the canvas'),
+  ('Ctrl and scroll', 'Zoom'),
+  ('R, Shift R', 'Turn right, turn left'),
+  ('Ctrl 0', 'Fit to window'),
+  ('Tab', 'Hide or show the bars'),
+  ('Enter, Esc', 'Apply or cancel a move'),
+  ('Ctrl N, Ctrl E', 'New drawing, share'),
+];
+
+/// A small window listing the keys.
+class ShortcutsDialog extends StatelessWidget {
+  const ShortcutsDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return Dialog(
+      backgroundColor: c.sheet,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SheetHead('Keyboard shortcuts', onClose: () => Navigator.pop(context)),
+              for (final (keys, what) in keyboardShortcuts)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 170,
+                        child: Text(keys, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      ),
+                      Expanded(
+                        child: Text(what, style: TextStyle(fontSize: 13, color: c.text2)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -3,6 +3,7 @@
 // They land in test/screens/ (not committed). Skipped otherwise.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,6 +71,39 @@ void main() {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         });
       }
+    }
+  }
+
+  for (final b in Brightness.values) {
+    for (final what in ['none', 'lasso', 'brush settings']) {
+      testWidgets('laptop ${b.name} $what', skip: _skip, (tester) async {
+        await tester.runAsync(_fonts);
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        tester.view.physicalSize = const Size(1440, 900) * 2;
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        final s = AppSettings.memory()..showTiming = what == 'none';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: studioTheme(b),
+            home: StudioPage(settings: s),
+          ),
+        );
+        for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pump();
+        }
+        tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+        await tester.pump(const Duration(seconds: 1));
+        if (what == 'lasso') await tester.tap(find.byTooltip('Select with a lasso (L)'));
+        if (what == 'brush settings') await tester.tap(find.byTooltip('Pencil settings'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await expectLater(find.byType(StudioPage), matchesGoldenFile('screens/laptop-${b.name}-$what.png'));
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        debugDefaultTargetPlatformOverride = null;
+      });
     }
   }
 

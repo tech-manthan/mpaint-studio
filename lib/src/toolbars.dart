@@ -33,12 +33,28 @@ class ToolDock extends StatelessWidget {
     this.vertical = false,
     this.size = 48,
     this.leading = const [],
+    this.shortcuts = false,
   });
   final Tool tool;
   final BrushPreset preset;
   final ValueChanged<Tool> onTool;
   final bool vertical;
   final double size;
+
+  /// Adds each tool's key to its name, for computers.
+  final bool shortcuts;
+
+  /// The key that picks each tool on a keyboard.
+  static const keys = {
+    Tool.brush: 'B',
+    Tool.smudge: 'S',
+    Tool.eraser: 'E',
+    Tool.fill: 'G',
+    Tool.select: 'L',
+    Tool.move: 'V',
+  };
+
+  String _label(Tool t, String name) => shortcuts ? '$name (${keys[t]})' : name;
 
   /// Shown before the tools, as the back button on the landscape rail.
   final List<Widget> leading;
@@ -61,7 +77,11 @@ class ToolDock extends StatelessWidget {
       ...leading,
       ToolButton(
         icon: presetIcon(preset),
-        label: tool == Tool.brush ? '${presetName(preset)}. Tap again for brushes' : presetName(preset),
+        label: shortcuts
+            ? _label(Tool.brush, presetName(preset))
+            : tool == Tool.brush
+            ? '${presetName(preset)}. Tap again for brushes'
+            : presetName(preset),
         selected: tool == Tool.brush,
         dot: true,
         size: size,
@@ -69,7 +89,14 @@ class ToolDock extends StatelessWidget {
         onPressed: () => onTool(Tool.brush),
       ),
       for (final (t, icon, label) in _tools)
-        ToolButton(icon: icon, label: label, selected: tool == t, size: size, radius: 16, onPressed: () => onTool(t)),
+        ToolButton(
+          icon: icon,
+          label: _label(t, label),
+          selected: tool == t,
+          size: size,
+          radius: 16,
+          onPressed: () => onTool(t),
+        ),
     ],
   );
 }

@@ -13,7 +13,7 @@ class ColorSheet extends StatelessWidget {
     required this.palette,
     required this.onChanged,
     required this.onEyedropper,
-    required this.onClose,
+    this.onClose,
     this.picking = false,
   });
 
@@ -23,7 +23,7 @@ class ColorSheet extends StatelessWidget {
 
   /// Starts or stops picking a colour from the canvas.
   final VoidCallback onEyedropper;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
   final bool picking;
 
   @override

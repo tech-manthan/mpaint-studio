@@ -15,7 +15,10 @@ with blend modes, and two-finger zoom and rotate. New drawings come in four
 sizes and four paper colours. Drawings save by themselves and can be shared
 as PNG, JPEG or OpenRaster (`.ora`, which Krita and MyPaint open with
 layers). The look is "Paper and ink", in light and dark, with layouts for
-phones, phones on their side and tablets, and a left-hand setting. It has not
+phones, phones on their side, tablets and computers (a menu bar, keyboard
+shortcuts, and brush, colour and layers always open on the side), and a
+left-hand setting. The computer layout is ready, but the app does not run on
+a computer yet: that needs the engine's desktop bridge, which comes next. It has not
 yet been tested on a real phone or tablet, only on an Android emulator.
 
 Fonts: [Inter](https://github.com/rsms/inter) and

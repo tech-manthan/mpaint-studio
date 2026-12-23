@@ -15,11 +15,15 @@ class BrushesSheet extends StatelessWidget {
     required this.preset,
     required this.onPick,
     required this.onSettings,
-    required this.onClose,
+    this.onClose,
+    this.compact = false,
   });
   final BrushPreset preset;
   final ValueChanged<BrushPreset> onPick, onSettings;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
+
+  /// One short row per brush with its icon, for the laptop's side dock.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +35,7 @@ class BrushesSheet extends StatelessWidget {
         SheetHead('Brushes', onClose: onClose),
         for (final p in BrushPreset.values)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: EdgeInsets.only(bottom: compact ? 6 : 8),
             child: Material(
               color: p == preset ? c.accentSoft : Colors.transparent,
               shape: RoundedRectangleBorder(
@@ -45,25 +49,30 @@ class BrushesSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       onTap: () => onPick(p),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                        padding: compact
+                            ? const EdgeInsets.fromLTRB(12, 4, 4, 4)
+                            : const EdgeInsets.fromLTRB(10, 8, 4, 8),
                         child: Row(
                           spacing: 12,
                           children: [
-                            Container(
-                              width: 132,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: StudioColors.paper,
-                                borderRadius: BorderRadius.circular(8),
+                            if (compact)
+                              StudioIcon(presetIcon(p), size: 20)
+                            else
+                              Container(
+                                width: 132,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: StudioColors.paper,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                alignment: Alignment.center,
+                                child: SvgPicture.string(
+                                  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 36">'
+                                  '${presetPreviews[p.name] ?? ''}</svg>',
+                                  width: 128,
+                                  height: 34,
+                                ),
                               ),
-                              alignment: Alignment.center,
-                              child: SvgPicture.string(
-                                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 36">'
-                                '${presetPreviews[p.name] ?? ''}</svg>',
-                                width: 128,
-                                height: 34,
-                              ),
-                            ),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,10 +82,11 @@ class BrushesSheet extends StatelessWidget {
                                     presetName(p),
                                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                                   ),
-                                  Text(
-                                    presetDescriptions[p.name] ?? '',
-                                    style: TextStyle(fontSize: 12, color: c.text2, height: 1.3),
-                                  ),
+                                  if (!compact)
+                                    Text(
+                                      presetDescriptions[p.name] ?? '',
+                                      style: TextStyle(fontSize: 12, color: c.text2, height: 1.3),
+                                    ),
                                 ],
                               ),
                             ),
@@ -111,14 +121,14 @@ class BrushSettingsSheet extends StatefulWidget {
     required this.brush,
     required this.maxSize,
     required this.onChanged,
-    required this.onBack,
-    required this.onClose,
+    this.onBack,
+    this.onClose,
   });
   final BrushPreset preset;
   final BrushSettings brush;
   final double maxSize;
   final ValueChanged<BrushSettings> onChanged;
-  final VoidCallback onBack, onClose;
+  final VoidCallback? onBack, onClose;
 
   @override
   State<BrushSettingsSheet> createState() => _BrushSettingsSheetState();
@@ -292,13 +302,13 @@ class LayersSheet extends StatelessWidget {
     required this.layers,
     required this.selected,
     required this.onSelect,
-    required this.onClose,
+    this.onClose,
   });
   final MPaintCanvas canvas;
   final List<MPaintLayer> layers;
   final int? selected;
   final ValueChanged<int> onSelect;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
 
   static String blendName(MPaintBlendMode m) {
     final n = m.name.replaceAllMapped(RegExp('[A-Z]'), (x) => ' ${x[0]!.toLowerCase()}');
@@ -551,16 +561,10 @@ enum ShareFormat { png, pngClear, jpeg, ora }
 
 /// Pick a file type, then share.
 class ShareSheet extends StatefulWidget {
-  const ShareSheet({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.onShare,
-    required this.onClose,
-  });
+  const ShareSheet({super.key, required this.title, required this.subtitle, required this.onShare, this.onClose});
   final String title, subtitle;
   final ValueChanged<ShareFormat> onShare;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
 
   @override
   State<ShareSheet> createState() => _ShareSheetState();
