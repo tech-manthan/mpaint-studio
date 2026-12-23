@@ -9,7 +9,10 @@ Flutter on the [MPaint](https://github.com/tech-manthan/mpaint) engine
 
 **Status: early test build.** A canvas with pencil, ink and airbrush, pen
 pressure, eraser, undo and redo, layers with blend modes, and two-finger
-zoom and rotate. Tilting the pencil shades with its side. It has not yet been tested on real devices.
+zoom and rotate. Tilting the pencil shades with its side. Drawings save by
+themselves and reopen with their layers; they can be shared as PNG, JPEG or
+OpenRaster (`.ora`, which Krita and MyPaint open with layers). It has not yet
+been tested on a real phone or tablet, only on an Android emulator.
 
 ## Run it
 

@@ -10,12 +10,39 @@ class LayersPanel extends StatelessWidget {
     required this.layers,
     required this.selected,
     required this.onSelect,
+    this.onRename,
   });
 
   final MPaintCanvas canvas;
   final List<MPaintLayer> layers;
   final int? selected;
   final ValueChanged<int> onSelect;
+
+  /// Called with a layer's id and new name after the person renames it.
+  final void Function(int id, String name)? onRename;
+
+  Future<void> _rename(BuildContext context, MPaintLayer layer) async {
+    final controller = TextEditingController(text: layer.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rename layer'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 100,
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Rename')),
+        ],
+      ),
+    );
+    controller.dispose();
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isNotEmpty) onRename?.call(layer.id, trimmed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +78,8 @@ class LayersPanel extends StatelessWidget {
                   dense: true,
                   selected: l.id == selected,
                   onTap: () => onSelect(l.id),
-                  title: Text('Layer ${layers.length - i}'),
+                  onLongPress: onRename == null ? null : () => _rename(context, l),
+                  title: Text(l.name.isEmpty ? 'Layer ${layers.length - i}' : l.name, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${(l.opacity * 100).round()}% · ${l.blend.name}'),
                   leading: IconButton(
                     icon: Icon(l.visible ? Icons.visibility : Icons.visibility_off),

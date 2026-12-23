@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
+import 'package:share_plus/share_plus.dart';
 
+import 'drawing_store.dart';
 import 'layers_panel.dart';
 import 'stats_overlay.dart';
 
@@ -14,11 +17,23 @@ class StudioPage extends StatefulWidget {
   State<StudioPage> createState() => _StudioPageState();
 }
 
-class _StudioPageState extends State<StudioPage> {
+class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   MPaintEngine? _engine;
   MPaintCanvas? _canvas;
   String? _error;
-  final _viewKey = GlobalKey<MPaintCanvasViewState>();
+  var _viewKey = GlobalKey<MPaintCanvasViewState>();
+
+  /// Where drawings are kept; null if the app's folder can't be used.
+  DrawingStore? _store;
+
+  /// The file the open drawing saves to.
+  File? _file;
+  String _savedState = '';
+  Future<void>? _saving;
+  Timer? _autosave;
+
+  static const _newSize = 2048;
+  static const _paper = Color(0xFFFBF8F1);
 
   BrushPreset _preset = BrushPreset.pencil;
   final Map<BrushPreset, double> _sizes = {for (final p in BrushPreset.values) p: BrushSettings.preset(p).radius};
@@ -49,23 +64,171 @@ class _StudioPageState extends State<StudioPage> {
   void initState() {
     super.initState();
     try {
-      final engine = MPaintEngine.init();
-      final canvas = engine.newCanvas(width: 2048, height: 2048, background: const Color(0xFFFBF8F1));
-      _engine = engine;
-      _canvas = canvas;
-      _applyBrush();
-      canvas.color = _color;
-      _refreshLayers();
-      _layer = _layers.isEmpty ? null : _layers.first.id;
-      _poll = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+      _engine = MPaintEngine.init();
     } on Object catch (e) {
       _error = e.toString();
+      return;
+    }
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_start());
+  }
+
+  /// Opens the drawing from last time, or starts a new one.
+  Future<void> _start() async {
+    final engine = _engine!;
+    try {
+      _store = await DrawingStore.open();
+    } on Object catch (e) {
+      _toast('Drawings can\'t be saved on this device: $e');
+    }
+    final last = await _store?.lastDrawing();
+    MPaintCanvas? canvas;
+    if (last != null) {
+      try {
+        canvas = await engine.openCanvas(last.path);
+      } on MPaintException catch (e) {
+        _toast('Couldn\'t open ${last.uri.pathSegments.last}: ${e.message}');
+      }
+    }
+    if (!mounted) {
+      canvas?.dispose();
+      return;
+    }
+    if (canvas != null) {
+      _useCanvas(canvas, last);
+    } else {
+      _useCanvas(engine.newCanvas(width: _newSize, height: _newSize, background: _paper), _store?.newDrawing());
+    }
+    _poll = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+    _autosave = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_save()));
+  }
+
+  /// Shows [canvas], saving to [file], and frees the canvas shown before.
+  void _useCanvas(MPaintCanvas canvas, File? file) {
+    final old = _canvas;
+    setState(() {
+      _canvas = canvas;
+      _file = file;
+      _viewKey = GlobalKey<MPaintCanvasViewState>();
+      _layer = null;
+      _layersRevision = -1;
+      _stats = null;
+    });
+    _savedState = _stateOf(canvas);
+    _applyBrush();
+    canvas.color = _color;
+    _refreshLayers();
+    if (file != null) unawaited(_store?.rememberLast(file));
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await MPaintCanvasView.whenReleased(old);
+        old.dispose();
+      });
+    }
+  }
+
+  /// Changes whenever there is something new to save.
+  String _stateOf(MPaintCanvas c) {
+    final s = c.stats;
+    return '${s.dabs}/${s.undoSteps}/${s.redoSteps}/${s.layersRevision}';
+  }
+
+  /// Saves the open drawing if it changed. Runs one save at a time.
+  Future<void> _save({bool force = false}) async {
+    while (_saving != null) {
+      await _saving;
+    }
+    final c = _canvas, f = _file;
+    if (c == null || f == null || c.isStroking) return;
+    final state = _stateOf(c);
+    if (!force && state == _savedState) return;
+    final done = Completer<void>();
+    _saving = done.future;
+    try {
+      await c.save(f.path);
+      _savedState = state;
+    } on MPaintException catch (e) {
+      _toast('Couldn\'t save: ${e.message}');
+    } finally {
+      _saving = null;
+      done.complete();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      unawaited(_save());
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _newDrawing() async {
+    final engine = _engine;
+    if (engine == null) return;
+    await _save();
+    if (!mounted) return;
+    _useCanvas(engine.newCanvas(width: _newSize, height: _newSize, background: _paper), _store?.newDrawing());
+  }
+
+  Future<void> _openDrawing(File file) async {
+    final engine = _engine;
+    if (engine == null || file.path == _file?.path) return;
+    await _save();
+    try {
+      final c = await engine.openCanvas(file.path);
+      if (!mounted) {
+        c.dispose();
+        return;
+      }
+      _useCanvas(c, file);
+    } on MPaintException catch (e) {
+      _toast('Couldn\'t open ${file.uri.pathSegments.last}: ${e.message}');
+    }
+  }
+
+  Future<void> _showDrawings() async {
+    final store = _store;
+    if (store == null) return;
+    await _save();
+    final list = await store.list();
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<File>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => _DrawingsSheet(entries: list, open: _file),
+    );
+    if (picked != null) await _openDrawing(picked);
+  }
+
+  /// Saves a copy as [extension] in the Exports folder and opens the share
+  /// sheet, so the person can send it or save it where they like.
+  Future<void> _export(String extension, {bool transparent = false}) async {
+    final c = _canvas, store = _store, f = _file;
+    if (c == null || store == null || f == null) return;
+    final out = store.exportFile(f, extension);
+    try {
+      await c.save(out.path, transparent: transparent);
+    } on MPaintException catch (e) {
+      _toast('Couldn\'t export: ${e.message}');
+      return;
+    }
+    try {
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path)]));
+    } on Object {
+      _toast('Saved to ${out.path}');
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
+    _autosave?.cancel();
     _canvas?.dispose();
     _engine?.dispose();
     super.dispose();
@@ -113,7 +276,9 @@ class _StudioPageState extends State<StudioPage> {
     if (canvas == null) {
       return Scaffold(
         body: Center(
-          child: Padding(padding: const EdgeInsets.all(24), child: Text('MPaint could not start.\n${_error ?? ''}')),
+          child: _error == null
+              ? const CircularProgressIndicator()
+              : Padding(padding: const EdgeInsets.all(24), child: Text('MPaint could not start.\n$_error')),
         ),
       );
     }
@@ -168,6 +333,18 @@ class _StudioPageState extends State<StudioPage> {
                     _showStats = !_showStats;
                   case 'clear':
                     if (_layer != null) canvas.clearLayer(_layer);
+                  case 'new':
+                    unawaited(_newDrawing());
+                  case 'drawings':
+                    unawaited(_showDrawings());
+                  case 'png':
+                    unawaited(_export('png'));
+                  case 'png-clear':
+                    unawaited(_export('png', transparent: true));
+                  case 'jpg':
+                    unawaited(_export('jpg'));
+                  case 'ora':
+                    unawaited(_export('ora'));
                 }
               }),
               penOnly: _penOnly,
@@ -214,6 +391,7 @@ class _StudioPageState extends State<StudioPage> {
                 layers: _layers,
                 selected: _layer,
                 onSelect: (id) => setState(() => _layer = id),
+                onRename: (id, name) => canvas.renameLayer(id, name),
               ),
             ),
           if (_showStats && _stats != null)
@@ -290,6 +468,14 @@ class _TopBar extends StatelessWidget {
               CheckedPopupMenuItem(value: 'pen', checked: penOnly, child: const Text('Draw with pen only')),
               CheckedPopupMenuItem(value: 'stats', checked: showStats, child: const Text('Show timing')),
               const PopupMenuItem(value: 'clear', child: Text('Clear layer')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'new', child: Text('New drawing')),
+              const PopupMenuItem(value: 'drawings', child: Text('My drawings')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'png', child: Text('Share as PNG')),
+              const PopupMenuItem(value: 'png-clear', child: Text('Share as PNG, no background')),
+              const PopupMenuItem(value: 'jpg', child: Text('Share as JPEG')),
+              const PopupMenuItem(value: 'ora', child: Text('Share with layers (OpenRaster)')),
             ],
           ),
         ],
@@ -365,4 +551,33 @@ class _Palette extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _DrawingsSheet extends StatelessWidget {
+  const _DrawingsSheet({required this.entries, required this.open});
+  final List<DrawingEntry> entries;
+  final File? open;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entries.isEmpty) {
+      return const SizedBox(height: 160, child: Center(child: Text('No saved drawings yet.')));
+    }
+    final loc = MaterialLocalizations.of(context);
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        for (final e in entries)
+          ListTile(
+            leading: const Icon(Icons.image_outlined),
+            title: Text(e.name),
+            subtitle: Text(
+              '${loc.formatMediumDate(e.modified)}, ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(e.modified))}',
+            ),
+            selected: e.file.path == open?.path,
+            onTap: () => Navigator.pop(context, e.file),
+          ),
+      ],
+    );
+  }
 }
