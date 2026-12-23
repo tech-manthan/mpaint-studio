@@ -105,6 +105,7 @@ engine's own timing.
 | Eraser | The eraser button, or the eraser end of a stylus, removes paint; undo brings it back. |
 | Layers | Add a layer, paint on it, change its opacity and blend mode, move it, hide it, undo each step. |
 | Big brush | The airbrush at size 300 stays smooth. |
+| Move layer | The four-arrow button: drag moves the selected layer, two fingers turn and resize it, Apply keeps it (undo takes it back), Cancel or undo drops it. The edges stay smooth after a turn. |
 | Fill | The bucket button, then a tap inside a closed shape, fills it with the colour; no white rim is left inside the lines. Undo removes it. Two fingers still move the canvas. |
 | Colours | The + at the end of the palette opens a full colour picker. Colours you paint with show up as recent ones. The dropper button picks a colour from the drawing; it turns itself off when you lift the pen. |
 | Brush settings | Tap the brush in use again: sliders for opacity, flow, hardness, smoothing and grain, and switches for pressure. Reset brings the brush back. |

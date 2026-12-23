@@ -48,6 +48,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   bool _eraser = false;
   bool _smudge = false;
   bool _fill = false;
+
+  /// Moving, turning or resizing the selected layer.
+  bool _transforming = false;
   bool _showColor = false;
 
   /// Picking a colour from the canvas instead of painting.
@@ -125,6 +128,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _file = file;
       _viewKey = GlobalKey<MPaintCanvasViewState>();
       _layer = null;
+      _transforming = false;
       _layersRevision = -1;
       _stats = null;
     });
@@ -279,6 +283,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _pickPreset(BrushPreset p) {
+    _endTransform(apply: true);
     setState(() {
       // Tapping the brush already in use opens its settings.
       _showBrush = p == _preset && !_eraser && !_smudge && !_fill ? !_showBrush : false;
@@ -312,12 +317,32 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _toggleSmudge() {
+    _endTransform(apply: true);
     setState(() {
       _smudge = !_smudge;
       _eraser = false;
       _fill = false;
     });
     _applyBrush();
+  }
+
+  void _startTransform() {
+    final c = _canvas;
+    if (c == null || _transforming) return;
+    c.beginTransform(layer: _layer);
+    setState(() {
+      _transforming = true;
+      _showBrush = false;
+      _showColor = false;
+      _showLayers = false;
+      _picking = false;
+    });
+  }
+
+  void _endTransform({required bool apply}) {
+    if (!_transforming) return;
+    _canvas?.endTransform(apply: apply);
+    setState(() => _transforming = false);
   }
 
   void _toggleFill() {
@@ -366,7 +391,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               eraser: _eraser,
               smudge: _smudge,
               onPick: _picking ? _setColor : null,
-              onTapCanvas: _fill && !_picking ? (p) => canvas.fill(p, layer: _layer) : null,
+              onTapCanvas: _fill && !_picking && !_transforming ? (p) => canvas.fill(p, layer: _layer) : null,
+              transformLayer: _transforming,
               onPickEnd: () => setState(() => _picking = false),
               onStrokeEnd: _rememberColor,
               deskColor: const Color(0xFF26262B),
@@ -382,9 +408,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               eraser: _eraser,
               smudge: _smudge,
               fill: _fill,
-              onFill: _toggleFill,
+              onFill: () {
+                _endTransform(apply: true);
+                _toggleFill();
+              },
+              transforming: _transforming,
+              onTransform: _startTransform,
               onPreset: _pickPreset,
               onEraser: () {
+                _endTransform(apply: true);
                 setState(() {
                   _eraser = !_eraser;
                   _smudge = false;
@@ -395,9 +427,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onSmudge: _toggleSmudge,
               canUndo: _stats?.canUndo ?? false,
               canRedo: _stats?.canRedo ?? false,
-              onUndo: canvas.undo,
+              // Undo while moving a layer cancels the move.
+              onUndo: () => _transforming ? _endTransform(apply: false) : canvas.undo(),
+              canUndoAnyway: _transforming,
               onRedo: canvas.redo,
-              onLayers: () => setState(() => _showLayers = !_showLayers),
+              onLayers: () {
+                _endTransform(apply: true);
+                setState(() => _showLayers = !_showLayers);
+              },
               onMenu: (v) => setState(() {
                 switch (v) {
                   case 'fit':
@@ -472,6 +509,30 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                 onEyedropper: () => setState(() => _picking = !_picking),
               ),
             ),
+          if (_transforming)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: pad.bottom + (wide ? 16 : 96),
+              child: Center(
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.75),
+                  borderRadius: BorderRadius.circular(24),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Drag to move, pinch to turn and resize'),
+                        const SizedBox(width: 12),
+                        TextButton(onPressed: () => _endTransform(apply: false), child: const Text('Cancel')),
+                        FilledButton(onPressed: () => _endTransform(apply: true), child: const Text('Apply')),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (_showBrush)
             Positioned(
               left: pad.left + 64,
@@ -516,6 +577,9 @@ class _TopBar extends StatelessWidget {
     required this.smudge,
     required this.fill,
     required this.onFill,
+    required this.transforming,
+    required this.onTransform,
+    this.canUndoAnyway = false,
     required this.onPreset,
     required this.onEraser,
     required this.onSmudge,
@@ -530,9 +594,9 @@ class _TopBar extends StatelessWidget {
   });
 
   final BrushPreset preset;
-  final bool eraser, smudge, fill;
+  final bool eraser, smudge, fill, transforming, canUndoAnyway;
   final ValueChanged<BrushPreset> onPreset;
-  final VoidCallback onEraser, onSmudge, onFill;
+  final VoidCallback onEraser, onSmudge, onFill, onTransform;
   final bool canUndo, canRedo, penOnly, showStats;
   final VoidCallback onUndo, onRedo, onLayers;
   final ValueChanged<String> onMenu;
@@ -581,6 +645,12 @@ class _TopBar extends StatelessWidget {
                     icon: const Icon(Icons.back_hand_outlined),
                   ),
                   IconButton(
+                    tooltip: 'Move, turn or resize the layer',
+                    isSelected: transforming,
+                    onPressed: onTransform,
+                    icon: const Icon(Icons.open_with),
+                  ),
+                  IconButton(
                     tooltip: 'Fill',
                     isSelected: fill,
                     onPressed: onFill,
@@ -590,7 +660,11 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(tooltip: 'Undo', onPressed: canUndo ? onUndo : null, icon: const Icon(Icons.undo)),
+          IconButton(
+            tooltip: 'Undo',
+            onPressed: canUndo || canUndoAnyway ? onUndo : null,
+            icon: const Icon(Icons.undo),
+          ),
           IconButton(tooltip: 'Redo', onPressed: canRedo ? onRedo : null, icon: const Icon(Icons.redo)),
           IconButton(tooltip: 'Layers', onPressed: onLayers, icon: const Icon(Icons.layers_outlined)),
           PopupMenuButton<String>(
