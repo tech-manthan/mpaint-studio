@@ -328,29 +328,42 @@ class Segmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
+    // Each choice takes the full 48 px height for touch and screen readers;
+    // the highlighted part inside it is smaller.
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(color: c.raise, borderRadius: BorderRadius.circular(13)),
       child: Row(
-        spacing: 2,
         children: [
           for (final (v, label) in items)
             Expanded(
-              child: Material(
-                color: v == value ? c.sheet : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => onChanged(v),
-                  child: SizedBox(
-                    height: 36,
-                    child: Center(
-                      child: Text(
-                        tr(label),
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: v == value ? c.text : c.text2,
+              child: Semantics(
+                container: true,
+                button: true,
+                selected: v == value,
+                label: tr(label),
+                onTap: () => onChanged(v),
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(v),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 3),
+                      child: Material(
+                        color: v == value ? c.sheet : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          height: 42,
+                          child: Center(
+                            child: Text(
+                              tr(label),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: v == value ? c.text : c.text2,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),

@@ -333,7 +333,7 @@ class HintChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
-    return Material(
+    final chip = Material(
       color: c.bar,
       borderRadius: BorderRadius.circular(16),
       elevation: 0,
@@ -344,6 +344,22 @@ class HintChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: c.shadows),
           child: Text(tr(text), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    );
+    final tap = onTap;
+    if (tap == null) return chip;
+    // A tappable chip answers touches a little around it, to 48 px tall.
+    return Semantics(
+      container: true,
+      button: true,
+      label: tr(text),
+      onTap: tap,
+      child: ExcludeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: tap,
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: chip),
         ),
       ),
     );

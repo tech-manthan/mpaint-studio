@@ -929,7 +929,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             borderRadius: BorderRadius.circular(14),
             onTap: () => _openPanel(Panel.brushes),
             child: Container(
-              height: 44,
+              height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               alignment: Alignment.center,
               child: Text(tr(_chip), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -1019,7 +1019,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               centered(b: pad.bottom + 22, child: selBar)
             else ...[
               centered(
-                b: pad.bottom + 92,
+                b: pad.bottom + 84,
                 child: HintChip(_chip, onTap: () => _openPanel(Panel.brushes)),
               ),
               centered(b: pad.bottom + 22, child: dock),

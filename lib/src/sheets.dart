@@ -838,7 +838,7 @@ class MoreMenu extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: SizedBox(
-        height: 46,
+        height: 48,
         child: Row(
           children: [
             const SizedBox(width: 12),
@@ -861,7 +861,7 @@ class MoreMenu extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () => onChanged(!value),
         child: SizedBox(
-          height: 46,
+          height: 48,
           child: Row(
             children: [
               const SizedBox(width: 12),

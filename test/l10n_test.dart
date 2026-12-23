@@ -18,11 +18,7 @@ void main() {
   test('every Hindi string is in Devanagari or keeps a name', () {
     for (final MapEntry(:key, :value) in hindiStrings.entries) {
       expect(value.trim(), isNotEmpty, reason: key);
-      expect(
-        RegExp('[\u0900-\u097F]').hasMatch(value) || value == key,
-        isTrue,
-        reason: '$key -> $value',
-      );
+      expect(RegExp('[\u0900-\u097F]').hasMatch(value) || value == key, isTrue, reason: '$key -> $value');
     }
   });
 
