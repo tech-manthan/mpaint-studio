@@ -108,6 +108,21 @@ menu, and Share. Note how fast the line follows the pointer.
 
 Always test with `--release`: debug builds are much slower.
 
+## 3d. Linux
+
+Needs the GTK development files (on Ubuntu: `sudo apt install libgtk-3-dev
+ninja-build clang cmake`). From the folder with both repositories:
+
+```
+mpaint/tool/build_linux.sh
+cd mpaint-studio
+flutter run -d linux --release
+```
+
+The app opens in a window with the computer layout. On Linux the engine
+draws each frame into memory and Flutter copies it to the screen, so it is a
+little slower than on phones; a mouse or a drawing tablet both work.
+
 ## 4. What to check
 
 The first time the app opens it asks how you draw (pen or finger) and with
