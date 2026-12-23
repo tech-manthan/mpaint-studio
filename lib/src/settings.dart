@@ -20,6 +20,7 @@ class AppSettings extends ChangeNotifier {
   bool _holdToPick = true;
   bool _drawAhead = true;
   bool _quickShape = true;
+  bool _timelapse = true;
   bool _onboarded = false;
 
   ThemeMode get theme => _theme;
@@ -34,6 +35,9 @@ class AppSettings extends ChangeNotifier {
   /// Holding the pen still at the end of a stroke makes it a neat line,
   /// ellipse or box.
   bool get quickShape => _quickShape;
+
+  /// Keep a timelapse of each drawing, to watch or share as a video.
+  bool get timelapse => _timelapse;
   bool get onboarded => _onboarded;
 
   set theme(ThemeMode v) => _set(() => _theme = v);
@@ -43,6 +47,7 @@ class AppSettings extends ChangeNotifier {
   set holdToPick(bool v) => _set(() => _holdToPick = v);
   set drawAhead(bool v) => _set(() => _drawAhead = v);
   set quickShape(bool v) => _set(() => _quickShape = v);
+  set timelapse(bool v) => _set(() => _timelapse = v);
   set onboarded(bool v) => _set(() => _onboarded = v);
 
   static Future<AppSettings> load() async {
@@ -70,6 +75,7 @@ class AppSettings extends ChangeNotifier {
     _holdToPick = j['holdToPick'] != false;
     _drawAhead = j['drawAhead'] != false;
     _quickShape = j['quickShape'] != false;
+    _timelapse = j['timelapse'] != false;
     _onboarded = j['onboarded'] == true;
   }
 
@@ -85,6 +91,7 @@ class AppSettings extends ChangeNotifier {
     'holdToPick': _holdToPick,
     'drawAhead': _drawAhead,
     'quickShape': _quickShape,
+    'timelapse': _timelapse,
     'onboarded': _onboarded,
   };
 

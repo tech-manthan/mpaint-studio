@@ -689,12 +689,22 @@ class _LayerSwitch extends StatelessWidget {
 }
 
 /// The file types a drawing can be shared as.
-enum ShareFormat { png, pngClear, jpeg, ora, psd }
+enum ShareFormat { png, pngClear, jpeg, ora, psd, video }
 
 /// Pick a file type, then share.
 class ShareSheet extends StatefulWidget {
-  const ShareSheet({super.key, required this.title, required this.subtitle, required this.onShare, this.onClose});
+  const ShareSheet({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.onShare,
+    this.onClose,
+    this.canVideo = false,
+  });
   final String title, subtitle;
+
+  /// Offer the timelapse as a video.
+  final bool canVideo;
   final ValueChanged<ShareFormat> onShare;
   final VoidCallback? onClose;
 
@@ -711,6 +721,7 @@ class _ShareSheetState extends State<ShareSheet> {
     (ShareFormat.jpeg, 'JPEG', 'Smaller file, good for messages'),
     (ShareFormat.ora, 'OpenRaster (.ora)', 'Keeps every layer. Opens in Krita and MyPaint'),
     (ShareFormat.psd, 'Photoshop (.psd)', 'Keeps every layer. Opens in Photoshop, Procreate and Affinity'),
+    (ShareFormat.video, 'Timelapse video (.mp4)', 'The drawing being made, in about 20 seconds'),
   ];
 
   @override
@@ -738,7 +749,7 @@ class _ShareSheetState extends State<ShareSheet> {
           child: Column(
             spacing: 8,
             children: [
-              for (final (f, name, desc) in _cards)
+              for (final (f, name, desc) in _cards.where((c) => widget.canVideo || c.$1 != ShareFormat.video))
                 Material(
                   color: f == _format ? c.accentSoft : Colors.transparent,
                   shape: RoundedRectangleBorder(
@@ -803,10 +814,11 @@ class MoreMenu extends StatelessWidget {
     required this.onSettings,
     this.onSymmetry,
     this.symmetryOn = false,
+    this.onTimelapse,
   });
   final bool penOnly, dark, timing, symmetryOn;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
-  final VoidCallback? onSymmetry;
+  final VoidCallback? onSymmetry, onTimelapse;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
   @override
@@ -871,6 +883,7 @@ class MoreMenu extends StatelessWidget {
             row('grid', 'My drawings', onDrawings),
             row('search', 'Fit to screen', onFit),
             if (onSymmetry != null) row('flip', symmetryOn ? 'Symmetry (on)' : 'Symmetry', onSymmetry!),
+            if (onTimelapse != null) row('film', 'Watch timelapse', onTimelapse!),
             divider,
             toggle('Pen only', penOnly, onPenOnly),
             toggle('Dark look', dark, onDark),

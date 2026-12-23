@@ -56,5 +56,9 @@ const studioIconPaths = <String, String>{
   'hand':
       '<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5M11 10V4.5a1.5 1.5 0 0 1 3 0V10M14 10V5.5a1.5 1.5 0 0 1 3 0V13a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.8-2.4L3 14.5a1.5 1.5 0 0 1 2.4-1.8L8 15"/>',
   'pen': '<path d="M4 20l1.5-5L15 5.5a2.1 2.1 0 0 1 3 3L8.5 18 4 20z"/>',
+  'play': '<path d="M8 5.5v13l11-6.5-11-6.5z"/>',
+  'pause': '<path d="M8.5 5v14"/><path d="M15.5 5v14"/>',
+  'film':
+      '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14"/><path d="M16.5 5v14"/><path d="M3.5 9.5h4"/><path d="M3.5 14.5h4"/><path d="M16.5 9.5h4"/><path d="M16.5 14.5h4"/>',
   'search': '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
 };

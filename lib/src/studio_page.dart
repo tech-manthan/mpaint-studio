@@ -14,6 +14,7 @@ import 'settings.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
 import 'theme.dart';
+import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
 import 'ui.dart';
@@ -170,7 +171,88 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _onSettings() {
     _applyPrediction();
+    _applyTimelapse();
     if (mounted) setState(() {});
+  }
+
+  /// Whether the open drawing is recording a timelapse now.
+  bool _recording = false;
+
+  /// Starts or stops the open drawing's timelapse to match the setting.
+  void _applyTimelapse() {
+    final c = _canvas, store = _store, f = _file;
+    final want = _settings.timelapse && c != null && store != null && f != null;
+    if (want == _recording) return;
+    try {
+      if (want) {
+        c.startTimelapse(store.timelapseDir(f).path, maxSide: 1080);
+      } else {
+        c?.stopTimelapse();
+      }
+      _recording = want;
+    } on MPaintException catch (e) {
+      debugPrint('timelapse: ${e.message}');
+      _recording = false;
+    }
+  }
+
+  /// The open drawing's timelapse frames, all on disk.
+  List<File> _timelapseFrames() {
+    final c = _canvas, store = _store, f = _file;
+    if (c == null || store == null || f == null) return const [];
+    // Stopping waits for frames still being written; then carry on.
+    if (_recording) {
+      c.stopTimelapse();
+      _recording = false;
+    }
+    final frames = MPaintCanvas.timelapseFrames(store.timelapseDir(f).path);
+    _applyTimelapse();
+    return frames;
+  }
+
+  void _watchTimelapse() {
+    _closeAll();
+    final frames = _timelapseFrames();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TimelapsePage(
+          title: _title,
+          frames: frames,
+          onShareVideo: MPaintTimelapse.canEncodeVideo && frames.length > 1 ? () => unawaited(_shareVideo()) : null,
+        ),
+      ),
+    );
+  }
+
+  /// Makes an MP4 of the timelapse, about 20 seconds long, and shares it.
+  Future<void> _shareVideo() async {
+    final store = _store, f = _file;
+    if (store == null || f == null) return;
+    final frames = _timelapseFrames();
+    if (frames.length < 2) {
+      _toast('The timelapse needs a few strokes first.');
+      return;
+    }
+    final picked = MPaintTimelapse.pickFrames(frames, seconds: 20);
+    final fps = (picked.length / 20).ceil().clamp(8, 30);
+    final out = store.exportFile(f, 'mp4');
+    _toast('Making the timelapse video…');
+    final ok = await MPaintTimelapse.encodeVideo(
+      frames: [for (final p in picked) p.path],
+      output: out.path,
+      fps: fps,
+      holdLast: fps * 2,
+    );
+    if (!ok) {
+      _toast('Couldn\'t make the video on this device.');
+      return;
+    }
+    try {
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'video/mp4')]));
+    } on Object {
+      _toast('Saved to ${out.path}');
+    }
   }
 
   void _applyPrediction() {
@@ -230,6 +312,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _saved = true;
     _applyBrush();
     _applyPrediction();
+    // The old canvas stops recording when it is freed.
+    _recording = false;
+    _applyTimelapse();
     _memoryWarned = false;
     _symmetry = MPaintSymmetry.off;
     // Phones get less room for layers and undo than tablets and computers.
@@ -358,11 +443,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   Future<void> _export(ShareFormat format) async {
     final c = _canvas, store = _store, f = _file;
     if (c == null || store == null || f == null) return;
+    if (format == ShareFormat.video) {
+      await _shareVideo();
+      return;
+    }
     final ext = switch (format) {
       ShareFormat.png || ShareFormat.pngClear => 'png',
       ShareFormat.jpeg => 'jpg',
       ShareFormat.ora => 'ora',
       ShareFormat.psd => 'psd',
+      ShareFormat.video => 'mp4',
     };
     final out = store.exportFile(f, ext);
     try {
@@ -1031,6 +1121,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       Panel.share => ShareSheet(
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
+        canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
         onShare: (f) {
           _closeAll();
           unawaited(_export(f));
@@ -1131,6 +1222,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             onSettings: _showSettings,
             onSymmetry: () => _openPanel(Panel.symmetry),
             symmetryOn: !_symmetry.isOff,
+            onTimelapse: _watchTimelapse,
             onPenOnly: (v) => _settings.penOnly = v,
             onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
             onTiming: (v) => _settings.showTiming = v,
@@ -1194,6 +1286,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
       onHideBars: () => setState(() => _barsHidden = !_barsHidden),
       onSymmetry: () => _openPanel(Panel.symmetry),
+      onTimelapse: _watchTimelapse,
       onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
       onTiming: (v) => _settings.showTiming = v,
       onShortcuts: _showShortcuts,
@@ -1312,6 +1405,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       Panel.share => ShareSheet(
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
+        canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
         onShare: (f) {
           _closeAll();
           unawaited(_export(f));

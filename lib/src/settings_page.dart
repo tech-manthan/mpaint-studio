@@ -106,6 +106,12 @@ class SettingsPage extends StatelessWidget {
                   onChanged: (v) => settings.quickShape = v,
                 ),
                 SwitchRow(
+                  label: 'Record a timelapse',
+                  sub: 'Keeps a small picture after each stroke, to watch or share as a video',
+                  value: settings.timelapse,
+                  onChanged: (v) => settings.timelapse = v,
+                ),
+                SwitchRow(
                   label: 'Touch and hold to pick colour',
                   value: settings.holdToPick,
                   onChanged: (v) => settings.holdToPick = v,

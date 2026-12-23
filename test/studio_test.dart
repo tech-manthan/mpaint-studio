@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
+import 'package:mpaint_studio/src/timelapse_page.dart';
 import 'package:mpaint_studio/src/settings.dart';
 import 'package:mpaint_studio/src/studio_page.dart';
 import 'package:mpaint_studio/src/theme.dart';
@@ -153,8 +154,13 @@ void main() {
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
             expect(find.text('Symmetry (on)'), findsOneWidget);
-            await tester.tap(find.byTooltip('More'));
-            await tester.pump();
+            // The timelapse player opens from the same menu.
+            await tester.tap(find.text('Watch timelapse'));
+            await tester.pumpAndSettle();
+            expect(find.byType(TimelapsePage), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'timelapse page');
+            await tester.pageBack();
+            await tester.pumpAndSettle();
             // Dispose the page (and the engine) before the test ends.
             await tester.pumpWidget(const SizedBox());
             await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

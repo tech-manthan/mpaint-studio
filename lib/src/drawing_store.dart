@@ -53,6 +53,13 @@ class DrawingStore {
     }
   }
 
+  /// The timelapse frames of [drawing], in a hidden folder beside the
+  /// drawings so the Files app shows only the drawings.
+  Directory timelapseDir(File drawing) {
+    final name = DrawingEntry(drawing, DateTime(0)).name;
+    return Directory('${drawings.path}/.timelapse/$name');
+  }
+
   /// Where an export of [drawing] with [extension] goes.
   File exportFile(File drawing, String extension) {
     final name = DrawingEntry(drawing, DateTime(0)).name;

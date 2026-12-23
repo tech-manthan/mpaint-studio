@@ -132,14 +132,16 @@ shows the engine's own timing.
 | Light and dark | ⋯ menu, Dark look, or Settings, Look: the whole app switches. |
 | New drawing | ⋯ menu, New drawing: pick Square, Phone wallpaper, A4 page or Wide, and a paper colour. The canvas has that size and paper. |
 | Paper | Layers panel, the ⋯ on the Paper row changes the paper colour of the drawing. It is saved with it. |
-| Brushes | Tap the brush button again for the list; the sliders button on a brush opens its settings (Stroke, Tip, Pen). Reset brings it back. |
+| Brushes | Tap the brush button again for the list: 24 brushes in five groups (Sketching, Inking, Painting, Airbrush, Texture), each with a stroke picture. Each should feel different: the flat brush and brush pen turn with the stroke, spray paint, stipple, splatter and grass throw dots or blades around the line. The sliders button opens a brush's settings (Stroke, Tip, Pen, Random). Reset brings it back. |
 | Eraser | The eraser button, or the eraser end of a stylus, removes paint; undo brings it back. |
 | Smudge | The hand button drags the paint under the brush along the stroke and blends colours; undo brings the old paint back. It should keep up with a fast stroke and carry the colour well along it. |
 | Fill | The bucket button, then a tap inside a closed shape, fills it with the colour; no white rim is left inside the lines. |
 | Colours | The colour circle at the top opens the picker: a square, a hue strip, a hex box, recent colours and a palette. The dropper there picks from the drawing. |
 | Layers | Add a layer, paint on it, change its opacity and blend mode, rename it, duplicate it, move it up and down, hide it, delete it, undo each step. |
+| Clipping and lock | Paint a shape, add a layer above, turn on **Clip to the layer below** and paint across: colour shows only on the shape. On a layer with paint, **Paint only on what is there** lets you recolour it without going outside. Both survive saving, and the Photoshop export keeps them. |
 | Selection | The lasso button: draw a loop to select inside it. Strokes, the eraser, smudge and fill then stay inside. The bar has new, add and take away, invert, clear what is selected, deselect and Done. |
 | Move | The four-arrow button: drag moves the layer (or the selection), two fingers turn and resize it, the flip button mirrors it, Apply keeps it (undo takes it back), the cross cancels it. |
+| Timelapse | Draw a few strokes, then ⋯ menu, **Watch timelapse**: it plays the drawing being made. Share or export, **Timelapse video (.mp4)** makes a video of about 20 seconds and opens the share sheet. Settings, Record a timelapse turns it off. |
 | Saving | Draw, close the app fully, open it again: the drawing comes back with its layers. **My drawings** shows them all with small pictures. |
 | Share | ⋯ menu, Share or export: PNG, PNG without paper, JPEG, or with layers as OpenRaster (opens in Krita or MyPaint) or Photoshop (opens in Photoshop, Procreate, Affinity or photopea.com with every layer). |
 

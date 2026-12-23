@@ -43,6 +43,7 @@ class LaptopMenuActions {
     required this.onTurnRight,
     required this.onHideBars,
     required this.onSymmetry,
+    required this.onTimelapse,
     required this.onDark,
     required this.onTiming,
     required this.onShortcuts,
@@ -53,7 +54,7 @@ class LaptopMenuActions {
   final VoidCallback onNew, onDrawings, onShare, onSettings, onEyedropper, onAddLayer, onDuplicateLayer;
   final VoidCallback? onUndo, onRedo, onDeleteLayer, onClearSelected, onDeselect, onInvert;
   final VoidCallback onLasso, onSelectAll, onFit, onZoomIn, onZoomOut, onTurnLeft, onTurnRight, onHideBars;
-  final VoidCallback onShortcuts, onAbout, onSymmetry;
+  final VoidCallback onShortcuts, onAbout, onSymmetry, onTimelapse;
   final ValueChanged<bool> onDark, onTiming;
   final bool dark, timing;
 }
@@ -153,6 +154,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Turn right', a.onTurnRight, shortcut: const SingleActivator(LogicalKeyboardKey.keyR)),
                   item('Hide the bars', a.onHideBars, shortcut: const SingleActivator(LogicalKeyboardKey.tab)),
                   item('Symmetry…', a.onSymmetry),
+                  item('Watch timelapse', a.onTimelapse),
                   const Divider(),
                   check('Dark look', a.dark, a.onDark),
                   check('Show timing', a.timing, a.onTiming),
