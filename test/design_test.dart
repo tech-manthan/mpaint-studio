@@ -188,13 +188,18 @@ void main() {
     expect(got?.paper, const Color(0xFF1D1D21));
   });
 
-  testWidgets('settings change the hand, the look and timing', (tester) async {
+  testWidgets('settings change the hand, the guess ahead, the look and timing', (tester) async {
     await _screen(tester, const Size(390, 844));
     final s = AppSettings.memory();
     await tester.pumpWidget(_app(SettingsPage(settings: s)));
     await tester.tap(find.text('Left'));
     await tester.pump();
     expect(s.leftHanded, isTrue);
+    expect(s.drawAhead, isTrue, reason: 'the line keeps up with the pen by default');
+    await tester.tap(find.text('Keep the line up with the pen'));
+    await tester.pump();
+    expect(s.drawAhead, isFalse);
+    await tester.scrollUntilVisible(find.text('Dark'), 200);
     await tester.tap(find.text('Dark'));
     await tester.pump();
     expect(s.theme, ThemeMode.dark);

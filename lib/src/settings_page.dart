@@ -94,6 +94,12 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 SwitchRow(
+                  label: 'Keep the line up with the pen',
+                  sub: 'Draws a short guess of where the pen is going, replaced as it moves',
+                  value: settings.drawAhead,
+                  onChanged: (v) => settings.drawAhead = v,
+                ),
+                SwitchRow(
                   label: 'Touch and hold to pick colour',
                   value: settings.holdToPick,
                   onChanged: (v) => settings.holdToPick = v,

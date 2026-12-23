@@ -128,7 +128,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _onSettings() {
+    _applyPrediction();
     if (mounted) setState(() {});
+  }
+
+  void _applyPrediction() {
+    final c = _canvas;
+    if (c != null) c.predictionMs = _settings.drawAhead ? 12 : 0;
   }
 
   /// Opens the drawing from last time, or starts a new one.
@@ -182,6 +188,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _savedState = _stateOf(canvas);
     _saved = true;
     _applyBrush();
+    _applyPrediction();
     canvas.color = _color;
     _refreshLayers();
     if (file != null) unawaited(_store?.rememberLast(file));

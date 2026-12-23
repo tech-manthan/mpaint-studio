@@ -18,6 +18,7 @@ class AppSettings extends ChangeNotifier {
   bool _penOnly = false;
   bool _showTiming = false;
   bool _holdToPick = true;
+  bool _drawAhead = true;
   bool _onboarded = false;
 
   ThemeMode get theme => _theme;
@@ -25,6 +26,9 @@ class AppSettings extends ChangeNotifier {
   bool get penOnly => _penOnly;
   bool get showTiming => _showTiming;
   bool get holdToPick => _holdToPick;
+
+  /// Draw a short guess ahead of the pen so the line keeps up with it.
+  bool get drawAhead => _drawAhead;
   bool get onboarded => _onboarded;
 
   set theme(ThemeMode v) => _set(() => _theme = v);
@@ -32,6 +36,7 @@ class AppSettings extends ChangeNotifier {
   set penOnly(bool v) => _set(() => _penOnly = v);
   set showTiming(bool v) => _set(() => _showTiming = v);
   set holdToPick(bool v) => _set(() => _holdToPick = v);
+  set drawAhead(bool v) => _set(() => _drawAhead = v);
   set onboarded(bool v) => _set(() => _onboarded = v);
 
   static Future<AppSettings> load() async {
@@ -57,6 +62,7 @@ class AppSettings extends ChangeNotifier {
     _penOnly = j['penOnly'] == true;
     _showTiming = j['showTiming'] == true;
     _holdToPick = j['holdToPick'] != false;
+    _drawAhead = j['drawAhead'] != false;
     _onboarded = j['onboarded'] == true;
   }
 
@@ -70,6 +76,7 @@ class AppSettings extends ChangeNotifier {
     'penOnly': _penOnly,
     'showTiming': _showTiming,
     'holdToPick': _holdToPick,
+    'drawAhead': _drawAhead,
     'onboarded': _onboarded,
   };
 

@@ -97,6 +97,7 @@ shows the engine's own timing.
 | Check | Good result |
 |---|---|
 | Lag | The line stays right under the pen tip when you draw fast. Compare with Notes on iPad or Samsung Notes. |
+| Keeping up | Draw fast circles: the line's end stays close to the pen tip and doesn't overshoot past where the pen stops or jump on sharp turns. Settings, Keep the line up with the pen, turns the guess off to compare. |
 | Smoothness | No stutter while drawing or zooming; 120 Hz screens should feel as smooth as scrolling. |
 | Pen to screen | On a real device, under about 20 ms on average on a 60 Hz screen and about 12 ms on 120 Hz. Emulator numbers don't count. |
 | Pressure | Light touches draw thin and pale lines with the pencil, firm ones thick and dark. |
