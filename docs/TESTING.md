@@ -123,6 +123,21 @@ The app opens in a window with the computer layout. On Linux the engine
 draws each frame into memory and Flutter copies it to the screen, so it is a
 little slower than on phones; a mouse or a drawing tablet both work.
 
+## 3e. Windows
+
+Needs Visual Studio 2022 with "Desktop development with C++", Rust (the
+MSVC toolchain) and Git for Windows. In Git Bash, from the folder with both
+repositories:
+
+```
+mpaint/tool/build_windows.sh
+cd mpaint-studio
+flutter run -d windows --release
+```
+
+The Windows build has only been compiled on GitHub; nobody has opened it on
+a Windows computer yet.
+
 ## 4. What to check
 
 The first time the app opens it asks how you draw (pen or finger) and with
