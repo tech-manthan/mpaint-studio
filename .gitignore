@@ -47,3 +47,10 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 test/screens/
+
+# Signing: keys and passwords stay on your own computer.
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision

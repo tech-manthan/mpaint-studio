@@ -1,7 +1,7 @@
 name: mpaint_studio
 description: "MPaint Studio: a sketching and painting app for phones, tablets and computers, built on the MPaint engine."
 publish_to: 'none'
-version: 0.0.1+1
+version: 0.1.0+1
 
 environment:
   sdk: ^3.8.0
