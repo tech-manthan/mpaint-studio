@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'icon_paths.dart';
 import 'theme.dart';
+import 'l10n.dart';
 
 /// An icon from the design, drawn in [color] (the text colour by default).
 class StudioIcon extends StatelessWidget {
@@ -91,11 +92,11 @@ class ToolButton extends StatelessWidget {
     final c = StudioColors.of(context);
     final fg = onPressed == null ? c.text2.withValues(alpha: 0.45) : (selected ? c.onAccent : (color ?? c.text));
     return Tooltip(
-      message: label,
+      message: tr(label),
       child: Semantics(
         button: true,
         selected: selected,
-        label: label,
+        label: tr(label),
         excludeSemantics: true,
         child: Material(
           color: selected ? c.accent : Colors.transparent,
@@ -171,7 +172,7 @@ class StudioButton extends StatelessWidget {
             children: [
               if (icon != null) StudioIcon(icon!, size: 20, color: fg),
               Text(
-                text,
+                tr(text),
                 style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w600),
               ),
             ],
@@ -197,15 +198,15 @@ class SheetHead extends StatelessWidget {
     child: Row(
       spacing: 4,
       children: [
-        if (onBack != null) ToolButton(icon: 'back', label: 'Back', onPressed: onBack, size: 40),
+        if (onBack != null) ToolButton(icon: 'back', label: tr('Back'), onPressed: onBack, size: 40),
         Expanded(
           child: Text(
-            title,
+            tr(title),
             style: const TextStyle(fontFamily: titleFont, fontSize: 20, fontWeight: FontWeight.w600),
           ),
         ),
         ...trailing,
-        if (onClose != null) ToolButton(icon: 'close', label: 'Close', onPressed: onClose, size: 40),
+        if (onClose != null) ToolButton(icon: 'close', label: tr('Close'), onPressed: onClose, size: 40),
       ],
     ),
   );
@@ -220,7 +221,7 @@ class SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 14, bottom: 8),
     child: Text(
-      text.toUpperCase(),
+      tr(text.toUpperCase()),
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
@@ -257,7 +258,7 @@ class LabeledSlider extends StatelessWidget {
     height: 44,
     child: Row(
       children: [
-        SizedBox(width: 96, child: Text(label, style: const TextStyle(fontSize: 14))),
+        SizedBox(width: 96, child: Text(tr(label), style: const TextStyle(fontSize: 14))),
         Expanded(
           child: Slider(
             value: value.clamp(min, max),
@@ -271,7 +272,7 @@ class LabeledSlider extends StatelessWidget {
         SizedBox(
           width: 52,
           child: Text(
-            text ?? '${((value - min) / (max - min) * 100).round()}%',
+            tr(text ?? '${((value - min) / (max - min) * 100).round()}%'),
             textAlign: TextAlign.right,
             style: TextStyle(fontSize: 13, color: StudioColors.of(context).text2),
           ),
@@ -303,8 +304,9 @@ class SwitchRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 2,
                 children: [
-                  Text(label, style: const TextStyle(fontSize: 15)),
-                  if (sub != null) Text(sub!, style: TextStyle(fontSize: 12, color: StudioColors.of(context).text2)),
+                  Text(tr(label), style: const TextStyle(fontSize: 15)),
+                  if (sub != null)
+                    Text(tr(sub!), style: TextStyle(fontSize: 12, color: StudioColors.of(context).text2)),
                 ],
               ),
             ),
@@ -344,7 +346,7 @@ class Segmented<T> extends StatelessWidget {
                     height: 36,
                     child: Center(
                       child: Text(
-                        label,
+                        tr(label),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,

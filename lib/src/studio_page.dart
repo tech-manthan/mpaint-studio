@@ -18,6 +18,7 @@ import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// Which panel is open over the canvas.
 enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides }
@@ -239,13 +240,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     if (store == null || f == null) return;
     final frames = _timelapseFrames();
     if (frames.length < 2) {
-      _toast('The timelapse needs a few strokes first.');
+      _toast(tr('The timelapse needs a few strokes first.'));
       return;
     }
     final picked = MPaintTimelapse.pickFrames(frames, seconds: 20);
     final fps = (picked.length / 20).ceil().clamp(8, 30);
     final out = store.exportFile(f, 'mp4');
-    _toast('Making the timelapse video…');
+    _toast(tr('Making the timelapse video…'));
     final ok = await MPaintTimelapse.encodeVideo(
       frames: [for (final p in picked) p.path],
       output: out.path,
@@ -253,13 +254,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       holdLast: fps * 2,
     );
     if (!ok) {
-      _toast('Couldn\'t make the video on this device.');
+      _toast(tr('Couldn\'t make the video on this device.'));
       return;
     }
     try {
       await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'video/mp4')]));
     } on Object {
-      _toast('Saved to ${out.path}');
+      _toast(tr('Saved to ${out.path}'));
     }
   }
 
@@ -274,7 +275,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     try {
       _store = await DrawingStore.open();
     } on Object catch (e) {
-      _toast('Drawings can\'t be saved on this device: $e');
+      _toast(tr('Drawings can\'t be saved on this device: $e'));
     }
     final last = await _store?.lastDrawing();
     MPaintCanvas? canvas;
@@ -282,7 +283,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       try {
         canvas = await engine.openCanvas(last.path);
       } on MPaintException catch (e) {
-        _toast('Couldn\'t open ${last.uri.pathSegments.last}: ${e.message}');
+        _toast(tr('Couldn\'t open ${last.uri.pathSegments.last}: ${e.message}'));
       }
     }
     if (!mounted) {
@@ -361,7 +362,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       await c.save(f.path);
       _savedState = state;
     } on MPaintException catch (e) {
-      _toast('Couldn\'t save: ${e.message}');
+      _toast(tr('Couldn\'t save: ${e.message}'));
     } finally {
       _saving = null;
       done.complete();
@@ -377,7 +378,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr(message))));
   }
 
   Future<void> _startNew(NewDrawingSpec spec) async {
@@ -411,7 +412,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       }
       _useCanvas(c, file);
     } on MPaintException catch (e) {
-      _toast('Couldn\'t open ${file.uri.pathSegments.last}: ${e.message}');
+      _toast(tr('Couldn\'t open ${file.uri.pathSegments.last}: ${e.message}'));
     }
   }
 
@@ -467,13 +468,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     try {
       await c.save(out.path, transparent: format == ShareFormat.pngClear);
     } on MPaintException catch (e) {
-      _toast('Couldn\'t export: ${e.message}');
+      _toast(tr('Couldn\'t export: ${e.message}'));
       return;
     }
     try {
       await SharePlus.instance.share(ShareParams(files: [XFile(out.path)]));
     } on Object {
-      _toast('Saved to ${out.path}');
+      _toast(tr('Saved to ${out.path}'));
     }
   }
 
@@ -506,7 +507,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     // Once per drawing, say so when it nears its memory limit.
     if (!_memoryWarned && s.undoSteps > 0 && c.memory.tight) {
       _memoryWarned = true;
-      _toast('This drawing is near its memory limit, so only the last few steps can be undone.');
+      _toast(tr('This drawing is near its memory limit, so only the last few steps can be undone.'));
     }
   }
 
@@ -850,7 +851,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         body: Center(
           child: _error == null
               ? CircularProgressIndicator(color: c.accent)
-              : Padding(padding: const EdgeInsets.all(24), child: Text('MPaint could not start.\n$_error')),
+              : Padding(padding: const EdgeInsets.all(24), child: Text(tr('MPaint could not start.\n$_error'))),
         ),
       );
     }
@@ -931,7 +932,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               alignment: Alignment.center,
-              child: Text(_chip, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              child: Text(tr(_chip), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             ),
           ),
       ],
@@ -1031,12 +1032,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             onTool: _pickTool,
             vertical: true,
             size: 44,
-            leading: [ToolButton(icon: 'back', label: 'My drawings', onPressed: _showGallery)],
+            leading: [ToolButton(icon: 'back', label: tr('My drawings'), onPressed: _showGallery)],
           );
           final undo = Pill(
             children: [
-              ToolButton(icon: 'undo', label: 'Undo', onPressed: rail.onUndo),
-              ToolButton(icon: 'redo', label: 'Redo', onPressed: rail.onRedo),
+              ToolButton(icon: 'undo', label: tr('Undo'), onPressed: rail.onUndo),
+              ToolButton(icon: 'redo', label: tr('Redo'), onPressed: rail.onRedo),
             ],
           );
           children.addAll([
@@ -1326,13 +1327,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             children: [
               ToolButton(
                 icon: 'dropper',
-                label: 'Pick a colour (I)',
+                label: tr('Pick a colour (I)'),
                 selected: _picking,
                 size: 44,
                 onPressed: () => setState(() => _picking = !_picking),
               ),
-              ToolButton(icon: 'undo', label: 'Undo', size: 44, onPressed: actions.onUndo),
-              ToolButton(icon: 'redo', label: 'Redo', size: 44, onPressed: actions.onRedo),
+              ToolButton(icon: 'undo', label: tr('Undo'), size: 44, onPressed: actions.onUndo),
+              ToolButton(icon: 'redo', label: tr('Redo'), size: 44, onPressed: actions.onRedo),
             ],
           ),
         ],
@@ -1362,7 +1363,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               }),
             ),
             LabeledSlider(
-              label: 'Size',
+              label: tr('Size'),
               value: _brush.radius,
               min: 1,
               max: _maxSize,
@@ -1370,7 +1371,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onChanged: (v) => _setBrush(_brush.copyWith(radius: v)),
             ),
             LabeledSlider(
-              label: 'Opacity',
+              label: tr('Opacity'),
               value: _brush.opacity,
               min: 0.05,
               onChanged: (v) => _setBrush(_brush.copyWith(opacity: v)),
@@ -1516,7 +1517,7 @@ class _Scrim extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Close panel',
+    label: tr('Close panel'),
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,

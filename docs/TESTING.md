@@ -130,6 +130,7 @@ shows the engine's own timing.
 | Hold to pick | Touch and hold still on the drawing for about half a second: the colour under your finger becomes the brush colour, and nothing is drawn. It can be turned off in Settings. |
 | Bars | On a phone in portrait the tools sit at the bottom and the size and opacity sliders on the side; in landscape the tools are on the left; on a tablet the tools are at the top. Nothing covers the canvas edges you need, and every button is reachable. |
 | Left hand | Settings, Hand you draw with: Left moves the sliders to the other side. |
+| Hindi | Settings, Language: हिन्दी switches the screens to Hindi at once, English switches back, System follows the phone. Check that nothing is cut off or overlaps. A few messages with numbers in them stay in English for now. |
 | Light and dark | ⋯ menu, Dark look, or Settings, Look: the whole app switches. |
 | New drawing | ⋯ menu, New drawing: pick Square, Phone wallpaper, A4 page or Wide, and a paper colour. The canvas has that size and paper. |
 | Paper | Layers panel, the ⋯ on the Paper row changes the paper colour of the drawing. It is saved with it. |

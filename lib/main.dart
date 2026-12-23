@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'src/l10n.dart';
 import 'src/onboarding_page.dart';
 import 'src/settings.dart';
 import 'src/studio_page.dart';
@@ -52,6 +53,9 @@ class _MPaintStudioAppState extends State<MPaintStudioApp> {
         theme: studioTheme(Brightness.light),
         darkTheme: studioTheme(Brightness.dark),
         themeMode: s.theme,
+        locale: L10n.locale,
+        supportedLocales: const [Locale('en'), Locale('hi')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: s.onboarded ? StudioPage(settings: s) : OnboardingPage(settings: s, onDone: () => setState(() {})),
       ),
     );

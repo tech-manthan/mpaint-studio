@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// Whether the app runs on a computer, where the laptop layout is used on a
 /// big enough window.
@@ -73,9 +74,9 @@ class LaptopMenuBar extends StatelessWidget {
     final c = StudioColors.of(context);
     final a = actions;
     Widget item(String label, VoidCallback? onPressed, {MenuSerializableShortcut? shortcut}) =>
-        MenuItemButton(onPressed: onPressed, shortcut: shortcut, child: Text(label));
+        MenuItemButton(onPressed: onPressed, shortcut: shortcut, child: Text(tr(label)));
     Widget check(String label, bool value, ValueChanged<bool> onChanged) =>
-        CheckboxMenuButton(value: value, onChanged: (v) => onChanged(v ?? false), child: Text(label));
+        CheckboxMenuButton(value: value, onChanged: (v) => onChanged(v ?? false), child: Text(tr(label)));
     return Container(
       height: 48,
       decoration: BoxDecoration(
@@ -85,8 +86,8 @@ class LaptopMenuBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          const Text(
-            'MPaint Studio',
+          Text(
+            tr('MPaint Studio'),
             style: TextStyle(fontFamily: titleFont, fontSize: 15, fontWeight: FontWeight.w700),
           ),
           const SizedBox(width: 12),
@@ -105,7 +106,7 @@ class LaptopMenuBar extends StatelessWidget {
                   const Divider(),
                   item('Settings', a.onSettings, shortcut: cmd(LogicalKeyboardKey.comma)),
                 ],
-                child: const Text('File'),
+                child: Text(tr('File')),
               ),
               SubmenuButton(
                 menuChildren: [
@@ -118,7 +119,7 @@ class LaptopMenuBar extends StatelessWidget {
                     shortcut: const SingleActivator(LogicalKeyboardKey.keyI),
                   ),
                 ],
-                child: const Text('Edit'),
+                child: Text(tr('Edit')),
               ),
               SubmenuButton(
                 menuChildren: [
@@ -126,7 +127,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Duplicate layer', a.onDuplicateLayer, shortcut: cmd(LogicalKeyboardKey.keyJ)),
                   item('Delete layer', a.onDeleteLayer),
                 ],
-                child: const Text('Layer'),
+                child: Text(tr('Layer')),
               ),
               SubmenuButton(
                 menuChildren: [
@@ -140,7 +141,7 @@ class LaptopMenuBar extends StatelessWidget {
                     shortcut: const SingleActivator(LogicalKeyboardKey.delete),
                   ),
                 ],
-                child: const Text('Select'),
+                child: Text(tr('Select')),
               ),
               SubmenuButton(
                 menuChildren: [
@@ -161,7 +162,7 @@ class LaptopMenuBar extends StatelessWidget {
                   check('Dark look', a.dark, a.onDark),
                   check('Show timing', a.timing, a.onTiming),
                 ],
-                child: const Text('View'),
+                child: Text(tr('View')),
               ),
               SubmenuButton(
                 menuChildren: [
@@ -172,7 +173,7 @@ class LaptopMenuBar extends StatelessWidget {
                   ),
                   item('About MPaint Studio', a.onAbout),
                 ],
-                child: const Text('Help'),
+                child: Text(tr('Help')),
               ),
             ],
           ),
@@ -183,7 +184,7 @@ class LaptopMenuBar extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    title,
+                    tr(title),
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
@@ -193,7 +194,7 @@ class LaptopMenuBar extends StatelessWidget {
                   height: 6,
                   decoration: BoxDecoration(color: saved ? const Color(0xFF2A9D5C) : c.text2, shape: BoxShape.circle),
                 ),
-                Text(saved ? 'Saved' : 'Saving…', style: TextStyle(fontSize: 12, color: c.text2)),
+                Text(tr(saved ? 'Saved' : 'Saving…'), style: TextStyle(fontSize: 12, color: c.text2)),
               ],
             ),
           ),
@@ -233,21 +234,21 @@ class LaptopStatusBar extends StatelessWidget {
       child: Row(
         spacing: 18,
         children: [
-          Text('${canvasSize.width.round()} × ${canvasSize.height.round()} px', style: style),
+          Text(tr('${canvasSize.width.round()} × ${canvasSize.height.round()} px'), style: style),
           InkWell(
             onTap: onFit,
-            child: Text('Zoom ${(zoom * 100).round()}%', style: style),
+            child: Text(tr('Zoom ${(zoom * 100).round()}%'), style: style),
           ),
-          Text('Turn ${turn.round()}°', style: style),
+          Text(tr('Turn ${turn.round()}°'), style: style),
           Expanded(
             child: Text(
-              'Space to pan · Ctrl scroll to zoom · R to turn',
+              tr('Space to pan · Ctrl scroll to zoom · R to turn'),
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: style,
             ),
           ),
-          Text(tool, style: style),
+          Text(tr(tool), style: style),
         ],
       ),
     );
@@ -285,7 +286,7 @@ class ShortcutsDialog extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SheetHead('Keyboard shortcuts', onClose: () => Navigator.pop(context)),
+              SheetHead(tr('Keyboard shortcuts'), onClose: () => Navigator.pop(context)),
               for (final (keys, what) in keyboardShortcuts)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
@@ -293,10 +294,10 @@ class ShortcutsDialog extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: 170,
-                        child: Text(keys, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        child: Text(tr(keys), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       ),
                       Expanded(
-                        child: Text(what, style: TextStyle(fontSize: 13, color: c.text2)),
+                        child: Text(tr(what), style: TextStyle(fontSize: 13, color: c.text2)),
                       ),
                     ],
                   ),

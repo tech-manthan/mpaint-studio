@@ -5,6 +5,7 @@ import 'package:mpaint/mpaint.dart';
 
 import 'theme.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// What the pen or finger does on the canvas.
 enum Tool { brush, smudge, eraser, fill, select, move }
@@ -128,10 +129,10 @@ class TopRightPill extends StatelessWidget {
     return Pill(
       children: [
         ...leading,
-        ToolButton(icon: 'layers', label: 'Layers', selected: layersOpen, onPressed: onLayers),
+        ToolButton(icon: 'layers', label: tr('Layers'), selected: layersOpen, onPressed: onLayers),
         ToolButton(
           icon: 'plus',
-          label: 'Colour',
+          label: tr('Colour'),
           selected: colorOpen,
           onPressed: onColor,
           child: Container(
@@ -147,7 +148,7 @@ class TopRightPill extends StatelessWidget {
             ),
           ),
         ),
-        ToolButton(icon: 'more', label: 'More', onPressed: onMore),
+        ToolButton(icon: 'more', label: tr('More'), onPressed: onMore),
       ],
     );
   }
@@ -166,7 +167,7 @@ class TitlePill extends StatelessWidget {
     final c = StudioColors.of(context);
     return Pill(
       children: [
-        ToolButton(icon: 'back', label: 'My drawings', onPressed: onBack),
+        ToolButton(icon: 'back', label: tr('My drawings'), onPressed: onBack),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 140),
           child: Padding(
@@ -176,7 +177,7 @@ class TitlePill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  title,
+                  tr(title),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
@@ -195,7 +196,7 @@ class TitlePill extends StatelessWidget {
                     ),
                     Flexible(
                       child: Text(
-                        sub ?? (saved ? 'Saved' : 'Saving…'),
+                        tr(sub ?? (saved ? 'Saved' : 'Saving…')),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 11, color: c.text2),
@@ -234,7 +235,7 @@ class UpSlider extends StatelessWidget {
     spacing: 4,
     children: [
       Text(
-        label,
+        tr(label),
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: StudioColors.of(context).text2),
       ),
       SizedBox(
@@ -243,7 +244,7 @@ class UpSlider extends StatelessWidget {
         child: RotatedBox(
           quarterTurns: 3,
           child: Semantics(
-            label: semantic,
+            label: tr(semantic),
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 6,
@@ -288,7 +289,7 @@ class ThumbRail extends StatelessWidget {
     final c = StudioColors.of(context);
     final sliders = [
       UpSlider(
-        label: 'Size',
+        label: tr('Size'),
         semantic: 'Brush size',
         value: size,
         min: 1,
@@ -297,7 +298,7 @@ class ThumbRail extends StatelessWidget {
         length: lengths.$1,
       ),
       UpSlider(
-        label: 'Opacity',
+        label: tr('Opacity'),
         semantic: 'Brush opacity',
         value: opacity,
         min: 0.05,
@@ -315,8 +316,8 @@ class ThumbRail extends StatelessWidget {
         ...sliders,
         if (showUndo) ...[
           Container(width: 28, height: 1, color: c.line),
-          ToolButton(icon: 'undo', label: 'Undo', onPressed: onUndo),
-          ToolButton(icon: 'redo', label: 'Redo', onPressed: onRedo),
+          ToolButton(icon: 'undo', label: tr('Undo'), onPressed: onUndo),
+          ToolButton(icon: 'redo', label: tr('Redo'), onPressed: onRedo),
         ],
       ],
     );
@@ -342,7 +343,7 @@ class HintChip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: c.shadows),
-          child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          child: Text(tr(text), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ),
       ),
     );
@@ -378,11 +379,16 @@ class SelectionBar extends StatelessWidget {
           (SelectMode.add, 'seladd', 'Add to the selection'),
           (SelectMode.subtract, 'selsub', 'Take away from the selection'),
         ])
-          ToolButton(icon: icon, label: tip, size: s, selected: mode == m, onPressed: () => onMode(m)),
+          ToolButton(icon: icon, label: tr(tip), size: s, selected: mode == m, onPressed: () => onMode(m)),
         _Divider(margin: compact ? 1 : 4),
-        ToolButton(icon: 'invert', label: 'Invert the selection', size: s, onPressed: onInvert),
-        ToolButton(icon: 'trash', label: 'Clear what is selected', size: s, onPressed: hasSelection ? onClear : null),
-        ToolButton(icon: 'deselect', label: 'Deselect', size: s, onPressed: hasSelection ? onDeselect : null),
+        ToolButton(icon: 'invert', label: tr('Invert the selection'), size: s, onPressed: onInvert),
+        ToolButton(
+          icon: 'trash',
+          label: tr('Clear what is selected'),
+          size: s,
+          onPressed: hasSelection ? onClear : null,
+        ),
+        ToolButton(icon: 'deselect', label: tr('Deselect'), size: s, onPressed: hasSelection ? onDeselect : null),
         Padding(
           padding: EdgeInsets.only(left: compact ? 2 : 4),
           child: StudioButton('Done', onPressed: onDone, padding: compact ? 12 : 16),
@@ -425,13 +431,13 @@ class MoveBar extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
             child: compact
-                ? Column(mainAxisSize: MainAxisSize.min, children: [Text(deg), Text(pct)])
-                : Text('$deg · $pct'),
+                ? Column(mainAxisSize: MainAxisSize.min, children: [Text(tr(deg)), Text(tr(pct))])
+                : Text(tr('$deg · $pct')),
           ),
         ),
-        ToolButton(icon: 'flip', label: 'Flip across', size: s, onPressed: onFlip),
-        ToolButton(icon: 'reset', label: 'Reset', size: s, onPressed: onReset),
-        ToolButton(icon: 'close', label: 'Cancel the move', size: s, onPressed: onCancel),
+        ToolButton(icon: 'flip', label: tr('Flip across'), size: s, onPressed: onFlip),
+        ToolButton(icon: 'reset', label: tr('Reset'), size: s, onPressed: onReset),
+        ToolButton(icon: 'close', label: tr('Cancel the move'), size: s, onPressed: onCancel),
         Padding(
           padding: EdgeInsets.only(left: compact ? 2 : 4),
           child: StudioButton('Apply', onPressed: onApply, padding: compact ? 12 : 16),
@@ -465,8 +471,10 @@ class TimingChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(color: const Color(0xC717171A), borderRadius: BorderRadius.circular(10)),
       child: Text(
-        'Pen to screen ${stats.inputToFrameMs.toStringAsFixed(1)} ms   '
-        'Frame ${stats.frameMs.toStringAsFixed(1)} ms',
+        tr(
+          'Pen to screen ${stats.inputToFrameMs.toStringAsFixed(1)} ms   '
+          'Frame ${stats.frameMs.toStringAsFixed(1)} ms',
+        ),
         style: const TextStyle(
           color: Colors.white,
           fontSize: 11,

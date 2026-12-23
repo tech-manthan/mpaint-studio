@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'l10n.dart';
+
 /// The person's choices, kept in a small file in the app's own folder.
 class AppSettings extends ChangeNotifier {
   AppSettings._(this._file);
@@ -21,6 +23,7 @@ class AppSettings extends ChangeNotifier {
   bool _drawAhead = true;
   bool _quickShape = true;
   bool _timelapse = true;
+  AppLanguage _language = AppLanguage.system;
   bool _onboarded = false;
 
   ThemeMode get theme => _theme;
@@ -38,6 +41,9 @@ class AppSettings extends ChangeNotifier {
 
   /// Keep a timelapse of each drawing, to watch or share as a video.
   bool get timelapse => _timelapse;
+
+  /// The language of the app's screens.
+  AppLanguage get language => _language;
   bool get onboarded => _onboarded;
 
   set theme(ThemeMode v) => _set(() => _theme = v);
@@ -48,6 +54,10 @@ class AppSettings extends ChangeNotifier {
   set drawAhead(bool v) => _set(() => _drawAhead = v);
   set quickShape(bool v) => _set(() => _quickShape = v);
   set timelapse(bool v) => _set(() => _timelapse = v);
+  set language(AppLanguage v) => _set(() {
+    _language = v;
+    L10n.use(v);
+  });
   set onboarded(bool v) => _set(() => _onboarded = v);
 
   static Future<AppSettings> load() async {
@@ -76,6 +86,8 @@ class AppSettings extends ChangeNotifier {
     _drawAhead = j['drawAhead'] != false;
     _quickShape = j['quickShape'] != false;
     _timelapse = j['timelapse'] != false;
+    _language = AppLanguage.values.where((l) => l.name == j['language']).firstOrNull ?? AppLanguage.system;
+    L10n.use(_language);
     _onboarded = j['onboarded'] == true;
   }
 
@@ -92,6 +104,7 @@ class AppSettings extends ChangeNotifier {
     'drawAhead': _drawAhead,
     'quickShape': _quickShape,
     'timelapse': _timelapse,
+    'language': _language.name,
     'onboarded': _onboarded,
   };
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// The colour panel: a saturation and brightness square, a hue strip, the
 /// hex code, recent colours, the palette and an eyedropper.
@@ -65,12 +66,12 @@ class ColorSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(
-          'Colour',
+          tr('Colour'),
           onClose: onClose,
           trailing: [
             ToolButton(
               icon: 'dropper',
-              label: 'Pick a colour from the drawing',
+              label: tr('Pick a colour from the drawing'),
               size: 40,
               selected: picking,
               onPressed: onEyedropper,
@@ -110,7 +111,7 @@ class ColorSheet extends StatelessWidget {
                 child: Row(
                   spacing: 8,
                   children: [
-                    Text('Hex', style: TextStyle(fontSize: 13, color: c.text2)),
+                    Text(tr('Hex'), style: TextStyle(fontSize: 13, color: c.text2)),
                     Expanded(
                       child: _HexField(color: color, onChanged: onChanged),
                     ),
@@ -126,7 +127,7 @@ class ColorSheet extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 14),
           child: Text(
-            'Tip: touch and hold the drawing to pick a colour from it.',
+            tr('Tip: touch and hold the drawing to pick a colour from it.'),
             style: TextStyle(fontSize: 12, color: c.text2),
           ),
         ),
@@ -175,7 +176,7 @@ class _HexFieldState extends State<_HexField> {
     controller: _text,
     focusNode: _focus,
     onSubmitted: _submit,
-    decoration: const InputDecoration(border: InputBorder.none, isDense: true, hintText: '#RRGGBB'),
+    decoration: InputDecoration(border: InputBorder.none, isDense: true, hintText: tr('#RRGGBB')),
     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
   );
 }

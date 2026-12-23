@@ -6,6 +6,7 @@ import 'theme.dart';
 import 'toolbars.dart';
 import 'gallery_page.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// The four brushes, each with a stroke preview and a settings button.
 class BrushesSheet extends StatelessWidget {
@@ -64,9 +65,9 @@ class BrushesSheet extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 2,
                           children: [
-                            Text(presetName(p), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                            Text(tr(presetName(p)), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                             Text(
-                              presetDescriptions[p.name] ?? '',
+                              tr(presetDescriptions[p.name] ?? ''),
                               style: TextStyle(fontSize: 12, color: c.text2, height: 1.3),
                             ),
                           ],
@@ -77,7 +78,7 @@ class BrushesSheet extends StatelessWidget {
                 ),
               ),
             ),
-            ToolButton(icon: 'sliders', label: '${presetName(p)} settings', onPressed: () => onSettings(p)),
+            ToolButton(icon: 'sliders', label: tr('${presetName(p)} settings'), onPressed: () => onSettings(p)),
             const SizedBox(width: 4),
           ],
         ),
@@ -105,7 +106,7 @@ class BrushesSheet extends StatelessWidget {
               spacing: 6,
               children: [
                 StudioIcon(presetIcon(p), size: 16),
-                Text(presetName(p), style: const TextStyle(fontSize: 13)),
+                Text(tr(presetName(p)), style: const TextStyle(fontSize: 13)),
               ],
             ),
           ),
@@ -122,18 +123,22 @@ class BrushesSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(
-          'Brushes',
+          tr('Brushes'),
           onClose: onClose,
           trailing: [
             if (compact)
-              ToolButton(icon: 'sliders', label: '${presetName(preset)} settings', onPressed: () => onSettings(preset)),
+              ToolButton(
+                icon: 'sliders',
+                label: tr('${presetName(preset)} settings'),
+                onPressed: () => onSettings(preset),
+              ),
           ],
         ),
         for (final cat in BrushCategory.values) ...[
           Padding(
             padding: EdgeInsets.only(top: compact ? 4 : 6, bottom: 6, left: 2),
             child: Text(
-              cat.label.toUpperCase(),
+              tr(cat.label.toUpperCase()),
               style: TextStyle(fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: c.text2),
             ),
           ),
@@ -149,7 +154,7 @@ class BrushesSheet extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            'Eraser and smudge use the brush tip you pick here.',
+            tr('Eraser and smudge use the brush tip you pick here.'),
             style: TextStyle(fontSize: 12, color: c.text2),
           ),
         ),
@@ -193,7 +198,7 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
     final tabs = [
       [
         LabeledSlider(
-          label: 'Size',
+          label: tr('Size'),
           value: b.radius,
           min: 1,
           max: widget.maxSize,
@@ -201,7 +206,7 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           onChanged: (v) => set(b.copyWith(radius: v)),
         ),
         LabeledSlider(
-          label: 'Opacity',
+          label: tr('Opacity'),
           value: b.opacity,
           min: 0.05,
           max: 1,
@@ -209,7 +214,7 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           onChanged: (v) => set(b.copyWith(opacity: v)),
         ),
         LabeledSlider(
-          label: 'Flow',
+          label: tr('Flow'),
           value: b.flow,
           min: 0.01,
           max: 1,
@@ -217,7 +222,7 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           onChanged: (v) => set(b.copyWith(flow: v)),
         ),
         LabeledSlider(
-          label: 'Spacing',
+          label: tr('Spacing'),
           value: b.spacing,
           min: 0.02,
           max: shipped.spacing > 0.4 ? (shipped.spacing * 2).clamp(0.5, 4.0) : 0.5,
@@ -225,7 +230,7 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           onChanged: (v) => set(b.copyWith(spacing: v)),
         ),
         LabeledSlider(
-          label: 'Smoothing',
+          label: tr('Smoothing'),
           value: b.smoothing,
           text: pct(b.smoothing),
           onChanged: (v) => set(b.copyWith(smoothing: v)),
@@ -233,20 +238,20 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
       ],
       [
         LabeledSlider(
-          label: 'Hardness',
+          label: tr('Hardness'),
           value: b.hardness,
           text: pct(b.hardness),
           onChanged: (v) => set(b.copyWith(hardness: v)),
         ),
         LabeledSlider(
-          label: 'Angle',
+          label: tr('Angle'),
           value: b.angle,
           max: 3.14159,
           text: '${(b.angle * 180 / 3.14159).round()}°',
           onChanged: (v) => set(b.copyWith(angle: v)),
         ),
         LabeledSlider(
-          label: 'Roundness',
+          label: tr('Roundness'),
           value: b.roundness,
           min: 0.05,
           max: 1,
@@ -254,26 +259,26 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           onChanged: (v) => set(b.copyWith(roundness: v)),
         ),
         LabeledSlider(
-          label: 'Tilt shape',
+          label: tr('Tilt shape'),
           value: b.tiltShape,
           text: pct(b.tiltShape),
           onChanged: (v) => set(b.copyWith(tiltShape: v)),
         ),
         LabeledSlider(
-          label: 'Turn with the stroke',
+          label: tr('Turn with the stroke'),
           value: b.followDirection,
           text: pct(b.followDirection),
           onChanged: (v) => set(b.copyWith(followDirection: v)),
         ),
         LabeledSlider(
-          label: 'Paper grain',
+          label: tr('Paper grain'),
           value: b.grain,
           text: pct(b.grain),
           onChanged: (v) => set(b.copyWith(grain: v)),
         ),
         if (b.grain > 0)
           LabeledSlider(
-            label: 'Grain size',
+            label: tr('Grain size'),
             value: b.grainScale,
             min: 0.5,
             max: 6,
@@ -283,14 +288,14 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
       ],
       [
         SwitchRow(
-          label: 'Pressure changes size',
-          sub: 'Light pressure draws thinner lines',
+          label: tr('Pressure changes size'),
+          sub: tr('Light pressure draws thinner lines'),
           value: b.sizeMin < 1,
           onChanged: (on) => set(b.copyWith(sizeMin: on ? _pressureMin(shipped.sizeMin) : 1)),
         ),
         if (b.sizeMin < 1)
           LabeledSlider(
-            label: 'Thinnest',
+            label: tr('Thinnest'),
             value: b.sizeMin,
             max: 0.99,
             text: pct(b.sizeMin),
@@ -298,14 +303,14 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           ),
         const Divider(),
         SwitchRow(
-          label: 'Pressure changes flow',
-          sub: 'Light pressure lays down less paint',
+          label: tr('Pressure changes flow'),
+          sub: tr('Light pressure lays down less paint'),
           value: b.flowMin < 1,
           onChanged: (on) => set(b.copyWith(flowMin: on ? _pressureMin(shipped.flowMin) : 1)),
         ),
         if (b.flowMin < 1)
           LabeledSlider(
-            label: 'Lightest',
+            label: tr('Lightest'),
             value: b.flowMin,
             max: 0.99,
             text: pct(b.flowMin),
@@ -314,14 +319,14 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
       ],
       [
         LabeledSlider(
-          label: 'Scatter',
+          label: tr('Scatter'),
           value: b.scatter,
           max: 20,
           text: b.scatter == 0 ? 'Off' : '${b.scatter.toStringAsFixed(1)}x',
           onChanged: (v) => set(b.copyWith(scatter: v)),
         ),
         LabeledSlider(
-          label: 'Dabs per step',
+          label: tr('Dabs per step'),
           value: b.count.toDouble(),
           min: 1,
           max: 16,
@@ -329,25 +334,25 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           onChanged: (v) => set(b.copyWith(count: v.round())),
         ),
         LabeledSlider(
-          label: 'Size changes',
+          label: tr('Size changes'),
           value: b.sizeJitter,
           text: pct(b.sizeJitter),
           onChanged: (v) => set(b.copyWith(sizeJitter: v)),
         ),
         LabeledSlider(
-          label: 'Flow changes',
+          label: tr('Flow changes'),
           value: b.flowJitter,
           text: pct(b.flowJitter),
           onChanged: (v) => set(b.copyWith(flowJitter: v)),
         ),
         LabeledSlider(
-          label: 'Angle changes',
+          label: tr('Angle changes'),
           value: b.angleJitter,
           text: pct(b.angleJitter),
           onChanged: (v) => set(b.copyWith(angleJitter: v)),
         ),
         LabeledSlider(
-          label: 'Colour changes',
+          label: tr('Colour changes'),
           value: b.lightnessJitter,
           text: pct(b.lightnessJitter),
           onChanged: (v) => set(b.copyWith(lightnessJitter: v)),
@@ -360,14 +365,14 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(
-          presetName(widget.preset),
+          tr(presetName(widget.preset)),
           onBack: widget.onBack,
           onClose: widget.onClose,
           trailing: [
             TextButton(
               onPressed: () => set(shipped.copyWith(radius: b.radius)),
               child: Text(
-                'Reset',
+                tr('Reset'),
                 style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
               ),
             ),
@@ -412,7 +417,7 @@ class LayersSheet extends StatelessWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Rename layer'),
+        title: Text(tr('Rename layer')),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -420,8 +425,8 @@ class LayersSheet extends StatelessWidget {
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Rename')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(tr('Rename'))),
         ],
       ),
     );
@@ -440,12 +445,12 @@ class LayersSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(
-          'Layers',
+          tr('Layers'),
           onClose: onClose,
           trailing: [
             ToolButton(
               icon: 'plus',
-              label: 'Add a layer',
+              label: tr('Add a layer'),
               size: 40,
               onPressed: () {
                 final index = current == null ? layers.length : layers.indexOf(current) + 1;
@@ -478,7 +483,7 @@ class LayersSheet extends StatelessWidget {
                       ),
                       alignment: Alignment.center,
                       child: Text(
-                        '${layers.length - i}',
+                        tr('${layers.length - i}'),
                         style: const TextStyle(color: Color(0xFF55555C), fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -488,18 +493,20 @@ class LayersSheet extends StatelessWidget {
                         spacing: 2,
                         children: [
                           Text(
-                            l.name.isEmpty ? 'Layer ${layers.length - i}' : l.name,
+                            tr(l.name.isEmpty ? 'Layer ${layers.length - i}' : l.name),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                           ),
                           Text(
-                            [
-                              '${(l.opacity * 100).round()}%',
-                              blendName(l.blend),
-                              if (l.clipped) 'Clipped',
-                              if (l.alphaLocked) 'Locked',
-                            ].join(' · '),
+                            tr(
+                              [
+                                '${(l.opacity * 100).round()}%',
+                                blendName(l.blend),
+                                if (l.clipped) 'Clipped',
+                                if (l.alphaLocked) 'Locked',
+                              ].join(' · '),
+                            ),
                             style: TextStyle(fontSize: 12, color: c.text2),
                           ),
                         ],
@@ -536,13 +543,13 @@ class LayersSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    const Text('Paper', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                    Text('${canvas.width} × ${canvas.height} px', style: TextStyle(fontSize: 12, color: c.text2)),
+                    Text(tr('Paper'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    Text(tr('${canvas.width} × ${canvas.height} px'), style: TextStyle(fontSize: 12, color: c.text2)),
                   ],
                 ),
               ),
               PopupMenuButton<Color>(
-                tooltip: 'Paper colour',
+                tooltip: tr('Paper colour'),
                 icon: StudioIcon('more', size: 18, color: c.text2),
                 onSelected: (color) => canvas.background = color,
                 itemBuilder: (_) => [
@@ -561,7 +568,7 @@ class LayersSheet extends StatelessWidget {
                               border: Border.all(color: c.line),
                             ),
                           ),
-                          Text('$name paper'),
+                          Text(tr('$name paper')),
                         ],
                       ),
                     ),
@@ -578,7 +585,7 @@ class LayersSheet extends StatelessWidget {
             child: Column(
               children: [
                 LabeledSlider(
-                  label: 'Opacity',
+                  label: tr('Opacity'),
                   value: current.opacity,
                   onChanged: (v) => canvas.setLayerProps(
                     current.id,
@@ -591,14 +598,15 @@ class LayersSheet extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    const SizedBox(width: 96, child: Text('Blend', style: TextStyle(fontSize: 14))),
+                    SizedBox(width: 96, child: Text(tr('Blend'), style: TextStyle(fontSize: 14))),
                     Expanded(
                       child: DropdownButton<MPaintBlendMode>(
                         value: current.blend,
                         isExpanded: true,
                         underline: const SizedBox.shrink(),
                         items: [
-                          for (final m in MPaintBlendMode.values) DropdownMenuItem(value: m, child: Text(blendName(m))),
+                          for (final m in MPaintBlendMode.values)
+                            DropdownMenuItem(value: m, child: Text(tr(blendName(m)))),
                         ],
                         onChanged: (m) {
                           if (m != null) {
@@ -615,14 +623,14 @@ class LayersSheet extends StatelessWidget {
                   ],
                 ),
                 _LayerSwitch(
-                  label: 'Clip to the layer below',
+                  label: tr('Clip to the layer below'),
                   value: current.clipped,
                   onChanged: layers.first.id == current.id
                       ? null
                       : (v) => canvas.setLayerFlags(current.id, clipped: v, alphaLocked: current.alphaLocked),
                 ),
                 _LayerSwitch(
-                  label: 'Paint only on what is there',
+                  label: tr('Paint only on what is there'),
                   value: current.alphaLocked,
                   onChanged: (v) => canvas.setLayerFlags(current.id, clipped: current.clipped, alphaLocked: v),
                 ),
@@ -630,29 +638,29 @@ class LayersSheet extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    ToolButton(icon: 'rename', label: 'Rename layer', onPressed: () => _rename(context, current)),
+                    ToolButton(icon: 'rename', label: tr('Rename layer'), onPressed: () => _rename(context, current)),
                     ToolButton(
                       icon: 'duplicate',
-                      label: 'Duplicate layer',
+                      label: tr('Duplicate layer'),
                       onPressed: () => onSelect(canvas.duplicateLayer(current.id)),
                     ),
                     ToolButton(
                       icon: 'up',
-                      label: 'Move layer up',
+                      label: tr('Move layer up'),
                       onPressed: layers.last.id == current.id
                           ? null
                           : () => canvas.moveLayer(current.id, layers.indexOf(current) + 1),
                     ),
                     ToolButton(
                       icon: 'down',
-                      label: 'Move layer down',
+                      label: tr('Move layer down'),
                       onPressed: layers.first.id == current.id
                           ? null
                           : () => canvas.moveLayer(current.id, layers.indexOf(current) - 1),
                     ),
                     ToolButton(
                       icon: 'trash',
-                      label: 'Delete layer',
+                      label: tr('Delete layer'),
                       color: c.accent,
                       onPressed: layers.length > 1 ? () => canvas.removeLayer(current.id) : null,
                     ),
@@ -680,7 +688,7 @@ class _LayerSwitch extends StatelessWidget {
       onTap: onChanged == null ? null : () => onChanged!(!value),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+          Expanded(child: Text(tr(label), style: const TextStyle(fontSize: 14))),
           Switch(value: value, onChanged: onChanged),
         ],
       ),
@@ -731,15 +739,15 @@ class _ShareSheetState extends State<ShareSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHead('Share drawing', onClose: widget.onClose),
+        SheetHead(tr('Share drawing'), onClose: widget.onClose),
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 3,
             children: [
-              Text(widget.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              Text(widget.subtitle, style: TextStyle(fontSize: 13, color: c.text2)),
+              Text(tr(widget.title), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(tr(widget.subtitle), style: TextStyle(fontSize: 13, color: c.text2)),
             ],
           ),
         ),
@@ -769,8 +777,8 @@ class _ShareSheetState extends State<ShareSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               spacing: 2,
                               children: [
-                                Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                                Text(desc, style: TextStyle(fontSize: 12, color: c.text2)),
+                                Text(tr(name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                                Text(tr(desc), style: TextStyle(fontSize: 12, color: c.text2)),
                               ],
                             ),
                           ),
@@ -787,7 +795,7 @@ class _ShareSheetState extends State<ShareSheet> {
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Text(
-            'Your drawing is also saved on this device as you draw.',
+            tr('Your drawing is also saved on this device as you draw.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: c.text2),
           ),
@@ -837,7 +845,12 @@ class MoreMenu extends StatelessWidget {
             StudioIcon(icon, size: 20, color: c.text2),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+              child: Text(
+                tr(label),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15),
+              ),
             ),
           ],
         ),
@@ -853,7 +866,12 @@ class MoreMenu extends StatelessWidget {
             children: [
               const SizedBox(width: 12),
               Expanded(
-                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15)),
+                child: Text(
+                  tr(label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15),
+                ),
               ),
               Transform.scale(
                 scale: 0.85,
@@ -925,7 +943,7 @@ class GuidesSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHead('Drawing guides', onClose: onClose),
+        SheetHead(tr('Drawing guides'), onClose: onClose),
         RadioGroup<MPaintGuideKind>(
           groupValue: g.kind,
           onChanged: (k) {
@@ -939,8 +957,8 @@ class GuidesSheet extends StatelessWidget {
                   value: kind,
                   dense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  title: Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  subtitle: Text(sub, style: TextStyle(fontSize: 12, color: c.text2)),
+                  title: Text(tr(name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  subtitle: Text(tr(sub), style: TextStyle(fontSize: 12, color: c.text2)),
                 ),
             ],
           ),
@@ -948,7 +966,7 @@ class GuidesSheet extends StatelessWidget {
         if (!g.isOff) ...[
           if (!perspective)
             LabeledSlider(
-              label: 'Spacing',
+              label: tr('Spacing'),
               value: g.size,
               min: 8,
               max: (canvasSize.shortestSide / 2).clamp(16, 1024),
@@ -957,7 +975,7 @@ class GuidesSheet extends StatelessWidget {
             )
           else ...[
             LabeledSlider(
-              label: 'Horizon',
+              label: tr('Horizon'),
               value: g.left.dy,
               max: canvasSize.height,
               text: '${(g.left.dy / canvasSize.height * 100).round()}%',
@@ -965,7 +983,7 @@ class GuidesSheet extends StatelessWidget {
             ),
             if (g.kind == MPaintGuideKind.twoPoint)
               LabeledSlider(
-                label: 'Points apart',
+                label: tr('Points apart'),
                 value: (g.right.dx - g.left.dx).clamp(canvasSize.width * 0.2, canvasSize.width * 3),
                 min: canvasSize.width * 0.2,
                 max: canvasSize.width * 3,
@@ -977,8 +995,8 @@ class GuidesSheet extends StatelessWidget {
               ),
           ],
           SwitchRow(
-            label: 'Snap strokes to the guides',
-            sub: 'Each stroke runs straight along the guide line it starts closest to',
+            label: tr('Snap strokes to the guides'),
+            sub: tr('Each stroke runs straight along the guide line it starts closest to'),
             value: g.assist,
             onChanged: (v) => onChanged(g.copyWith(assist: v)),
           ),
@@ -1020,7 +1038,7 @@ class SymmetrySheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHead('Symmetry', onClose: onClose),
+        SheetHead(tr('Symmetry'), onClose: onClose),
         RadioGroup<MPaintSymmetryKind>(
           groupValue: symmetry.kind,
           onChanged: (k) {
@@ -1036,15 +1054,15 @@ class SymmetrySheet extends StatelessWidget {
                   value: kind,
                   dense: true,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  title: Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  subtitle: Text(sub, style: TextStyle(fontSize: 12, color: c.text2)),
+                  title: Text(tr(name), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  subtitle: Text(tr(sub), style: TextStyle(fontSize: 12, color: c.text2)),
                 ),
             ],
           ),
         ),
         if (turns)
           LabeledSlider(
-            label: 'Copies',
+            label: tr('Copies'),
             value: symmetry.count.toDouble(),
             min: 2,
             max: 16,
@@ -1055,7 +1073,7 @@ class SymmetrySheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Symmetry works round the middle of the drawing. Smudge strokes are not repeated.',
+              tr('Symmetry works round the middle of the drawing. Smudge strokes are not repeated.'),
               style: TextStyle(fontSize: 12, color: c.text2),
             ),
           ),

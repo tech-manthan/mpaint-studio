@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// Plays a drawing's timelapse frames, with a scrubber.
 class TimelapsePage extends StatefulWidget {
@@ -70,10 +71,10 @@ class _TimelapsePageState extends State<TimelapsePage> {
       backgroundColor: c.desk,
       appBar: AppBar(
         backgroundColor: c.bar,
-        title: Text(widget.title),
+        title: Text(tr(widget.title)),
         actions: [
           if (widget.onShareVideo != null)
-            ToolButton(icon: 'share', label: 'Share as a video', onPressed: widget.onShareVideo),
+            ToolButton(icon: 'share', label: tr('Share as a video'), onPressed: widget.onShareVideo),
           const SizedBox(width: 8),
         ],
       ),
@@ -82,7 +83,7 @@ class _TimelapsePageState extends State<TimelapsePage> {
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Text(
-                  'No timelapse yet. It records as you draw, while Record a timelapse is on in Settings.',
+                  tr('No timelapse yet. It records as you draw, while Record a timelapse is on in Settings.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: c.text2),
                 ),
@@ -100,7 +101,7 @@ class _TimelapsePageState extends State<TimelapsePage> {
                           frames[_index.clamp(0, frames.length - 1)],
                           gaplessPlayback: true,
                           filterQuality: FilterQuality.medium,
-                          semanticLabel: 'Timelapse, step ${_index + 1} of ${frames.length}',
+                          semanticLabel: tr('Timelapse, step ${_index + 1} of ${frames.length}'),
                         ),
                       ),
                     ),
@@ -129,7 +130,7 @@ class _TimelapsePageState extends State<TimelapsePage> {
                                   },
                           ),
                         ),
-                        Text('${_index + 1} / ${frames.length}', style: TextStyle(fontSize: 13, color: c.text2)),
+                        Text(tr('${_index + 1} / ${frames.length}'), style: TextStyle(fontSize: 13, color: c.text2)),
                       ],
                     ),
                   ),

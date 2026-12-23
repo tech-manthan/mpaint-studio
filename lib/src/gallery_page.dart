@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'drawing_store.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// What a new drawing starts as.
 class NewDrawingSpec {
@@ -83,7 +84,7 @@ class _GalleryPageState extends State<GalleryPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            'My drawings',
+                            tr('My drawings'),
                             style: TextStyle(
                               fontFamily: titleFont,
                               fontSize: 30,
@@ -96,10 +97,10 @@ class _GalleryPageState extends State<GalleryPage> {
                         if (Navigator.canPop(context))
                           ToolButton(
                             icon: 'close',
-                            label: 'Back to the drawing',
+                            label: tr('Back to the drawing'),
                             onPressed: () => Navigator.pop(context),
                           ),
-                        ToolButton(icon: 'gear', label: 'Settings', onPressed: widget.onSettings),
+                        ToolButton(icon: 'gear', label: tr('Settings'), onPressed: widget.onSettings),
                       ],
                     ),
                   ),
@@ -108,9 +109,11 @@ class _GalleryPageState extends State<GalleryPage> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
                     child: Text(
-                      entries == null
-                          ? ''
-                          : '${entries.length} drawing${entries.length == 1 ? '' : 's'} · saved on this device',
+                      tr(
+                        entries == null
+                            ? ''
+                            : '${entries.length} drawing${entries.length == 1 ? '' : 's'} · saved on this device',
+                      ),
                       style: TextStyle(fontSize: 13, color: c.text2),
                     ),
                   ),
@@ -175,7 +178,7 @@ class _Card extends StatelessWidget {
     final c = StudioColors.of(context);
     return Semantics(
       button: true,
-      label: '${entry.name}, ${_when(entry.modified)}${open ? ', open now' : ''}',
+      label: tr('${entry.name}, ${_when(entry.modified)}${open ? ', open now' : ''}'),
       excludeSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -212,12 +215,12 @@ class _Card extends StatelessWidget {
                 spacing: 2,
                 children: [
                   Text(
-                    entry.name,
+                    tr(entry.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.text),
                   ),
-                  Text(_when(entry.modified), style: TextStyle(fontSize: 12, color: c.text2)),
+                  Text(tr(_when(entry.modified)), style: TextStyle(fontSize: 12, color: c.text2)),
                 ],
               ),
             ),
@@ -306,7 +309,7 @@ class _NewDrawingSheetState extends State<NewDrawingSheet> {
                 decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(3)),
               ),
             ),
-            SheetHead('New drawing', onClose: () => Navigator.pop(context)),
+            SheetHead(tr('New drawing'), onClose: () => Navigator.pop(context)),
             const SectionLabel('Size'),
             GridView.count(
               crossAxisCount: 2,
@@ -333,8 +336,8 @@ class _NewDrawingSheetState extends State<NewDrawingSheet> {
                             border: Border.all(color: c.text2, width: 1.5),
                           ),
                         ),
-                        Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                        Text('$w × $h', style: TextStyle(fontSize: 11, color: c.text2)),
+                        Text(tr(name), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        Text(tr('$w × $h'), style: TextStyle(fontSize: 11, color: c.text2)),
                       ],
                     ),
                   ),
@@ -361,7 +364,7 @@ class _NewDrawingSheetState extends State<NewDrawingSheet> {
                               border: Border.all(color: const Color(0x26000000)),
                             ),
                           ),
-                          Text(name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(tr(name), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),

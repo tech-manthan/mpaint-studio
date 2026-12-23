@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'ui.dart';
+import 'l10n.dart';
 
 /// Drawing, gestures, look, files, testing and about.
 class SettingsPage extends StatelessWidget {
@@ -21,7 +22,7 @@ class SettingsPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 22, 6, 8),
             child: Text(
-              title,
+              tr(title),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: c.text2),
             ),
           ),
@@ -40,8 +41,8 @@ class SettingsPage extends StatelessWidget {
         height: 52,
         child: Row(
           children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
-            Text(value, style: TextStyle(fontSize: 14, color: c.text2)),
+            Expanded(child: Text(tr(label), style: const TextStyle(fontSize: 15))),
+            Text(tr(value), style: TextStyle(fontSize: 14, color: c.text2)),
           ],
         ),
       );
@@ -53,18 +54,18 @@ class SettingsPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  ToolButton(icon: 'back', label: 'Back', onPressed: () => Navigator.pop(context)),
+                  ToolButton(icon: 'back', label: tr('Back'), onPressed: () => Navigator.pop(context)),
                   const SizedBox(width: 4),
-                  const Text(
-                    'Settings',
+                  Text(
+                    tr('Settings'),
                     style: TextStyle(fontFamily: titleFont, fontSize: 24, fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
               group('DRAWING', [
                 SwitchRow(
-                  label: 'Pen only',
-                  sub: 'Fingers move and zoom the canvas, only the pen draws',
+                  label: tr('Pen only'),
+                  sub: tr('Fingers move and zoom the canvas, only the pen draws'),
                   value: settings.penOnly,
                   onChanged: (v) => settings.penOnly = v,
                 ),
@@ -77,8 +78,11 @@ class SettingsPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 2,
                           children: [
-                            const Text('Hand you draw with', style: TextStyle(fontSize: 15)),
-                            Text('Puts the sliders on the other side', style: TextStyle(fontSize: 12, color: c.text2)),
+                            Text(tr('Hand you draw with'), style: TextStyle(fontSize: 15)),
+                            Text(
+                              tr('Puts the sliders on the other side'),
+                              style: TextStyle(fontSize: 12, color: c.text2),
+                            ),
                           ],
                         ),
                       ),
@@ -94,25 +98,25 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 SwitchRow(
-                  label: 'Keep the line up with the pen',
-                  sub: 'Draws a short guess of where the pen is going, replaced as it moves',
+                  label: tr('Keep the line up with the pen'),
+                  sub: tr('Draws a short guess of where the pen is going, replaced as it moves'),
                   value: settings.drawAhead,
                   onChanged: (v) => settings.drawAhead = v,
                 ),
                 SwitchRow(
-                  label: 'Hold at the end to make shapes',
-                  sub: 'Rest the pen before lifting to turn a line, circle or box neat',
+                  label: tr('Hold at the end to make shapes'),
+                  sub: tr('Rest the pen before lifting to turn a line, circle or box neat'),
                   value: settings.quickShape,
                   onChanged: (v) => settings.quickShape = v,
                 ),
                 SwitchRow(
-                  label: 'Record a timelapse',
-                  sub: 'Keeps a small picture after each stroke, to watch or share as a video',
+                  label: tr('Record a timelapse'),
+                  sub: tr('Keeps a small picture after each stroke, to watch or share as a video'),
                   value: settings.timelapse,
                   onChanged: (v) => settings.timelapse = v,
                 ),
                 SwitchRow(
-                  label: 'Touch and hold to pick colour',
+                  label: tr('Touch and hold to pick colour'),
                   value: settings.holdToPick,
                   onChanged: (v) => settings.holdToPick = v,
                 ),
@@ -132,12 +136,31 @@ class SettingsPage extends StatelessWidget {
                     onChanged: (v) => settings.theme = v,
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Text(tr('Language'), style: const TextStyle(fontSize: 15)),
+                      Expanded(
+                        child: Segmented<AppLanguage>(
+                          items: [for (final l in AppLanguage.values) (l, l.label)],
+                          value: settings.language,
+                          onChanged: (v) {
+                            settings.language = v;
+                            L10n.rebuildAll(context);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ]),
               group('FILES', [info('Autosave', 'Every 15 seconds'), info('Drawings folder', 'On this device')]),
               group('FOR TESTING', [
                 SwitchRow(
-                  label: 'Show timing',
-                  sub: 'Shows pen-to-screen time in a small box under the top bar',
+                  label: tr('Show timing'),
+                  sub: tr('Shows pen-to-screen time in a small box under the top bar'),
                   value: settings.showTiming,
                   onChanged: (v) => settings.showTiming = v,
                 ),
@@ -147,11 +170,11 @@ class SettingsPage extends StatelessWidget {
                 info('MPaint engine', '0.1'),
                 InkWell(
                   onTap: () => showLicensePage(context: context, applicationName: 'MPaint Studio'),
-                  child: const SizedBox(
+                  child: SizedBox(
                     height: 52,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('Open-source licences', style: TextStyle(fontSize: 15)),
+                      child: Text(tr('Open-source licences'), style: TextStyle(fontSize: 15)),
                     ),
                   ),
                 ),
