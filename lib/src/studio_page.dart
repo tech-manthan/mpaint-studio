@@ -6,6 +6,7 @@ import 'package:mpaint/mpaint.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'brush_panel.dart';
+import 'color_panel.dart';
 import 'drawing_store.dart';
 import 'layers_panel.dart';
 import 'stats_overlay.dart';
@@ -46,6 +47,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   Color _color = const Color(0xFF1D1D21);
   bool _eraser = false;
   bool _smudge = false;
+  bool _showColor = false;
+
+  /// Picking a colour from the canvas instead of painting.
+  bool _picking = false;
+  final List<Color> _recent = [];
   bool _penOnly = false;
   bool _showStats = true;
   bool _showLayers = false;
@@ -282,6 +288,26 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _applyBrush();
   }
 
+  void _setColor(Color c) {
+    setState(() {
+      _color = c;
+      _eraser = false;
+      _smudge = false;
+    });
+    _canvas?.color = c;
+    _applyBrush();
+  }
+
+  /// Remembers a colour once it has been used in a stroke.
+  void _rememberColor() {
+    if (_eraser || _smudge || _recent.firstOrNull == _color) return;
+    setState(() {
+      _recent.remove(_color);
+      _recent.insert(0, _color);
+      if (_recent.length > 16) _recent.removeLast();
+    });
+  }
+
   void _toggleSmudge() {
     setState(() {
       _smudge = !_smudge;
@@ -326,6 +352,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               penOnly: _penOnly,
               eraser: _eraser,
               smudge: _smudge,
+              onPick: _picking ? _setColor : null,
+              onPickEnd: () => setState(() => _picking = false),
+              onStrokeEnd: _rememberColor,
               deskColor: const Color(0xFF26262B),
               fitPadding: fitPadding,
             ),
@@ -406,17 +435,26 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               vertical: wide,
               colors: palette,
               selected: _color,
-              onPick: (c) {
-                setState(() {
-                  _color = c;
-                  _eraser = false;
-                  _smudge = false;
-                });
-                canvas.color = c;
-                _applyBrush();
-              },
+              onPick: _setColor,
+              onMore: () => setState(() {
+                _showColor = !_showColor;
+                _picking = false;
+              }),
             ),
           ),
+          if (_showColor)
+            Positioned(
+              right: pad.right + (wide ? 64 : 12),
+              bottom: wide ? null : pad.bottom + 100,
+              top: wide ? pad.top + 76 : null,
+              child: ColorPanel(
+                color: _color,
+                recent: _recent,
+                picking: _picking,
+                onChanged: _setColor,
+                onEyedropper: () => setState(() => _picking = !_picking),
+              ),
+            ),
           if (_showBrush)
             Positioned(
               left: pad.left + 64,
@@ -579,11 +617,20 @@ class _SizeSlider extends StatelessWidget {
 }
 
 class _Palette extends StatelessWidget {
-  const _Palette({required this.colors, required this.selected, required this.onPick, this.vertical = false});
+  const _Palette({
+    required this.colors,
+    required this.selected,
+    required this.onPick,
+    required this.onMore,
+    this.vertical = false,
+  });
   final bool vertical;
   final List<Color> colors;
   final Color selected;
   final ValueChanged<Color> onPick;
+
+  /// Opens the full colour picker.
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -613,6 +660,39 @@ class _Palette extends StatelessWidget {
                   ),
                 ),
               ),
+            // Any other colour: shows the current one if it isn't above.
+            Tooltip(
+              message: 'More colours',
+              child: GestureDetector(
+                onTap: onMore,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: colors.contains(selected) ? null : selected,
+                    gradient: colors.contains(selected)
+                        ? const SweepGradient(
+                            colors: [
+                              Colors.red,
+                              Colors.yellow,
+                              Colors.green,
+                              Colors.cyan,
+                              Colors.blue,
+                              Colors.purple,
+                              Colors.red,
+                            ],
+                          )
+                        : null,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: colors.contains(selected) ? Colors.white24 : Colors.white,
+                      width: colors.contains(selected) ? 1 : 3,
+                    ),
+                  ),
+                  child: const Icon(Icons.add, size: 18, color: Colors.white),
+                ),
+              ),
+            ),
           ],
         ),
       ),
