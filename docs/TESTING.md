@@ -125,6 +125,7 @@ shows the engine's own timing.
 | Palm | With a stylus, a resting palm leaves no marks after the pen has touched once. |
 | Gestures | Two fingers move, zoom and rotate; a two-finger tap undoes, three fingers redo. A four-finger tap hides all the bars, and another brings them back. |
 | Shapes | Draw a wobbly line, circle or box and keep the pen still for half a second before lifting: it turns neat ("Straight line", "Ellipse" or "Box" shows for a moment), and a line's end keeps following the pen. A scribble stays as drawn. Settings can turn this off. |
+| Symmetry | ⋯ menu, Symmetry: pick Four ways or Radial and draw; every stroke repeats round the middle, and faint blue lines show where. One undo takes the whole stroke back. Smudge strokes don't repeat. |
 | Hold to pick | Touch and hold still on the drawing for about half a second: the colour under your finger becomes the brush colour, and nothing is drawn. It can be turned off in Settings. |
 | Bars | On a phone in portrait the tools sit at the bottom and the size and opacity sliders on the side; in landscape the tools are on the left; on a tablet the tools are at the top. Nothing covers the canvas edges you need, and every button is reachable. |
 | Left hand | Settings, Hand you draw with: Left moves the sliders to the other side. |

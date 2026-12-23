@@ -669,9 +669,12 @@ class MoreMenu extends StatelessWidget {
     required this.onTiming,
     required this.onFit,
     required this.onSettings,
+    this.onSymmetry,
+    this.symmetryOn = false,
   });
-  final bool penOnly, dark, timing;
+  final bool penOnly, dark, timing, symmetryOn;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
+  final VoidCallback? onSymmetry;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
   @override
@@ -735,6 +738,7 @@ class MoreMenu extends StatelessWidget {
             row('plus', 'New drawing', onNew),
             row('grid', 'My drawings', onDrawings),
             row('search', 'Fit to screen', onFit),
+            if (onSymmetry != null) row('flip', symmetryOn ? 'Symmetry (on)' : 'Symmetry', onSymmetry!),
             divider,
             toggle('Pen only', penOnly, onPenOnly),
             toggle('Dark look', dark, onDark),
@@ -744,6 +748,82 @@ class MoreMenu extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Turns symmetry on or off and picks how strokes repeat.
+class SymmetrySheet extends StatelessWidget {
+  const SymmetrySheet({
+    super.key,
+    required this.symmetry,
+    required this.canvasSize,
+    required this.onChanged,
+    this.onClose,
+  });
+  final MPaintSymmetry symmetry;
+  final Size canvasSize;
+  final ValueChanged<MPaintSymmetry> onChanged;
+  final VoidCallback? onClose;
+
+  static const kinds = [
+    (MPaintSymmetryKind.off, 'Off', 'Strokes are drawn once'),
+    (MPaintSymmetryKind.vertical, 'Left and right', 'Mirrored across an up-down line'),
+    (MPaintSymmetryKind.horizontal, 'Top and bottom', 'Mirrored across a left-right line'),
+    (MPaintSymmetryKind.quadrant, 'Four ways', 'Both mirrors at once'),
+    (MPaintSymmetryKind.radial, 'Radial', 'Turned round the middle, like petals'),
+    (MPaintSymmetryKind.kaleidoscope, 'Kaleidoscope', 'Turned and mirrored'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final middle = Offset(canvasSize.width / 2, canvasSize.height / 2);
+    final turns = symmetry.kind == MPaintSymmetryKind.radial || symmetry.kind == MPaintSymmetryKind.kaleidoscope;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHead('Symmetry', onClose: onClose),
+        RadioGroup<MPaintSymmetryKind>(
+          groupValue: symmetry.kind,
+          onChanged: (k) {
+            if (k == null) return;
+            onChanged(
+              symmetry.isOff ? MPaintSymmetry(k, center: middle, count: symmetry.count) : symmetry.copyWith(kind: k),
+            );
+          },
+          child: Column(
+            children: [
+              for (final (kind, name, sub) in kinds)
+                RadioListTile<MPaintSymmetryKind>(
+                  value: kind,
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  subtitle: Text(sub, style: TextStyle(fontSize: 12, color: c.text2)),
+                ),
+            ],
+          ),
+        ),
+        if (turns)
+          LabeledSlider(
+            label: 'Copies',
+            value: symmetry.count.toDouble(),
+            min: 2,
+            max: 16,
+            text: '${symmetry.count}',
+            onChanged: (v) => onChanged(symmetry.copyWith(count: v.round())),
+          ),
+        if (!symmetry.isOff)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Symmetry works round the middle of the drawing. Smudge strokes are not repeated.',
+              style: TextStyle(fontSize: 12, color: c.text2),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -121,6 +121,21 @@ void main() {
             expect(tester.takeException(), isNull, reason: 'share panel');
             await tester.tap(find.byTooltip('Close').first);
             await tester.pump();
+            // Symmetry: pick four ways; the menu then says it is on.
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
+            await tester.tap(find.text('Symmetry'));
+            await tester.pump();
+            await tester.tap(find.text('Four ways'));
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: 'symmetry panel');
+            await tester.tap(find.byTooltip('Close').first);
+            await tester.pump();
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
+            expect(find.text('Symmetry (on)'), findsOneWidget);
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
             // Dispose the page (and the engine) before the test ends.
             await tester.pumpWidget(const SizedBox());
             await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

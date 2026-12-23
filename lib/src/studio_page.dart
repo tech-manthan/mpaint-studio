@@ -19,7 +19,7 @@ import 'toolbars.dart';
 import 'ui.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share }
+enum Panel { none, brushes, brushSettings, color, layers, share, symmetry }
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -108,6 +108,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _shapeNoteTimer = Timer(const Duration(milliseconds: 1200), () {
       if (mounted) setState(() => _shapeNote = null);
     });
+  }
+
+  /// How strokes repeat in this drawing.
+  MPaintSymmetry _symmetry = MPaintSymmetry.off;
+
+  void _setSymmetry(MPaintSymmetry s) {
+    setState(() => _symmetry = s);
+    _canvas?.symmetry = s;
   }
 
   /// The memory warning was shown for this drawing.
@@ -220,6 +228,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _applyBrush();
     _applyPrediction();
     _memoryWarned = false;
+    _symmetry = MPaintSymmetry.off;
     // Phones get less room for layers and undo than tablets and computers.
     final shortest = MediaQuery.maybeSizeOf(context)?.shortestSide ?? 400;
     canvas.memoryBudget = shortest < 600 ? 512 << 20 : 1024 << 20;
@@ -773,6 +782,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       layer: _layer,
       penOnly: _settings.penOnly,
       panWithMouse: _spaceHeld,
+      symmetry: _symmetry,
       eraser: _tool == Tool.eraser,
       smudge: _tool == Tool.smudge,
       onPick: _picking ? _setColor : null,
@@ -1024,6 +1034,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         },
         onClose: _closeAll,
       ),
+      Panel.symmetry => SymmetrySheet(
+        symmetry: _symmetry,
+        canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onChanged: _setSymmetry,
+        onClose: _closeAll,
+      ),
     };
     if (panelBody != null) {
       final scroll = SingleChildScrollView(child: panelBody);
@@ -1110,6 +1126,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               _viewKey.currentState?.fit();
             },
             onSettings: _showSettings,
+            onSymmetry: () => _openPanel(Panel.symmetry),
+            symmetryOn: !_symmetry.isOff,
             onPenOnly: (v) => _settings.penOnly = v,
             onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
             onTiming: (v) => _settings.showTiming = v,
@@ -1172,6 +1190,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onTurnLeft: () => _viewKey.currentState?.rotateBy(-math.pi / 12),
       onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
       onHideBars: () => setState(() => _barsHidden = !_barsHidden),
+      onSymmetry: () => _openPanel(Panel.symmetry),
       onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
       onTiming: (v) => _settings.showTiming = v,
       onShortcuts: _showShortcuts,
@@ -1294,6 +1313,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           _closeAll();
           unawaited(_export(f));
         },
+        onClose: _closeAll,
+      ),
+      Panel.symmetry => SymmetrySheet(
+        symmetry: _symmetry,
+        canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onChanged: _setSymmetry,
         onClose: _closeAll,
       ),
       _ => null,
