@@ -37,7 +37,11 @@ void main() {
       await _checkGuidelines(tester, 'settings');
     });
 
-    for (final (name, size) in [('phone', Size(411, 914)), ('landscape', Size(844, 390)), ('tablet', Size(1194, 834))])
+    for (final (name, size) in [
+      ('phone', Size(411, 914)),
+      ('landscape', Size(844, 390)),
+      ('tablet', Size(1194, 834)),
+    ]) {
       testWidgets('the drawing screen meets accessibility guidelines ($name, ${b.name})', skip: _skip, (tester) async {
         tester.view.physicalSize = size * 2;
         tester.view.devicePixelRatio = 2;
@@ -63,6 +67,7 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       });
+    }
   }
 
   testWidgets('large text fits on the drawing screen and in settings', skip: _skip, (tester) async {
