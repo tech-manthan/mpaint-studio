@@ -154,6 +154,22 @@ void main() {
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
             expect(find.text('Symmetry (on)'), findsOneWidget);
+            // Drawing guides: two-point perspective with snapping.
+            await tester.tap(find.text('Drawing guides'));
+            await tester.pump();
+            await tester.ensureVisible(find.text('Two-point perspective'));
+            await tester.pump();
+            await tester.tap(find.text('Two-point perspective'));
+            await tester.pump();
+            expect(find.text('Snap strokes to the guides'), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'guides panel');
+            await tester.ensureVisible(find.byTooltip('Close').first);
+            await tester.pump();
+            await tester.tap(find.byTooltip('Close').first);
+            await tester.pump();
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
+            expect(find.text('Drawing guides (on)'), findsOneWidget);
             // The timelapse player opens from the same menu.
             await tester.tap(find.text('Watch timelapse'));
             await tester.pumpAndSettle();

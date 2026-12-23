@@ -815,10 +815,12 @@ class MoreMenu extends StatelessWidget {
     this.onSymmetry,
     this.symmetryOn = false,
     this.onTimelapse,
+    this.onGuides,
+    this.guidesOn = false,
   });
-  final bool penOnly, dark, timing, symmetryOn;
+  final bool penOnly, dark, timing, symmetryOn, guidesOn;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
-  final VoidCallback? onSymmetry, onTimelapse;
+  final VoidCallback? onSymmetry, onTimelapse, onGuides;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
   @override
@@ -883,6 +885,7 @@ class MoreMenu extends StatelessWidget {
             row('grid', 'My drawings', onDrawings),
             row('search', 'Fit to screen', onFit),
             if (onSymmetry != null) row('flip', symmetryOn ? 'Symmetry (on)' : 'Symmetry', onSymmetry!),
+            if (onGuides != null) row('grid', guidesOn ? 'Drawing guides (on)' : 'Drawing guides', onGuides!),
             if (onTimelapse != null) row('film', 'Watch timelapse', onTimelapse!),
             divider,
             toggle('Pen only', penOnly, onPenOnly),
@@ -893,6 +896,94 @@ class MoreMenu extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Picks a drawing guide and whether strokes snap to it.
+class GuidesSheet extends StatelessWidget {
+  const GuidesSheet({super.key, required this.guides, required this.canvasSize, required this.onChanged, this.onClose});
+  final MPaintGuides guides;
+  final Size canvasSize;
+  final ValueChanged<MPaintGuides> onChanged;
+  final VoidCallback? onClose;
+
+  static const kinds = [
+    (MPaintGuideKind.off, 'Off', 'No guide lines'),
+    (MPaintGuideKind.grid, 'Grid', 'Squares, for layouts and pixel-neat lines'),
+    (MPaintGuideKind.isometric, 'Isometric', 'Lines at 30 degrees, for boxes and rooms'),
+    (MPaintGuideKind.onePoint, 'One-point perspective', 'Everything heads to one point on the horizon'),
+    (MPaintGuideKind.twoPoint, 'Two-point perspective', 'Two points on the horizon, for corners of buildings'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final g = guides;
+    final perspective = g.kind == MPaintGuideKind.onePoint || g.kind == MPaintGuideKind.twoPoint;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHead('Drawing guides', onClose: onClose),
+        RadioGroup<MPaintGuideKind>(
+          groupValue: g.kind,
+          onChanged: (k) {
+            if (k == null) return;
+            onChanged(MPaintGuides.forCanvas(k, canvasSize, assist: g.isOff || g.assist));
+          },
+          child: Column(
+            children: [
+              for (final (kind, name, sub) in kinds)
+                RadioListTile<MPaintGuideKind>(
+                  value: kind,
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  title: Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  subtitle: Text(sub, style: TextStyle(fontSize: 12, color: c.text2)),
+                ),
+            ],
+          ),
+        ),
+        if (!g.isOff) ...[
+          if (!perspective)
+            LabeledSlider(
+              label: 'Spacing',
+              value: g.size,
+              min: 8,
+              max: (canvasSize.shortestSide / 2).clamp(16, 1024),
+              text: '${g.size.round()} px',
+              onChanged: (v) => onChanged(g.copyWith(size: v.roundToDouble())),
+            )
+          else ...[
+            LabeledSlider(
+              label: 'Horizon',
+              value: g.left.dy,
+              max: canvasSize.height,
+              text: '${(g.left.dy / canvasSize.height * 100).round()}%',
+              onChanged: (v) => onChanged(g.copyWith(left: Offset(g.left.dx, v), right: Offset(g.right.dx, v))),
+            ),
+            if (g.kind == MPaintGuideKind.twoPoint)
+              LabeledSlider(
+                label: 'Points apart',
+                value: (g.right.dx - g.left.dx).clamp(canvasSize.width * 0.2, canvasSize.width * 3),
+                min: canvasSize.width * 0.2,
+                max: canvasSize.width * 3,
+                text: '${((g.right.dx - g.left.dx) / canvasSize.width * 100).round()}%',
+                onChanged: (v) {
+                  final mid = canvasSize.width / 2;
+                  onChanged(g.copyWith(left: Offset(mid - v / 2, g.left.dy), right: Offset(mid + v / 2, g.right.dy)));
+                },
+              ),
+          ],
+          SwitchRow(
+            label: 'Snap strokes to the guides',
+            sub: 'Each stroke runs straight along the guide line it starts closest to',
+            value: g.assist,
+            onChanged: (v) => onChanged(g.copyWith(assist: v)),
+          ),
+        ],
+      ],
     );
   }
 }

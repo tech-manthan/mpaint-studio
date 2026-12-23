@@ -20,7 +20,7 @@ import 'toolbars.dart';
 import 'ui.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share, symmetry }
+enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides }
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -120,6 +120,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _setSymmetry(MPaintSymmetry s) {
     setState(() => _symmetry = s);
     _canvas?.symmetry = s;
+  }
+
+  /// The drawing guide shown over this drawing.
+  MPaintGuides _guides = MPaintGuides.off;
+
+  void _setGuides(MPaintGuides g) {
+    setState(() => _guides = g);
+    _canvas?.guides = g;
   }
 
   /// The memory warning was shown for this drawing.
@@ -317,6 +325,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _applyTimelapse();
     _memoryWarned = false;
     _symmetry = MPaintSymmetry.off;
+    _guides = MPaintGuides.off;
     // Phones get less room for layers and undo than tablets and computers.
     final shortest = MediaQuery.maybeSizeOf(context)?.shortestSide ?? 400;
     canvas.memoryBudget = shortest < 600 ? 512 << 20 : 1024 << 20;
@@ -876,6 +885,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       penOnly: _settings.penOnly,
       panWithMouse: _spaceHeld,
       symmetry: _symmetry,
+      guides: _guides,
       eraser: _tool == Tool.eraser,
       smudge: _tool == Tool.smudge,
       onPick: _picking ? _setColor : null,
@@ -1134,6 +1144,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: _setSymmetry,
         onClose: _closeAll,
       ),
+      Panel.guides => GuidesSheet(
+        guides: _guides,
+        canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onChanged: _setGuides,
+        onClose: _closeAll,
+      ),
     };
     if (panelBody != null) {
       final scroll = SingleChildScrollView(child: panelBody);
@@ -1222,6 +1238,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             onSettings: _showSettings,
             onSymmetry: () => _openPanel(Panel.symmetry),
             symmetryOn: !_symmetry.isOff,
+            onGuides: () => _openPanel(Panel.guides),
+            guidesOn: !_guides.isOff,
             onTimelapse: _watchTimelapse,
             onPenOnly: (v) => _settings.penOnly = v,
             onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
@@ -1286,6 +1304,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
       onHideBars: () => setState(() => _barsHidden = !_barsHidden),
       onSymmetry: () => _openPanel(Panel.symmetry),
+      onGuides: () => _openPanel(Panel.guides),
       onTimelapse: _watchTimelapse,
       onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
       onTiming: (v) => _settings.showTiming = v,
@@ -1416,6 +1435,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         symmetry: _symmetry,
         canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),
         onChanged: _setSymmetry,
+        onClose: _closeAll,
+      ),
+      Panel.guides => GuidesSheet(
+        guides: _guides,
+        canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onChanged: _setGuides,
         onClose: _closeAll,
       ),
       _ => null,
