@@ -86,6 +86,26 @@ The first time, the iPad asks you to trust the developer: **Settings >
 General > VPN & Device Management**. With a free Apple ID the app stops
 opening after 7 days; run the last command again to reinstall it.
 
+## 3c. Mac
+
+This needs the full Xcode from the App Store (the command line tools alone
+are not enough), opened once so it can finish installing.
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+~/dev/mpaint/tool/build_macos.sh
+cd ~/dev/mpaint-studio && flutter run -d macos --release
+```
+
+The window opens in the computer layout: menus at the top, tools on the
+left, brush, colour and layers on the right. A window narrower than 1100
+points switches to the tablet layout.
+
+To check on the Mac: drawing with the mouse or a drawing tablet, scroll to
+move the canvas, Ctrl or Command and scroll to zoom, Space and drag to move,
+a trackpad pinch to zoom and turn, the keys (press **?** for the list), each
+menu, and Share. Note how fast the line follows the pointer.
+
 Always test with `--release`: debug builds are much slower.
 
 ## 4. What to check

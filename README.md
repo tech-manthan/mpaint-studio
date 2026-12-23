@@ -17,8 +17,8 @@ as PNG, JPEG or OpenRaster (`.ora`, which Krita and MyPaint open with
 layers). The look is "Paper and ink", in light and dark, with layouts for
 phones, phones on their side, tablets and computers (a menu bar, keyboard
 shortcuts, and brush, colour and layers always open on the side), and a
-left-hand setting. The computer layout is ready, but the app does not run on
-a computer yet: that needs the engine's desktop bridge, which comes next. It has not
+left-hand setting. It builds for Android, iPhone and iPad, and Mac (see
+[docs/TESTING.md](docs/TESTING.md)); Windows and Linux come later. It has not
 yet been tested on a real phone or tablet, only on an Android emulator.
 
 Fonts: [Inter](https://github.com/rsms/inter) and
