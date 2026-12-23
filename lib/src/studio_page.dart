@@ -39,6 +39,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   final Map<BrushPreset, double> _sizes = {for (final p in BrushPreset.values) p: BrushSettings.preset(p).radius};
   Color _color = const Color(0xFF1D1D21);
   bool _eraser = false;
+  bool _smudge = false;
   bool _penOnly = false;
   bool _showStats = true;
   bool _showLayers = false;
@@ -259,12 +260,24 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _applyBrush() {
     final size = _sizes[_preset] ?? 4;
-    _canvas?.setBrush(BrushSettings.preset(_preset).copyWith(radius: size));
+    final brush = BrushSettings.preset(_preset).copyWith(radius: size);
+    // Smudging uses the brush's shape with a soft edge and a steady pull,
+    // whatever the brush's own flow is.
+    _canvas?.setBrush(_smudge ? brush.copyWith(flow: 0.75, hardness: 0.3, grain: 0) : brush);
   }
 
   void _pickPreset(BrushPreset p) {
     setState(() {
       _preset = p;
+      _eraser = false;
+      _smudge = false;
+    });
+    _applyBrush();
+  }
+
+  void _toggleSmudge() {
+    setState(() {
+      _smudge = !_smudge;
       _eraser = false;
     });
     _applyBrush();
@@ -305,6 +318,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               layer: _layer,
               penOnly: _penOnly,
               eraser: _eraser,
+              smudge: _smudge,
               deskColor: const Color(0xFF26262B),
               fitPadding: fitPadding,
             ),
@@ -316,8 +330,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             child: _TopBar(
               preset: _preset,
               eraser: _eraser,
+              smudge: _smudge,
               onPreset: _pickPreset,
-              onEraser: () => setState(() => _eraser = !_eraser),
+              onEraser: () {
+                setState(() {
+                  _eraser = !_eraser;
+                  _smudge = false;
+                });
+                _applyBrush();
+              },
+              onSmudge: _toggleSmudge,
               canUndo: _stats?.canUndo ?? false,
               canRedo: _stats?.canRedo ?? false,
               onUndo: canvas.undo,
@@ -381,8 +403,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                 setState(() {
                   _color = c;
                   _eraser = false;
+                  _smudge = false;
                 });
                 canvas.color = c;
+                _applyBrush();
               },
             ),
           ),
@@ -414,8 +438,10 @@ class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.preset,
     required this.eraser,
+    required this.smudge,
     required this.onPreset,
     required this.onEraser,
+    required this.onSmudge,
     required this.canUndo,
     required this.canRedo,
     required this.onUndo,
@@ -427,9 +453,9 @@ class _TopBar extends StatelessWidget {
   });
 
   final BrushPreset preset;
-  final bool eraser;
+  final bool eraser, smudge;
   final ValueChanged<BrushPreset> onPreset;
-  final VoidCallback onEraser;
+  final VoidCallback onEraser, onSmudge;
   final bool canUndo, canRedo, penOnly, showStats;
   final VoidCallback onUndo, onRedo, onLayers;
   final ValueChanged<String> onMenu;
@@ -449,20 +475,36 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       child: Row(
         children: [
-          for (final p in BrushPreset.values)
-            IconButton(
-              tooltip: p.name,
-              isSelected: !eraser && p == preset,
-              onPressed: () => onPreset(p),
-              icon: Icon(_icons[p]),
+          // The tools scroll sideways on narrow phones; undo, redo, layers
+          // and the menu always stay in view.
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final p in BrushPreset.values)
+                    IconButton(
+                      tooltip: p.name,
+                      isSelected: !eraser && !smudge && p == preset,
+                      onPressed: () => onPreset(p),
+                      icon: Icon(_icons[p]),
+                    ),
+                  IconButton(
+                    tooltip: 'Eraser',
+                    isSelected: eraser,
+                    onPressed: onEraser,
+                    icon: const Icon(Icons.auto_fix_normal),
+                  ),
+                  IconButton(
+                    tooltip: 'Smudge',
+                    isSelected: smudge,
+                    onPressed: onSmudge,
+                    icon: const Icon(Icons.back_hand_outlined),
+                  ),
+                ],
+              ),
             ),
-          IconButton(
-            tooltip: 'Eraser',
-            isSelected: eraser,
-            onPressed: onEraser,
-            icon: const Icon(Icons.auto_fix_normal),
           ),
-          const Spacer(),
           IconButton(tooltip: 'Undo', onPressed: canUndo ? onUndo : null, icon: const Icon(Icons.undo)),
           IconButton(tooltip: 'Redo', onPressed: canRedo ? onRedo : null, icon: const Icon(Icons.redo)),
           IconButton(tooltip: 'Layers', onPressed: onLayers, icon: const Icon(Icons.layers_outlined)),
