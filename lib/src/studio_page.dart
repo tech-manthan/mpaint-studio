@@ -51,6 +51,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// Moving, turning or resizing the selected layer.
   bool _transforming = false;
+
+  /// Drawing lassos to select.
+  bool _selecting = false;
+  SelectMode _selectMode = SelectMode.replace;
+
+  /// Outlines of what is selected, in canvas pixels, shown dashed.
+  List<List<Offset>> _outlines = const [];
+
+  /// The move in progress, so the outlines can follow it.
+  ViewTransform _moveXf = ViewTransform.identity;
   bool _showColor = false;
 
   /// Picking a colour from the canvas instead of painting.
@@ -129,6 +139,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _viewKey = GlobalKey<MPaintCanvasViewState>();
       _layer = null;
       _transforming = false;
+      _selecting = false;
+      _outlines = const [];
       _layersRevision = -1;
       _stats = null;
     });
@@ -285,6 +297,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _pickPreset(BrushPreset p) {
     _endTransform(apply: true);
     setState(() {
+      _selecting = false;
       // Tapping the brush already in use opens its settings.
       _showBrush = p == _preset && !_eraser && !_smudge && !_fill ? !_showBrush : false;
       _preset = p;
@@ -319,6 +332,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _toggleSmudge() {
     _endTransform(apply: true);
     setState(() {
+      _selecting = false;
       _smudge = !_smudge;
       _eraser = false;
       _fill = false;
@@ -332,6 +346,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     c.beginTransform(layer: _layer);
     setState(() {
       _transforming = true;
+      _selecting = false;
+      _moveXf = ViewTransform.identity;
       _showBrush = false;
       _showColor = false;
       _showLayers = false;
@@ -342,7 +358,69 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _endTransform({required bool apply}) {
     if (!_transforming) return;
     _canvas?.endTransform(apply: apply);
-    setState(() => _transforming = false);
+    setState(() {
+      _transforming = false;
+      // A moved selection stays selected where it went.
+      if (apply) _outlines = _movedOutlines();
+      _moveXf = ViewTransform.identity;
+    });
+  }
+
+  List<List<Offset>> _movedOutlines() => [
+    for (final o in _outlines) [for (final p in o) _moveXf.apply(p)],
+  ];
+
+  void _toggleSelecting() {
+    _endTransform(apply: true);
+    setState(() {
+      _selecting = !_selecting;
+      _fill = false;
+      _picking = false;
+      _showBrush = false;
+    });
+  }
+
+  void _lasso(List<Offset> outline) {
+    final c = _canvas;
+    if (c == null) return;
+    c.selectLasso(outline, mode: _selectMode);
+    setState(() {
+      _outlines = _selectMode == SelectMode.replace ? [outline] : [..._outlines, outline];
+      // After the first lasso, more lassos add to it until changed.
+      if (_selectMode == SelectMode.replace) _selectMode = SelectMode.add;
+    });
+    // Taking everything away leaves nothing selected: drop the outlines.
+    if (_selectMode == SelectMode.subtract) {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 150), () {
+          if (mounted && identical(_canvas, c) && c.selectionBounds == null) {
+            setState(() => _outlines = const []);
+          }
+        }),
+      );
+    }
+  }
+
+  void _invertSelection() {
+    final c = _canvas;
+    if (c == null) return;
+    c.invertSelection();
+    final (w, h) = (c.width.toDouble(), c.height.toDouble());
+    setState(() {
+      // The same edges, plus the canvas border around them.
+      _outlines = [
+        ..._outlines,
+        [Offset.zero, Offset(w, 0), Offset(w, h), Offset(0, h)],
+      ];
+    });
+  }
+
+  void _deselect() {
+    _canvas?.deselect();
+    setState(() {
+      _outlines = const [];
+      _selectMode = SelectMode.replace;
+    });
   }
 
   void _toggleFill() {
@@ -391,8 +469,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               eraser: _eraser,
               smudge: _smudge,
               onPick: _picking ? _setColor : null,
-              onTapCanvas: _fill && !_picking && !_transforming ? (p) => canvas.fill(p, layer: _layer) : null,
+              onTapCanvas: _fill && !_picking && !_transforming && !_selecting
+                  ? (p) => canvas.fill(p, layer: _layer)
+                  : null,
               transformLayer: _transforming,
+              onLayerTransform: (t) {
+                if (_outlines.isNotEmpty) setState(() => _moveXf = t);
+              },
+              onLasso: _selecting && !_transforming && !_picking ? _lasso : null,
+              selectionOutlines: _transforming ? _movedOutlines() : _outlines,
               onPickEnd: () => setState(() => _picking = false),
               onStrokeEnd: _rememberColor,
               deskColor: const Color(0xFF26262B),
@@ -410,14 +495,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               fill: _fill,
               onFill: () {
                 _endTransform(apply: true);
+                setState(() => _selecting = false);
                 _toggleFill();
               },
+              selecting: _selecting,
+              onSelect: _toggleSelecting,
               transforming: _transforming,
               onTransform: _startTransform,
               onPreset: _pickPreset,
               onEraser: () {
                 _endTransform(apply: true);
                 setState(() {
+                  _selecting = false;
                   _eraser = !_eraser;
                   _smudge = false;
                   _fill = false;
@@ -533,6 +622,34 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                 ),
               ),
             ),
+          if (!_transforming && (_selecting || _outlines.isNotEmpty))
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: pad.bottom + (wide ? 16 : 96),
+              child: Center(
+                child: _SelectionBar(
+                  selecting: _selecting,
+                  mode: _selectMode,
+                  hasSelection: _outlines.isNotEmpty,
+                  onMode: (m) => setState(() => _selectMode = m),
+                  onAll: () {
+                    canvas.selectAll();
+                    final (w, h) = (canvas.width.toDouble(), canvas.height.toDouble());
+                    setState(() {
+                      _outlines = [
+                        [Offset.zero, Offset(w, 0), Offset(w, h), Offset(0, h)],
+                      ];
+                      _selectMode = SelectMode.add;
+                    });
+                  },
+                  onInvert: _invertSelection,
+                  onClear: () => canvas.clearSelected(layer: _layer),
+                  onDeselect: _deselect,
+                  onDone: () => setState(() => _selecting = false),
+                ),
+              ),
+            ),
           if (_showBrush)
             Positioned(
               left: pad.left + 64,
@@ -579,6 +696,8 @@ class _TopBar extends StatelessWidget {
     required this.onFill,
     required this.transforming,
     required this.onTransform,
+    required this.selecting,
+    required this.onSelect,
     this.canUndoAnyway = false,
     required this.onPreset,
     required this.onEraser,
@@ -594,9 +713,9 @@ class _TopBar extends StatelessWidget {
   });
 
   final BrushPreset preset;
-  final bool eraser, smudge, fill, transforming, canUndoAnyway;
+  final bool eraser, smudge, fill, transforming, selecting, canUndoAnyway;
   final ValueChanged<BrushPreset> onPreset;
-  final VoidCallback onEraser, onSmudge, onFill, onTransform;
+  final VoidCallback onEraser, onSmudge, onFill, onTransform, onSelect;
   final bool canUndo, canRedo, penOnly, showStats;
   final VoidCallback onUndo, onRedo, onLayers;
   final ValueChanged<String> onMenu;
@@ -628,7 +747,7 @@ class _TopBar extends StatelessWidget {
                       tooltip: p == preset && !eraser && !smudge && !fill
                           ? '${p.name}: tap again for settings'
                           : p.name,
-                      isSelected: !eraser && !smudge && !fill && p == preset,
+                      isSelected: !eraser && !smudge && !fill && !selecting && p == preset,
                       onPressed: () => onPreset(p),
                       icon: Icon(_icons[p]),
                     ),
@@ -645,7 +764,13 @@ class _TopBar extends StatelessWidget {
                     icon: const Icon(Icons.back_hand_outlined),
                   ),
                   IconButton(
-                    tooltip: 'Move, turn or resize the layer',
+                    tooltip: 'Select with a lasso',
+                    isSelected: selecting,
+                    onPressed: onSelect,
+                    icon: const Icon(Icons.highlight_alt),
+                  ),
+                  IconButton(
+                    tooltip: 'Move, turn or resize the layer or selection',
                     isSelected: transforming,
                     onPressed: onTransform,
                     icon: const Icon(Icons.open_with),
@@ -685,6 +810,58 @@ class _TopBar extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    ),
+  );
+}
+
+/// What can be done with a selection, and how a new lasso combines.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.selecting,
+    required this.mode,
+    required this.hasSelection,
+    required this.onMode,
+    required this.onAll,
+    required this.onInvert,
+    required this.onClear,
+    required this.onDeselect,
+    required this.onDone,
+  });
+
+  final bool selecting, hasSelection;
+  final SelectMode mode;
+  final ValueChanged<SelectMode> onMode;
+  final VoidCallback onAll, onInvert, onClear, onDeselect, onDone;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.black.withValues(alpha: 0.75),
+    borderRadius: BorderRadius.circular(24),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selecting) ...[
+              for (final (m, icon, tip) in [
+                (SelectMode.replace, Icons.crop_square, 'New selection'),
+                (SelectMode.add, Icons.add_box_outlined, 'Add to the selection'),
+                (SelectMode.subtract, Icons.indeterminate_check_box_outlined, 'Take away from the selection'),
+              ])
+                IconButton(tooltip: tip, isSelected: mode == m, onPressed: () => onMode(m), icon: Icon(icon)),
+              TextButton(onPressed: onAll, child: const Text('All')),
+            ],
+            if (hasSelection) ...[
+              TextButton(onPressed: onInvert, child: const Text('Invert')),
+              TextButton(onPressed: onClear, child: const Text('Clear')),
+              TextButton(onPressed: onDeselect, child: const Text('Deselect')),
+            ],
+            if (selecting) FilledButton(onPressed: onDone, child: const Text('Done')),
+          ],
+        ),
       ),
     ),
   );
