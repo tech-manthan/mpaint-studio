@@ -357,7 +357,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             bottom: pad.bottom + (wide ? 12 : 90),
             child: _SizeSlider(
               value: _sizes[_preset] ?? 4,
-              max: _preset == BrushPreset.airbrush ? 300 : 80,
+              max: switch (_preset) {
+                BrushPreset.airbrush => 300,
+                BrushPreset.charcoal => 120,
+                _ => 80,
+              },
               onChanged: (v) {
                 setState(() => _sizes[_preset] = v);
                 _applyBrush();
@@ -434,6 +438,7 @@ class _TopBar extends StatelessWidget {
     BrushPreset.pencil: Icons.edit_outlined,
     BrushPreset.ink: Icons.brush_outlined,
     BrushPreset.airbrush: Icons.blur_on,
+    BrushPreset.charcoal: Icons.gesture,
   };
 
   @override

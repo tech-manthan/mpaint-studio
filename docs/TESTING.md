@@ -105,6 +105,7 @@ engine's own timing.
 | Eraser | The eraser button, or the eraser end of a stylus, removes paint; undo brings it back. |
 | Layers | Add a layer, paint on it, change its opacity and blend mode, move it, hide it, undo each step. |
 | Big brush | The airbrush at size 300 stays smooth. |
+| Grain | Charcoal (and lightly the pencil) shows paper grain that stays fixed to the canvas, not to the pen: going over the same spot builds the colour up in the grain's tops first. |
 | Saving | Draw, close the app fully, open it again: the drawing comes back with its layers. **New drawing** and **My drawings** (⋯ menu) switch between drawings. Undo history starts fresh after reopening. |
 | Rename | Long-press a layer in the layers panel to rename it; the name survives closing the app. |
 | Export | **Share as PNG**, **JPEG** and **with layers (OpenRaster)** open the share sheet. The `.ora` file opens in Krita or MyPaint on a computer with its layers. |
