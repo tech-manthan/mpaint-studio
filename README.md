@@ -13,8 +13,8 @@ colour picker with touch-and-hold colour picking, lasso selection, moving,
 turning, resizing and flipping a layer or selection, undo and redo, layers
 with blend modes, and two-finger zoom and rotate. New drawings come in four
 sizes and four paper colours. Drawings save by themselves and can be shared
-as PNG, JPEG or OpenRaster (`.ora`, which Krita and MyPaint open with
-layers). The look is "Paper and ink", in light and dark, with layouts for
+as PNG, JPEG, OpenRaster (`.ora`, which Krita and MyPaint open with
+layers) or Photoshop (`.psd`, with layers). The look is "Paper and ink", in light and dark, with layouts for
 phones, phones on their side, tablets and computers (a menu bar, keyboard
 shortcuts, and brush, colour and layers always open on the side), and a
 left-hand setting. It builds for Android, iPhone and iPad, and Mac (see

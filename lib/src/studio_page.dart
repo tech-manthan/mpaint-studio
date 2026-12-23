@@ -325,6 +325,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ShareFormat.png || ShareFormat.pngClear => 'png',
       ShareFormat.jpeg => 'jpg',
       ShareFormat.ora => 'ora',
+      ShareFormat.psd => 'psd',
     };
     final out = store.exportFile(f, ext);
     try {

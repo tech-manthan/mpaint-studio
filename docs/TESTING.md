@@ -139,7 +139,7 @@ shows the engine's own timing.
 | Selection | The lasso button: draw a loop to select inside it. Strokes, the eraser, smudge and fill then stay inside. The bar has new, add and take away, invert, clear what is selected, deselect and Done. |
 | Move | The four-arrow button: drag moves the layer (or the selection), two fingers turn and resize it, the flip button mirrors it, Apply keeps it (undo takes it back), the cross cancels it. |
 | Saving | Draw, close the app fully, open it again: the drawing comes back with its layers. **My drawings** shows them all with small pictures. |
-| Share | ⋯ menu, Share or export: PNG, PNG without paper, JPEG, or with layers (OpenRaster, opens in Krita or MyPaint). |
+| Share | ⋯ menu, Share or export: PNG, PNG without paper, JPEG, or with layers as OpenRaster (opens in Krita or MyPaint) or Photoshop (opens in Photoshop, Procreate, Affinity or photopea.com with every layer). |
 
 To measure the real pen-to-pixel delay, film the pen tip with a phone in
 240 fps slow motion while drawing fast, and count frames between the tip and

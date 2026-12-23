@@ -557,7 +557,7 @@ class LayersSheet extends StatelessWidget {
 }
 
 /// The file types a drawing can be shared as.
-enum ShareFormat { png, pngClear, jpeg, ora }
+enum ShareFormat { png, pngClear, jpeg, ora, psd }
 
 /// Pick a file type, then share.
 class ShareSheet extends StatefulWidget {
@@ -578,6 +578,7 @@ class _ShareSheetState extends State<ShareSheet> {
     (ShareFormat.pngClear, 'PNG without paper', 'See-through where nothing is drawn'),
     (ShareFormat.jpeg, 'JPEG', 'Smaller file, good for messages'),
     (ShareFormat.ora, 'OpenRaster (.ora)', 'Keeps every layer. Opens in Krita and MyPaint'),
+    (ShareFormat.psd, 'Photoshop (.psd)', 'Keeps every layer. Opens in Photoshop, Procreate and Affinity'),
   ];
 
   @override
