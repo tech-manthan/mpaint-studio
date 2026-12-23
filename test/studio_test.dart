@@ -83,7 +83,19 @@ void main() {
                   await tester.pump(const Duration(milliseconds: 200));
                 }
                 expect(tester.takeException(), isNull, reason: 'paper menu');
+                // Alpha lock shows on the layer's row.
+                final lock = find.text('Paint only on what is there');
+                await tester.ensureVisible(lock);
+                await tester.pump();
+                await tester.tap(lock);
+                for (var i = 0; i < 10 && find.textContaining('Locked').evaluate().isEmpty; i++) {
+                  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+                  await tester.pump(const Duration(milliseconds: 300));
+                }
+                expect(find.textContaining('Locked'), findsOneWidget, reason: 'alpha lock');
               }
+              await tester.ensureVisible(find.byTooltip('Close').first);
+              await tester.pump();
               await tester.tap(find.byTooltip('Close').first);
               await tester.pump();
             }

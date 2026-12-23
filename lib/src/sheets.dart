@@ -371,7 +371,8 @@ class LayersSheet extends StatelessWidget {
               onTap: () => onSelect(l.id),
               onLongPress: () => _rename(context, l),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+                // A clipping mask sits indented over the layer it clips to.
+                padding: EdgeInsets.fromLTRB(l.clipped ? 28 : 8, 4, 4, 4),
                 child: Row(
                   spacing: 12,
                   children: [
@@ -401,7 +402,12 @@ class LayersSheet extends StatelessWidget {
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                           ),
                           Text(
-                            '${(l.opacity * 100).round()}% · ${blendName(l.blend)}',
+                            [
+                              '${(l.opacity * 100).round()}%',
+                              blendName(l.blend),
+                              if (l.clipped) 'Clipped',
+                              if (l.alphaLocked) 'Locked',
+                            ].join(' · '),
                             style: TextStyle(fontSize: 12, color: c.text2),
                           ),
                         ],
@@ -516,6 +522,18 @@ class LayersSheet extends StatelessWidget {
                     ),
                   ],
                 ),
+                _LayerSwitch(
+                  label: 'Clip to the layer below',
+                  value: current.clipped,
+                  onChanged: layers.first.id == current.id
+                      ? null
+                      : (v) => canvas.setLayerFlags(current.id, clipped: v, alphaLocked: current.alphaLocked),
+                ),
+                _LayerSwitch(
+                  label: 'Paint only on what is there',
+                  value: current.alphaLocked,
+                  onChanged: (v) => canvas.setLayerFlags(current.id, clipped: current.clipped, alphaLocked: v),
+                ),
                 const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -554,6 +572,28 @@ class LayersSheet extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A labelled switch in the layer settings.
+class _LayerSwitch extends StatelessWidget {
+  const _LayerSwitch({required this.label, required this.value, required this.onChanged});
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+          Switch(value: value, onChanged: onChanged),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The file types a drawing can be shared as.
