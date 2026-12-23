@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'brush_panel.dart';
 import 'drawing_store.dart';
 import 'layers_panel.dart';
 import 'stats_overlay.dart';
@@ -36,7 +37,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   static const _paper = Color(0xFFFBF8F1);
 
   BrushPreset _preset = BrushPreset.pencil;
-  final Map<BrushPreset, double> _sizes = {for (final p in BrushPreset.values) p: BrushSettings.preset(p).radius};
+
+  /// Each brush as the person has set it up.
+  final Map<BrushPreset, BrushSettings> _brushes = {for (final p in BrushPreset.values) p: BrushSettings.preset(p)};
+  bool _showBrush = false;
+
+  BrushSettings get _brush => _brushes[_preset] ?? BrushSettings.preset(_preset);
   Color _color = const Color(0xFF1D1D21);
   bool _eraser = false;
   bool _smudge = false;
@@ -259,8 +265,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _applyBrush() {
-    final size = _sizes[_preset] ?? 4;
-    final brush = BrushSettings.preset(_preset).copyWith(radius: size);
+    final brush = _brush;
     // Smudging uses the brush's shape with a soft edge and a steady pull,
     // whatever the brush's own flow is.
     _canvas?.setBrush(_smudge ? brush.copyWith(flow: 0.75, hardness: 0.3, grain: 0) : brush);
@@ -268,6 +273,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _pickPreset(BrushPreset p) {
     setState(() {
+      // Tapping the brush already in use opens its settings.
+      _showBrush = p == _preset && !_eraser && !_smudge ? !_showBrush : false;
       _preset = p;
       _eraser = false;
       _smudge = false;
@@ -378,14 +385,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             top: pad.top + 76,
             bottom: pad.bottom + (wide ? 12 : 90),
             child: _SizeSlider(
-              value: _sizes[_preset] ?? 4,
+              value: _brush.radius,
               max: switch (_preset) {
                 BrushPreset.airbrush => 300,
                 BrushPreset.charcoal => 120,
                 _ => 80,
               },
               onChanged: (v) {
-                setState(() => _sizes[_preset] = v);
+                setState(() => _brushes[_preset] = _brush.copyWith(radius: v));
                 _applyBrush();
               },
             ),
@@ -410,6 +417,19 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               },
             ),
           ),
+          if (_showBrush)
+            Positioned(
+              left: pad.left + 64,
+              top: pad.top + 76,
+              child: BrushPanel(
+                preset: _preset,
+                brush: _brush,
+                onChanged: (b) {
+                  setState(() => _brushes[_preset] = b);
+                  _applyBrush();
+                },
+              ),
+            ),
           if (_showLayers)
             Positioned(
               right: 12,
@@ -484,7 +504,7 @@ class _TopBar extends StatelessWidget {
                 children: [
                   for (final p in BrushPreset.values)
                     IconButton(
-                      tooltip: p.name,
+                      tooltip: p == preset && !eraser && !smudge ? '${p.name}: tap again for settings' : p.name,
                       isSelected: !eraser && !smudge && p == preset,
                       onPressed: () => onPreset(p),
                       icon: Icon(_icons[p]),
