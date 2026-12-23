@@ -10,6 +10,7 @@ import 'color_panel.dart';
 import 'drawing_store.dart';
 import 'layers_panel.dart';
 import 'stats_overlay.dart';
+import 'toolbars.dart';
 
 /// The drawing screen: canvas, brushes, colours, eraser, undo and layers.
 class StudioPage extends StatefulWidget {
@@ -291,7 +292,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final brush = _brush;
     // Smudging uses the brush's shape with a soft edge and a steady pull,
     // whatever the brush's own flow is.
-    _canvas?.setBrush(_smudge ? brush.copyWith(flow: 0.75, hardness: 0.3, grain: 0) : brush);
+    // A strong pull and dabs a little further apart carry the paint most of
+    // the way along the drag, with about a third fewer GPU passes.
+    _canvas?.setBrush(
+      _smudge
+          ? brush.copyWith(flow: 0.9, hardness: 0.3, grain: 0, spacing: brush.spacing < 0.12 ? 0.12 : brush.spacing)
+          : brush,
+    );
   }
 
   void _pickPreset(BrushPreset p) {
@@ -451,9 +458,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final wide = size.width > size.height;
     // Keep the fitted canvas clear of the toolbars, so strokes can start
     // anywhere on it.
+    // In portrait the tools take a second row under the top bar.
+    final below = pad.top + (wide ? 64 : 112);
     final fitPadding = EdgeInsets.fromLTRB(
       pad.left + 64,
-      pad.top + 64,
+      below,
       pad.right + (wide ? 64 : 12),
       pad.bottom + (wide ? 12 : 64),
     );
@@ -488,7 +497,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             left: 12,
             right: 12,
             top: pad.top + 8,
-            child: _TopBar(
+            child: StudioToolBar(
+              twoRows: !wide,
               preset: _preset,
               eraser: _eraser,
               smudge: _smudge,
@@ -554,7 +564,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           ),
           Positioned(
             left: pad.left + 12,
-            top: pad.top + 76,
+            top: below + 12,
             bottom: pad.bottom + (wide ? 12 : 90),
             child: _SizeSlider(
               value: _brush.radius,
@@ -572,9 +582,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           Positioned(
             left: wide ? null : 12,
             right: pad.right + 12,
-            top: wide ? pad.top + 76 : null,
+            top: wide ? below + 12 : null,
             bottom: pad.bottom + 12,
-            child: _Palette(
+            child: ColorPalette(
               vertical: wide,
               colors: palette,
               selected: _color,
@@ -589,7 +599,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             Positioned(
               right: pad.right + (wide ? 64 : 12),
               bottom: wide ? null : pad.bottom + 100,
-              top: wide ? pad.top + 76 : null,
+              top: wide ? below + 12 : null,
               child: ColorPanel(
                 color: _color,
                 recent: _recent,
@@ -609,13 +619,19 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                   borderRadius: BorderRadius.circular(24),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    child: Row(
+                    child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('Drag to move, pinch to turn and resize'),
-                        const SizedBox(width: 12),
-                        TextButton(onPressed: () => _endTransform(apply: false), child: const Text('Cancel')),
-                        FilledButton(onPressed: () => _endTransform(apply: true), child: const Text('Apply')),
+                        const Text('Drag to move, pinch to turn and resize', style: TextStyle(fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(onPressed: () => _endTransform(apply: false), child: const Text('Cancel')),
+                            const SizedBox(width: 8),
+                            FilledButton(onPressed: () => _endTransform(apply: true), child: const Text('Apply')),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -628,7 +644,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               right: 0,
               bottom: pad.bottom + (wide ? 16 : 96),
               child: Center(
-                child: _SelectionBar(
+                child: SelectionBar(
                   selecting: _selecting,
                   mode: _selectMode,
                   hasSelection: _outlines.isNotEmpty,
@@ -653,7 +669,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           if (_showBrush)
             Positioned(
               left: pad.left + 64,
-              top: pad.top + 76,
+              top: below + 12,
               child: BrushPanel(
                 preset: _preset,
                 brush: _brush,
@@ -666,7 +682,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           if (_showLayers)
             Positioned(
               right: 12,
-              top: pad.top + 76,
+              top: below + 12,
               child: LayersPanel(
                 canvas: canvas,
                 layers: _layers,
@@ -675,196 +691,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                 onRename: (id, name) => canvas.renameLayer(id, name),
               ),
             ),
-          if (_showStats && _stats != null)
+          // Top right, under the tools: clear of the palette and the bars
+          // at the bottom. Hidden while a panel uses that corner.
+          if (_showStats && _stats != null && !_showLayers && !(_showColor && wide))
             Positioned(
               right: pad.right + (wide ? 64 : 12),
-              bottom: pad.bottom + (wide ? 12 : 80),
+              top: below + 12,
               child: StatsOverlay(stats: _stats!, adapter: _engine?.adapterName ?? ''),
             ),
         ],
       ),
     );
   }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.preset,
-    required this.eraser,
-    required this.smudge,
-    required this.fill,
-    required this.onFill,
-    required this.transforming,
-    required this.onTransform,
-    required this.selecting,
-    required this.onSelect,
-    this.canUndoAnyway = false,
-    required this.onPreset,
-    required this.onEraser,
-    required this.onSmudge,
-    required this.canUndo,
-    required this.canRedo,
-    required this.onUndo,
-    required this.onRedo,
-    required this.onLayers,
-    required this.onMenu,
-    required this.penOnly,
-    required this.showStats,
-  });
-
-  final BrushPreset preset;
-  final bool eraser, smudge, fill, transforming, selecting, canUndoAnyway;
-  final ValueChanged<BrushPreset> onPreset;
-  final VoidCallback onEraser, onSmudge, onFill, onTransform, onSelect;
-  final bool canUndo, canRedo, penOnly, showStats;
-  final VoidCallback onUndo, onRedo, onLayers;
-  final ValueChanged<String> onMenu;
-
-  static const _icons = {
-    BrushPreset.pencil: Icons.edit_outlined,
-    BrushPreset.ink: Icons.brush_outlined,
-    BrushPreset.airbrush: Icons.blur_on,
-    BrushPreset.charcoal: Icons.gesture,
-  };
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.black.withValues(alpha: 0.55),
-    borderRadius: BorderRadius.circular(16),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Row(
-        children: [
-          // The tools scroll sideways on narrow phones; undo, redo, layers
-          // and the menu always stay in view.
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final p in BrushPreset.values)
-                    IconButton(
-                      tooltip: p == preset && !eraser && !smudge && !fill
-                          ? '${p.name}: tap again for settings'
-                          : p.name,
-                      isSelected: !eraser && !smudge && !fill && !selecting && p == preset,
-                      onPressed: () => onPreset(p),
-                      icon: Icon(_icons[p]),
-                    ),
-                  IconButton(
-                    tooltip: 'Eraser',
-                    isSelected: eraser,
-                    onPressed: onEraser,
-                    icon: const Icon(Icons.auto_fix_normal),
-                  ),
-                  IconButton(
-                    tooltip: 'Smudge',
-                    isSelected: smudge,
-                    onPressed: onSmudge,
-                    icon: const Icon(Icons.back_hand_outlined),
-                  ),
-                  IconButton(
-                    tooltip: 'Select with a lasso',
-                    isSelected: selecting,
-                    onPressed: onSelect,
-                    icon: const Icon(Icons.highlight_alt),
-                  ),
-                  IconButton(
-                    tooltip: 'Move, turn or resize the layer or selection',
-                    isSelected: transforming,
-                    onPressed: onTransform,
-                    icon: const Icon(Icons.open_with),
-                  ),
-                  IconButton(
-                    tooltip: 'Fill',
-                    isSelected: fill,
-                    onPressed: onFill,
-                    icon: const Icon(Icons.format_color_fill),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Undo',
-            onPressed: canUndo || canUndoAnyway ? onUndo : null,
-            icon: const Icon(Icons.undo),
-          ),
-          IconButton(tooltip: 'Redo', onPressed: canRedo ? onRedo : null, icon: const Icon(Icons.redo)),
-          IconButton(tooltip: 'Layers', onPressed: onLayers, icon: const Icon(Icons.layers_outlined)),
-          PopupMenuButton<String>(
-            onSelected: onMenu,
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'fit', child: Text('Fit canvas')),
-              CheckedPopupMenuItem(value: 'pen', checked: penOnly, child: const Text('Draw with pen only')),
-              CheckedPopupMenuItem(value: 'stats', checked: showStats, child: const Text('Show timing')),
-              const PopupMenuItem(value: 'clear', child: Text('Clear layer')),
-              const PopupMenuDivider(),
-              const PopupMenuItem(value: 'new', child: Text('New drawing')),
-              const PopupMenuItem(value: 'drawings', child: Text('My drawings')),
-              const PopupMenuDivider(),
-              const PopupMenuItem(value: 'png', child: Text('Share as PNG')),
-              const PopupMenuItem(value: 'png-clear', child: Text('Share as PNG, no background')),
-              const PopupMenuItem(value: 'jpg', child: Text('Share as JPEG')),
-              const PopupMenuItem(value: 'ora', child: Text('Share with layers (OpenRaster)')),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// What can be done with a selection, and how a new lasso combines.
-class _SelectionBar extends StatelessWidget {
-  const _SelectionBar({
-    required this.selecting,
-    required this.mode,
-    required this.hasSelection,
-    required this.onMode,
-    required this.onAll,
-    required this.onInvert,
-    required this.onClear,
-    required this.onDeselect,
-    required this.onDone,
-  });
-
-  final bool selecting, hasSelection;
-  final SelectMode mode;
-  final ValueChanged<SelectMode> onMode;
-  final VoidCallback onAll, onInvert, onClear, onDeselect, onDone;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.black.withValues(alpha: 0.75),
-    borderRadius: BorderRadius.circular(24),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selecting) ...[
-              for (final (m, icon, tip) in [
-                (SelectMode.replace, Icons.crop_square, 'New selection'),
-                (SelectMode.add, Icons.add_box_outlined, 'Add to the selection'),
-                (SelectMode.subtract, Icons.indeterminate_check_box_outlined, 'Take away from the selection'),
-              ])
-                IconButton(tooltip: tip, isSelected: mode == m, onPressed: () => onMode(m), icon: Icon(icon)),
-              TextButton(onPressed: onAll, child: const Text('All')),
-            ],
-            if (hasSelection) ...[
-              TextButton(onPressed: onInvert, child: const Text('Invert')),
-              TextButton(onPressed: onClear, child: const Text('Clear')),
-              TextButton(onPressed: onDeselect, child: const Text('Deselect')),
-            ],
-            if (selecting) FilledButton(onPressed: onDone, child: const Text('Done')),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _SizeSlider extends StatelessWidget {
@@ -889,90 +727,6 @@ class _SizeSlider extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    ),
-  );
-}
-
-class _Palette extends StatelessWidget {
-  const _Palette({
-    required this.colors,
-    required this.selected,
-    required this.onPick,
-    required this.onMore,
-    this.vertical = false,
-  });
-  final bool vertical;
-  final List<Color> colors;
-  final Color selected;
-  final ValueChanged<Color> onPick;
-
-  /// Opens the full colour picker.
-  final VoidCallback onMore;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Material(
-      color: Colors.black.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(28),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Wrap(
-          direction: vertical ? Axis.vertical : Axis.horizontal,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in colors)
-              GestureDetector(
-                onTap: () => onPick(c),
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: c,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: c == selected ? Colors.white : Colors.white24,
-                      width: c == selected ? 3 : 1,
-                    ),
-                  ),
-                ),
-              ),
-            // Any other colour: shows the current one if it isn't above.
-            Tooltip(
-              message: 'More colours',
-              child: GestureDetector(
-                onTap: onMore,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: colors.contains(selected) ? null : selected,
-                    gradient: colors.contains(selected)
-                        ? const SweepGradient(
-                            colors: [
-                              Colors.red,
-                              Colors.yellow,
-                              Colors.green,
-                              Colors.cyan,
-                              Colors.blue,
-                              Colors.purple,
-                              Colors.red,
-                            ],
-                          )
-                        : null,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colors.contains(selected) ? Colors.white24 : Colors.white,
-                      width: colors.contains(selected) ? 1 : 3,
-                    ),
-                  ),
-                  child: const Icon(Icons.add, size: 18, color: Colors.white),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     ),
   );
