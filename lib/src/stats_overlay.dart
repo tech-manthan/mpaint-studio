@@ -17,6 +17,7 @@ class StatsOverlay extends StatelessWidget {
           '$adapter\n'
           'input to frame ${stats.inputToFrameMs.toStringAsFixed(1)} ms '
           '(max ${stats.inputToFrameMaxMs.toStringAsFixed(1)})\n'
+          'waiting for the screen ${stats.waitMs.toStringAsFixed(1)} ms\n'
           'frame ${stats.frameMs.toStringAsFixed(1)} ms · ${stats.frames} frames\n'
           '${stats.dabs} dabs · ${stats.layerTiles} tiles · ${(stats.gpuBytes / (1 << 20)).round()} MB',
           style: const TextStyle(fontSize: 11, color: Colors.white70),

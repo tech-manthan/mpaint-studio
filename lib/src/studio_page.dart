@@ -118,6 +118,18 @@ class _StudioPageState extends State<StudioPage> {
       );
     }
     final pad = MediaQuery.paddingOf(context);
+    final size = MediaQuery.sizeOf(context);
+    // In landscape the colours go down the right side, to leave the most
+    // height for the canvas.
+    final wide = size.width > size.height;
+    // Keep the fitted canvas clear of the toolbars, so strokes can start
+    // anywhere on it.
+    final fitPadding = EdgeInsets.fromLTRB(
+      pad.left + 64,
+      pad.top + 64,
+      pad.right + (wide ? 64 : 12),
+      pad.bottom + (wide ? 12 : 64),
+    );
     return Scaffold(
       body: Stack(
         children: [
@@ -129,6 +141,7 @@ class _StudioPageState extends State<StudioPage> {
               penOnly: _penOnly,
               eraser: _eraser,
               deskColor: const Color(0xFF26262B),
+              fitPadding: fitPadding,
             ),
           ),
           Positioned(
@@ -162,9 +175,9 @@ class _StudioPageState extends State<StudioPage> {
             ),
           ),
           Positioned(
-            left: 12,
+            left: pad.left + 12,
             top: pad.top + 76,
-            bottom: pad.bottom + 90,
+            bottom: pad.bottom + (wide ? 12 : 90),
             child: _SizeSlider(
               value: _sizes[_preset] ?? 4,
               max: _preset == BrushPreset.airbrush ? 300 : 80,
@@ -175,10 +188,12 @@ class _StudioPageState extends State<StudioPage> {
             ),
           ),
           Positioned(
-            left: 12,
-            right: 12,
+            left: wide ? null : 12,
+            right: pad.right + 12,
+            top: wide ? pad.top + 76 : null,
             bottom: pad.bottom + 12,
             child: _Palette(
+              vertical: wide,
               colors: palette,
               selected: _color,
               onPick: (c) {
@@ -203,8 +218,8 @@ class _StudioPageState extends State<StudioPage> {
             ),
           if (_showStats && _stats != null)
             Positioned(
-              right: 12,
-              bottom: pad.bottom + 80,
+              right: pad.right + (wide ? 64 : 12),
+              bottom: pad.bottom + (wide ? 12 : 80),
               child: StatsOverlay(stats: _stats!, adapter: _engine?.adapterName ?? ''),
             ),
         ],
@@ -311,7 +326,8 @@ class _SizeSlider extends StatelessWidget {
 }
 
 class _Palette extends StatelessWidget {
-  const _Palette({required this.colors, required this.selected, required this.onPick});
+  const _Palette({required this.colors, required this.selected, required this.onPick, this.vertical = false});
+  final bool vertical;
   final List<Color> colors;
   final Color selected;
   final ValueChanged<Color> onPick;
@@ -324,7 +340,9 @@ class _Palette extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Wrap(
+          direction: vertical ? Axis.vertical : Axis.horizontal,
           spacing: 8,
+          runSpacing: 8,
           children: [
             for (final c in colors)
               GestureDetector(

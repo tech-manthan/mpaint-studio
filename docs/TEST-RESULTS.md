@@ -68,3 +68,17 @@ measured and the Flutter performance overlay was not used.
 - Xcode is not installed (only the Command Line Tools). Install it from the
   Mac App Store.
 - CocoaPods is installed. The `aarch64-apple-ios` Rust target was added today.
+
+## Follow-up (2026-12-23)
+
+- NDK: `tool/build_android.sh` in mpaint now finds a working NDK by itself and
+  skips broken folders. TESTING.md no longer picks the last folder.
+- Controls: the canvas is now fitted inside the space the toolbars leave
+  free, and in landscape the colours move to the right side.
+- Timing: undo, erase and a second layer were checked for full-canvas work
+  and rebuild only the tiles they touch (a test in mpaint now guards this).
+  The engine now gathers all queued pen samples into one GPU submission per
+  frame, retries a frame within 4 ms when the screen isn't ready instead of
+  waiting for the next input, and shows "waiting for the screen" separately.
+  The 8 ms target was too tight for this number, which includes that wait;
+  TESTING.md now gives about 20 ms at 60 Hz.

@@ -8,7 +8,7 @@ runs on a Mac. A Claude Code session on the Mac can follow these steps for you.
 
 | What | How |
 |---|---|
-| Xcode (for iPad) | Mac App Store, then open it once and accept its licence |
+| Xcode (for iPad) | The full Xcode app from the Mac App Store, not only the Command Line Tools. Open it once and accept its licence |
 | Homebrew | https://brew.sh |
 | Rust | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh` |
 | Flutter 3.50 | `brew install --cask flutter` (check with `flutter --version`) |
@@ -37,11 +37,22 @@ You should now have `~/dev/mpaint` and `~/dev/mpaint-studio`.
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
 cargo install cargo-ndk
-export ANDROID_NDK_HOME="$(ls -d ~/Library/Android/sdk/ndk/* | tail -1)"
 ~/dev/mpaint/tool/build_android.sh
 ```
 
-Turn on **Developer options > USB debugging** on the device (tap **Build
+The script finds a working NDK by itself and prints which one it uses. It
+skips NDK folders that are broken (an NDK 30 download on macOS left a folder
+without `source.properties`). To choose one yourself:
+`export ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/28.2.13676358`.
+
+For the Android emulator, start it from Android Studio's Device Manager
+instead of plugging in a device, then run the same `flutter run` command.
+The emulator checks that everything works, but its speed and timing numbers
+say little about a real device, and it can't test pressure, tilt, palm
+rejection or multi-finger gestures: a mouse has no pressure and `adb` can't
+send it. Those need a real phone or tablet with a stylus.
+
+On a real device, turn on **Developer options > USB debugging** (tap **Build
 number** seven times in **Settings > About**), plug it in, then:
 
 ```sh
@@ -86,7 +97,7 @@ engine's own timing.
 |---|---|
 | Lag | The line stays right under the pen tip when you draw fast. Compare with Notes on iPad or Samsung Notes. |
 | Smoothness | No stutter while drawing or zooming; 120 Hz screens should feel as smooth as scrolling. |
-| Input to frame | Under about 8 ms on average in the timing box. This is engine time only; the screen adds its own delay on top. |
+| Input to frame | On a real device, under about 20 ms on average on a 60 Hz screen and about 12 ms on 120 Hz. It counts from the engine getting the pen sample to the frame being handed to the screen, including **waiting for the screen**, which is shown on its own line. Emulator numbers don't count. |
 | Pressure | Light touches draw thin and pale lines with the pencil, firm ones thick and dark. |
 | Tilt | Tilting the pencil flattens its tip, for shading with the side of it. |
 | Palm | With a stylus, a resting palm leaves no marks after the pen has touched once. |
@@ -99,6 +110,8 @@ engine's own timing.
 To measure the real pen-to-pixel delay, film the pen tip with a phone in
 240 fps slow motion while drawing fast, and count frames between the tip and
 the end of the line (each frame is about 4 ms).
+
+Results so far are in [TEST-RESULTS.md](TEST-RESULTS.md).
 
 ## 5. Report back
 
