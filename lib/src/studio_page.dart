@@ -92,6 +92,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Hidden with a four-finger tap.
   bool _barsHidden = false;
 
+  /// The memory warning was shown for this drawing.
+  bool _memoryWarned = false;
+
   /// Space is held: the mouse moves the canvas.
   bool _spaceHeld = false;
   final _keys = FocusNode(debugLabel: 'studio keys');
@@ -198,6 +201,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _saved = true;
     _applyBrush();
     _applyPrediction();
+    _memoryWarned = false;
+    // Phones get less room for layers and undo than tablets and computers.
+    final shortest = MediaQuery.maybeSizeOf(context)?.shortestSide ?? 400;
+    canvas.memoryBudget = shortest < 600 ? 512 << 20 : 1024 << 20;
     canvas.color = _color;
     _refreshLayers();
     if (file != null) unawaited(_store?.rememberLast(file));
@@ -365,6 +372,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     if (s.layersRevision != _layersRevision) {
       _layersRevision = s.layersRevision;
       _refreshLayers();
+    }
+    // Once per drawing, say so when it nears its memory limit.
+    if (!_memoryWarned && s.undoSteps > 0 && c.memory.tight) {
+      _memoryWarned = true;
+      _toast('This drawing is near its memory limit, so only the last few steps can be undone.');
     }
   }
 
