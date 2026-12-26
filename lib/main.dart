@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,7 +66,10 @@ class _MPaintStudioAppState extends State<MPaintStudioApp> {
         locale: L10n.locale,
         supportedLocales: const [Locale('en'), Locale('hi')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: s.onboarded ? StudioPage(settings: s) : OnboardingPage(settings: s, onDone: () => setState(() {})),
+        // An automated check (MPAINT_SMOKE_FILE) goes straight to drawing.
+        home: s.onboarded || Platform.environment.containsKey('MPAINT_SMOKE_FILE')
+            ? StudioPage(settings: s)
+            : OnboardingPage(settings: s, onDone: () => setState(() {})),
       ),
     );
   }

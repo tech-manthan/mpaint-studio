@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -206,6 +207,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _engine = MPaintEngine.init();
     } on Object catch (e) {
       _error = e.toString();
+      _smokeReport('error: $e', code: 1);
       return;
     }
     WidgetsBinding.instance.addObserver(this);
@@ -592,10 +594,58 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// For automated checks: with MPAINT_SMOKE_FILE set, the app writes how
+  /// it started to that file once it has drawn, then closes.
+  static final _smokeFile = Platform.environment['MPAINT_SMOKE_FILE'];
+  int _smokeStage = 0;
+
+  void _smokeReport(String line, {int code = 0}) {
+    final path = _smokeFile;
+    if (path == null) return;
+    try {
+      File(path).writeAsStringSync('$line\n');
+    } on Object {
+      // Nothing more to do; the check sees no file.
+    }
+    // Leave a few seconds to look at the window, then close.
+    Timer(const Duration(seconds: 8), () => exit(code));
+  }
+
+  void _smokeStep(MPaintCanvas c, MPaintStats s) {
+    if (_smokeFile == null || _smokeStage >= 2) return;
+    if (_smokeStage == 0 && s.frames > 0) {
+      // Draw a test stroke across the drawing.
+      _smokeStage = 1;
+      c.beginStroke(layer: _layer);
+      final v = Float32List(sampleStride * 40);
+      for (var i = 0; i < 40; i++) {
+        final t = i / 39;
+        v.setAll(i * sampleStride, [
+          c.width * (0.2 + 0.6 * t),
+          c.height * (0.5 + 0.2 * math.sin(t * math.pi * 2)),
+          1,
+          0,
+          0,
+          i * 8.0,
+          0,
+        ]);
+      }
+      c.pushSamples(v);
+      c.endStroke();
+    } else if (_smokeStage == 1 && s.dabs > 0) {
+      _smokeStage = 2;
+      _smokeReport(
+        'ok adapter="${_engine?.adapterName}" frames=${s.frames} dabs=${s.dabs} '
+        'frame_ms=${s.frameMs.toStringAsFixed(1)} layers=${c.layers.length}',
+      );
+    }
+  }
+
   void _tick() {
     final c = _canvas;
     if (c == null || !mounted) return;
     final s = c.stats;
+    _smokeStep(c, s);
     final saved = _saving == null && _stateOf(c) == _savedState;
     setState(() {
       _stats = s;
