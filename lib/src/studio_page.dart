@@ -844,15 +844,17 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       c.setFrames([MPaintFrameShow(_layers[_playFrame.clamp(0, _layers.length - 1)].id)]);
       return;
     }
-    final i = _frameIndex;
+    final i = _layers.indexWhere((l) => l.id == _layer);
+    // A frame just added isn't in the list yet; the next tick shows it.
+    if (i < 0) return;
     c.setFrames([
       if (_onion && i > 0)
-        MPaintFrameShow(_layers[i - 1].id, opacity: 0.35, tint: const Color(0xFFE5484D), tintAmount: 0.85),
+        MPaintFrameShow(_layers[i - 1].id, opacity: 0.5, tint: const Color(0xFFE5484D), tintAmount: 0.85),
       if (_onion && i > 1)
-        MPaintFrameShow(_layers[i - 2].id, opacity: 0.15, tint: const Color(0xFFE5484D), tintAmount: 0.85),
+        MPaintFrameShow(_layers[i - 2].id, opacity: 0.22, tint: const Color(0xFFE5484D), tintAmount: 0.85),
       MPaintFrameShow(_layers[i].id),
       if (_onion && i + 1 < _layers.length)
-        MPaintFrameShow(_layers[i + 1].id, opacity: 0.25, tint: const Color(0xFF2A9D5C), tintAmount: 0.85),
+        MPaintFrameShow(_layers[i + 1].id, opacity: 0.4, tint: const Color(0xFF2A9D5C), tintAmount: 0.85),
     ]);
   }
 
@@ -905,8 +907,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     } else {
       _addLayer();
     }
-    _refreshLayers();
-    _showFrames();
+    // The layer list catches up on the next tick, which shows the frames.
   }
 
   void _cycleFps() {
