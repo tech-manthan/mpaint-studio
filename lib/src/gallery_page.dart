@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'drawing_store.dart';
@@ -18,12 +20,22 @@ class NewDrawingSpec {
 
 /// My drawings: a grid of saved drawings, newest first, and New drawing.
 class GalleryPage extends StatefulWidget {
-  const GalleryPage({super.key, required this.store, required this.current, required this.onSettings});
+  const GalleryPage({
+    super.key,
+    required this.store,
+    required this.current,
+    required this.onSettings,
+    this.onCurrentMoved,
+  });
   final DrawingStore store;
 
   /// The drawing open now, shown with a mark.
   final File? current;
   final VoidCallback onSettings;
+
+  /// Told at once when the open drawing is renamed (its new file) or
+  /// deleted (null), so it is saved in the right place or not at all.
+  final ValueChanged<File?>? onCurrentMoved;
 
   @override
   State<GalleryPage> createState() => _GalleryPageState();
@@ -44,13 +56,178 @@ class StartDrawing extends GalleryResult {
 
 class _GalleryPageState extends State<GalleryPage> {
   List<DrawingEntry>? _entries;
+  int _deleted = 0;
+  late File? _current = widget.current;
 
   @override
   void initState() {
     super.initState();
-    widget.store.list().then((e) {
-      if (mounted) setState(() => _entries = e);
-    });
+    unawaited(_reload());
+  }
+
+  Future<void> _reload() async {
+    final e = await widget.store.list();
+    final d = (await widget.store.trashed()).length;
+    if (mounted) {
+      setState(() {
+        _entries = e;
+        _deleted = d;
+      });
+    }
+  }
+
+  bool _isCurrent(File f) => f.path == _current?.path;
+
+  void _moved(File from, File? to) {
+    if (!_isCurrent(from)) return;
+    _current = to;
+    widget.onCurrentMoved?.call(to);
+  }
+
+  Future<void> _actions(DrawingEntry e) async {
+    final c = StudioColors.of(context);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: c.sheet,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SheetHead(tr(e.name), onClose: () => Navigator.pop(context)),
+              for (final (id, icon, label) in [
+                ('rename', 'text', 'Rename'),
+                ('copy', 'copy', 'Make a copy'),
+                ('versions', 'restore', 'Version history'),
+                ('delete', 'trash', 'Delete'),
+              ])
+                ListTile(
+                  leading: StudioIcon(icon, color: id == 'delete' ? c.accent : c.text),
+                  title: Text(tr(label), style: TextStyle(color: id == 'delete' ? c.accent : c.text)),
+                  onTap: () => Navigator.pop(context, id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'rename':
+        final name = await _askName(e.name);
+        if (name == null || name.trim().isEmpty) return;
+        final to = await widget.store.rename(e.file, name.trim());
+        _moved(e.file, to);
+      case 'copy':
+        await widget.store.duplicate(e.file);
+      case 'versions':
+        await _versions(e);
+      case 'delete':
+        await widget.store.moveToTrash(e.file);
+        _moved(e.file, null);
+        _toast(tr('Moved to Recently deleted. It stays there for 30 days.'));
+    }
+    await _reload();
+  }
+
+  void _toast(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+
+  Future<String?> _askName(String now) {
+    final ctl = TextEditingController(text: now);
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Rename drawing')),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          decoration: InputDecoration(hintText: tr('Name')),
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, ctl.text), child: Text(tr('Rename'))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _versions(DrawingEntry e) async {
+    final versions = await widget.store.versions(e.file);
+    if (!mounted) return;
+    final c = StudioColors.of(context);
+    final picked = await showModalBottomSheet<DrawingEntry>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.sheet,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SheetHead(tr('Version history'), onClose: () => Navigator.pop(context)),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    tr(
+                      versions.isEmpty
+                          ? 'No earlier versions yet. One is kept every ten minutes or so while you draw.'
+                          : 'A version is kept every ten minutes or so while you draw. Opening one makes a copy, so nothing is lost.',
+                    ),
+                    style: TextStyle(fontSize: 13, color: c.text2),
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final v in versions)
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox.square(
+                              dimension: 48,
+                              child: ColoredBox(
+                                color: StudioColors.paper,
+                                child: FutureBuilder<Uint8List?>(
+                                  future: readThumbnail(v.file),
+                                  builder: (context, snap) => snap.data == null
+                                      ? const SizedBox.expand()
+                                      : Image.memory(snap.data!, fit: BoxFit.cover),
+                                ),
+                              ),
+                            ),
+                          ),
+                          title: Text(tr(_Card.when(v.modified))),
+                          trailing: Text(tr('Open a copy'), style: TextStyle(color: c.accent)),
+                          onTap: () => Navigator.pop(context, v),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final copy = await widget.store.openVersionAsCopy(picked.file, e.file);
+    if (mounted) Navigator.pop(context, OpenDrawing(copy));
+  }
+
+  Future<void> _showDeleted() async {
+    await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => RecentlyDeletedPage(store: widget.store)));
+    await _reload();
   }
 
   Future<void> _new() async {
@@ -94,6 +271,8 @@ class _GalleryPageState extends State<GalleryPage> {
                             ),
                           ),
                         ),
+                        if (_deleted > 0)
+                          ToolButton(icon: 'trash', label: tr('Recently deleted'), onPressed: _showDeleted),
                         if (Navigator.canPop(context))
                           ToolButton(
                             icon: 'close',
@@ -131,8 +310,9 @@ class _GalleryPageState extends State<GalleryPage> {
                       itemCount: entries.length,
                       itemBuilder: (context, i) => _Card(
                         entry: entries[i],
-                        open: entries[i].file.path == widget.current?.path,
+                        open: _isCurrent(entries[i].file),
                         onTap: () => Navigator.pop(context, OpenDrawing(entries[i].file)),
+                        onMore: () => unawaited(_actions(entries[i])),
                       ),
                     ),
                   ),
@@ -157,10 +337,13 @@ class _GalleryPageState extends State<GalleryPage> {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.entry, required this.open, required this.onTap});
+  const _Card({required this.entry, required this.open, required this.onTap, this.onMore});
   final DrawingEntry entry;
   final bool open;
   final VoidCallback onTap;
+  final VoidCallback? onMore;
+
+  static String when(DateTime t) => _when(t);
 
   static String _when(DateTime t) {
     final now = DateTime.now();
@@ -180,9 +363,14 @@ class _Card extends StatelessWidget {
       button: true,
       label: tr('${entry.name}, ${_when(entry.modified)}${open ? ', open now' : ''}'),
       excludeSemantics: true,
+      customSemanticsActions: onMore == null
+          ? null
+          : {CustomSemanticsAction(label: tr('More for this drawing')): onMore!},
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
+        onLongPress: onMore,
+        onSecondaryTap: onMore,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
@@ -200,11 +388,31 @@ class _Card extends StatelessWidget {
                   ],
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: FutureBuilder<Uint8List?>(
-                  future: readThumbnail(entry.file),
-                  builder: (context, snap) => snap.data == null
-                      ? const SizedBox.expand()
-                      : Image.memory(snap.data!, fit: BoxFit.cover, gaplessPlayback: true),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FutureBuilder<Uint8List?>(
+                      future: readThumbnail(entry.file),
+                      builder: (context, snap) => snap.data == null
+                          ? const SizedBox.expand()
+                          : Image.memory(snap.data!, fit: BoxFit.cover, gaplessPlayback: true),
+                    ),
+                    if (onMore != null)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Material(
+                          color: c.bar.withValues(alpha: 0.85),
+                          shape: const CircleBorder(),
+                          child: ToolButton(
+                            icon: 'more',
+                            label: tr('More for this drawing'),
+                            size: 40,
+                            onPressed: onMore,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -380,6 +588,129 @@ class _NewDrawingSheetState extends State<NewDrawingSheet> {
                 Navigator.pop(context, NewDrawingSpec(w, h, NewDrawingSheet.papers[_paper].$2));
               },
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Recently deleted: drawings kept for 30 days after they are deleted.
+class RecentlyDeletedPage extends StatefulWidget {
+  const RecentlyDeletedPage({super.key, required this.store});
+  final DrawingStore store;
+
+  @override
+  State<RecentlyDeletedPage> createState() => _RecentlyDeletedPageState();
+}
+
+class _RecentlyDeletedPageState extends State<RecentlyDeletedPage> {
+  List<TrashEntry>? _items;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_reload());
+  }
+
+  Future<void> _reload() async {
+    final t = await widget.store.trashed();
+    if (mounted) setState(() => _items = t);
+  }
+
+  int _daysLeft(TrashEntry t) => (keepDeleted - DateTime.now().difference(t.deleted)).inDays.clamp(0, 30);
+
+  Future<void> _forever(TrashEntry t) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Delete for good?')),
+        content: Text(
+          tr('{name} will be gone from this device and can\'t be brought back.').replaceAll('{name}', t.name),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.store.deleteForever(t);
+    await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final items = _items;
+    return Scaffold(
+      backgroundColor: c.desk,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 12, 40),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('Recently deleted'),
+                    style: TextStyle(fontFamily: titleFont, fontSize: 28, fontWeight: FontWeight.w700, color: c.text),
+                  ),
+                ),
+                ToolButton(icon: 'close', label: tr('Back to My drawings'), onPressed: () => Navigator.pop(context)),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 4, 8, 16),
+              child: Text(
+                tr('Deleted drawings stay here for 30 days, then they are removed for good.'),
+                style: TextStyle(fontSize: 13, color: c.text2),
+              ),
+            ),
+            if (items != null && items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: Text(tr('Nothing here'), style: TextStyle(color: c.text2)),
+                ),
+              ),
+            for (final t in items ?? const <TrashEntry>[])
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox.square(
+                    dimension: 52,
+                    child: ColoredBox(
+                      color: StudioColors.paper,
+                      child: FutureBuilder<Uint8List?>(
+                        future: readThumbnail(t.file),
+                        builder: (context, snap) =>
+                            snap.data == null ? const SizedBox.expand() : Image.memory(snap.data!, fit: BoxFit.cover),
+                      ),
+                    ),
+                  ),
+                ),
+                title: Text(tr(t.name), maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  tr('{days} days left').replaceAll('{days}', '${_daysLeft(t)}'),
+                  style: TextStyle(color: c.text2),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ToolButton(
+                      icon: 'restore',
+                      label: tr('Put back'),
+                      onPressed: () async {
+                        await widget.store.restore(t);
+                        await _reload();
+                      },
+                    ),
+                    ToolButton(icon: 'trash', label: tr('Delete for good'), onPressed: () => unawaited(_forever(t))),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

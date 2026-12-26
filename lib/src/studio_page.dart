@@ -405,6 +405,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     try {
       await c.save(f.path);
       _savedState = state;
+      // Keeps an earlier version every ten minutes or so, for Version history.
+      if (f.path == _file?.path) await _store?.saveVersion(f);
     } on MPaintException catch (e) {
       _toast(tr('Couldn\'t save: ${e.message}'));
     } finally {
@@ -470,7 +472,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final result = await Navigator.push<GalleryResult>(
       context,
       MaterialPageRoute(
-        builder: (_) => GalleryPage(store: store, current: _file, onSettings: _showSettings),
+        builder: (_) =>
+            GalleryPage(store: store, current: _file, onSettings: _showSettings, onCurrentMoved: _currentMoved),
       ),
     );
     switch (result) {
@@ -479,6 +482,30 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       case StartDrawing(:final spec):
         await _startNew(spec);
       case null:
+        // The open drawing was deleted: show the newest one, or a fresh page.
+        final c = _canvas;
+        if (_file == null && c != null && mounted) {
+          final left = await store.list();
+          if (left.isNotEmpty) {
+            await _openDrawing(left.first.file);
+          } else {
+            await _startNew(NewDrawingSpec(c.width, c.height, c.background));
+          }
+        }
+    }
+  }
+
+  /// The open drawing was renamed (to [to]) or deleted (null) in My drawings.
+  void _currentMoved(File? to) {
+    final c = _canvas;
+    if (_recording) {
+      c?.stopTimelapse();
+      _recording = false;
+    }
+    _file = to;
+    if (to != null) {
+      unawaited(_store?.rememberLast(to));
+      _applyTimelapse();
     }
   }
 

@@ -469,4 +469,28 @@ const hindiStrings = <String, String>{
   'Drag the blue dots on the drawing to move the points.': 'बिंदु हिलाने के लिए ड्रॉइंग पर नीले बिंदु खींचें।',
   'Reference window': 'रेफ़रेंस विंडो',
   'Keep or cancel a liquify': 'लिक्विफ़ाई रखें या रद्द करें',
+  // My drawings: rename, copies, versions, recently deleted.
+  'Make a copy': 'कॉपी बनाएँ',
+  'Version history': 'पिछले संस्करण',
+  'Delete': 'हटाएँ',
+  'Moved to Recently deleted. It stays there for 30 days.': 'हाल ही में हटाए गए में भेजा गया। यह वहाँ 30 दिन रहेगी।',
+  'Rename drawing': 'ड्रॉइंग का नाम बदलें',
+  'Name': 'नाम',
+  'No earlier versions yet. One is kept every ten minutes or so while you draw.':
+      'अभी कोई पिछला संस्करण नहीं है। ड्रॉ करते समय लगभग हर दस मिनट में एक रखा जाता है।',
+  'A version is kept every ten minutes or so while you draw. Opening one makes a copy, so nothing is lost.':
+      'ड्रॉ करते समय लगभग हर दस मिनट में एक संस्करण रखा जाता है। उसे खोलने पर एक कॉपी बनती है, इसलिए कुछ नहीं खोता।',
+  'Open a copy': 'कॉपी खोलें',
+  'Recently deleted': 'हाल ही में हटाए गए',
+  'More for this drawing': 'इस ड्रॉइंग के और विकल्प',
+  'Delete for good?': 'हमेशा के लिए हटाएँ?',
+  '{name} will be gone from this device and can\'t be brought back.':
+      '{name} इस डिवाइस से हट जाएगी और वापस नहीं आ सकेगी।',
+  'Back to My drawings': 'मेरी ड्रॉइंग पर वापस',
+  'Deleted drawings stay here for 30 days, then they are removed for good.':
+      'हटाई गई ड्रॉइंग यहाँ 30 दिन रहती हैं, फिर हमेशा के लिए हट जाती हैं।',
+  'Nothing here': 'यहाँ कुछ नहीं',
+  'Put back': 'वापस रखें',
+  'Delete for good': 'हमेशा के लिए हटाएँ',
+  '{days} days left': '{days} दिन बाकी',
 };
