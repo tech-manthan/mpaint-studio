@@ -481,6 +481,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         await _openDrawing(file);
       case StartDrawing(:final spec):
         await _startNew(spec);
+      case ImportDrawing(:final path, :final name):
+        await _importDrawing(path, name);
       case null:
         // The open drawing was deleted: show the newest one, or a fresh page.
         final c = _canvas;
@@ -492,6 +494,25 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             await _startNew(NewDrawingSpec(c.width, c.height, c.background));
           }
         }
+    }
+  }
+
+  /// Opens a file from elsewhere as a new drawing in My drawings.
+  Future<void> _importDrawing(String path, String name) async {
+    final engine = _engine, store = _store;
+    if (engine == null || store == null) return;
+    await _save();
+    try {
+      final c = await engine.openCanvas(path);
+      if (!mounted) {
+        c.dispose();
+        return;
+      }
+      final file = store.newDrawingNamed(name);
+      _useCanvas(c, file);
+      await _save(force: true);
+    } on MPaintException catch (e) {
+      _toast(tr('Couldn\'t open $name: ${e.message}'));
     }
   }
 

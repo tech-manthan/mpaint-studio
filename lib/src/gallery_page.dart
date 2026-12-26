@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +48,14 @@ sealed class GalleryResult {}
 class OpenDrawing extends GalleryResult {
   OpenDrawing(this.file);
   final File file;
+}
+
+/// Opens a file from elsewhere on the device (`.mpaint`, `.ora`, `.psd`,
+/// `.psb`, `.png`, `.jpg`) as a new drawing in My drawings.
+class ImportDrawing extends GalleryResult {
+  ImportDrawing(this.path, this.name);
+  final String path;
+  final String name;
 }
 
 class StartDrawing extends GalleryResult {
@@ -225,6 +234,21 @@ class _GalleryPageState extends State<GalleryPage> {
     if (mounted) Navigator.pop(context, OpenDrawing(copy));
   }
 
+  Future<void> _openFile() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(
+          label: 'Drawings',
+          extensions: ['mpaint', 'ora', 'psd', 'psb', 'png', 'jpg', 'jpeg'],
+          uniformTypeIdentifiers: ['com.adobe.photoshop-image', 'public.png', 'public.jpeg', 'public.data'],
+        ),
+      ],
+    );
+    if (file == null || !mounted) return;
+    final name = file.name.replaceAll(RegExp(r'\.[A-Za-z0-9]+$'), '');
+    Navigator.pop(context, ImportDrawing(file.path, name));
+  }
+
   Future<void> _showDeleted() async {
     await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => RecentlyDeletedPage(store: widget.store)));
     await _reload();
@@ -270,6 +294,11 @@ class _GalleryPageState extends State<GalleryPage> {
                               letterSpacing: -0.3,
                             ),
                           ),
+                        ),
+                        ToolButton(
+                          icon: 'folder',
+                          label: tr('Open a file: Photoshop, OpenRaster or a picture'),
+                          onPressed: () => unawaited(_openFile()),
                         ),
                         if (_deleted > 0)
                           ToolButton(icon: 'trash', label: tr('Recently deleted'), onPressed: _showDeleted),

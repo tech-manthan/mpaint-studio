@@ -493,4 +493,5 @@ const hindiStrings = <String, String>{
   'Put back': 'वापस रखें',
   'Delete for good': 'हमेशा के लिए हटाएँ',
   '{days} days left': '{days} दिन बाकी',
+  'Open a file: Photoshop, OpenRaster or a picture': 'फ़ाइल खोलें: फ़ोटोशॉप, ओपनरास्टर या कोई तस्वीर',
 };

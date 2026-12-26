@@ -170,6 +170,9 @@ class DrawingStore {
     return moved;
   }
 
+  /// A free file in Drawings for a drawing called [name].
+  File newDrawingNamed(String name) => _free(name);
+
   /// A copy of [drawing] beside it.
   Future<File> duplicate(File drawing) async =>
       drawing.copy(_free('${DrawingEntry(drawing, DateTime(0)).name} copy').path);
