@@ -196,6 +196,28 @@ void main() {
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
             expect(find.text('Drawing guides (on)'), findsOneWidget);
+            // Animation: frames are layers; add one, play, stop.
+            await tester.ensureVisible(find.text('Animation'));
+            await tester.pump();
+            await tester.tap(find.text('Animation'));
+            await tester.pump();
+            expect(find.byTooltip('Add a frame'), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'animation bar');
+            final framesBefore = find.bySemanticsLabel(RegExp(r'^Frame \d+$')).evaluate().length;
+            await tester.tap(find.byTooltip('Add a frame'));
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(find.bySemanticsLabel(RegExp(r'^Frame \d+$')).evaluate().length, framesBefore + 1);
+            await tester.tap(find.byTooltip('Play the animation'));
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(find.byTooltip('Pause'), findsOneWidget);
+            await tester.tap(find.byTooltip('Pause'));
+            await tester.pump();
+            await tester.tap(find.byTooltip('Stop animating'));
+            await tester.pump();
+            expect(find.byTooltip('Add a frame'), findsNothing);
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
             // Text goes on a new layer, ready to move.
             await tester.ensureVisible(find.text('Add text'));
             await tester.pump();

@@ -53,6 +53,8 @@ class LaptopMenuActions {
     this.onFeather,
     this.onText,
     this.onPicture,
+    this.onAnimation,
+    this.animating = false,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -65,6 +67,8 @@ class LaptopMenuActions {
   final ValueChanged<bool> onDark, onTiming;
   final bool dark, timing;
   final VoidCallback? onAdjust, onWand, onFeather, onText, onPicture;
+  final ValueChanged<bool>? onAnimation;
+  final bool animating;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -170,6 +174,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Symmetry…', a.onSymmetry),
                   item('Drawing guides…', a.onGuides),
                   item('Watch timelapse', a.onTimelapse),
+                  if (a.onAnimation != null) check('Animation', a.animating, a.onAnimation!),
                   const Divider(),
                   check('Dark look', a.dark, a.onDark),
                   check('Show timing', a.timing, a.onTiming),

@@ -92,6 +92,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   bool _wand = false;
   FillMode _fillMode = FillMode.bucket;
 
+  // Animation: each layer is a frame, bottom to top.
+  bool _animating = false;
+  bool _playing = false;
+  bool _onion = true;
+  int _fps = 8;
+  int _playFrame = 0;
+  Timer? _playTimer;
+
   /// Outlines of what is selected, in canvas pixels, shown dashed.
   List<List<Offset>> _outlines = const [];
 
@@ -319,7 +327,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Shows [canvas], saving to [file], and frees the canvas shown before.
   void _useCanvas(MPaintCanvas canvas, File? file) {
     final old = _canvas;
+    _playTimer?.cancel();
+    _playTimer = null;
     setState(() {
+      _animating = false;
+      _playing = false;
       _canvas = canvas;
       _file = file;
       _viewKey = GlobalKey<MPaintCanvasViewState>();
@@ -471,12 +483,17 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       await _shareVideo();
       return;
     }
+    if (format == ShareFormat.gif || format == ShareFormat.animationVideo) {
+      await _shareAnimation(video: format == ShareFormat.animationVideo);
+      return;
+    }
     final ext = switch (format) {
       ShareFormat.png || ShareFormat.pngClear => 'png',
       ShareFormat.jpeg => 'jpg',
       ShareFormat.ora => 'ora',
       ShareFormat.psd => 'psd',
-      ShareFormat.video => 'mp4',
+      ShareFormat.video || ShareFormat.animationVideo => 'mp4',
+      ShareFormat.gif => 'gif',
     };
     final out = store.exportFile(f, ext);
     try {
@@ -500,6 +517,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _autosave?.cancel();
     _keys.dispose();
     _shapeNoteTimer?.cancel();
+    _playTimer?.cancel();
     _canvas?.dispose();
     _engine?.dispose();
     super.dispose();
@@ -535,6 +553,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         _layer = layers.isEmpty ? null : layers.last.id;
       }
     });
+    // New or removed frames show at once.
+    if (_animating) _showFrames();
   }
 
   void _applyBrush() {
@@ -804,6 +824,134 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     onCancel: _cancelAdjust,
     onClose: _closeAll,
   );
+
+  int get _frameIndex {
+    final i = _layers.indexWhere((l) => l.id == _layer);
+    return i < 0 ? 0 : i;
+  }
+
+  /// Tells the engine which frames to show: the current one with its
+  /// neighbours as onion skins (earlier ones red, later ones green), or
+  /// only the frame playing.
+  void _showFrames() {
+    final c = _canvas;
+    if (c == null) return;
+    if (!_animating || _layers.isEmpty) {
+      c.setFrames(null);
+      return;
+    }
+    if (_playing) {
+      c.setFrames([MPaintFrameShow(_layers[_playFrame.clamp(0, _layers.length - 1)].id)]);
+      return;
+    }
+    final i = _frameIndex;
+    c.setFrames([
+      if (_onion && i > 0)
+        MPaintFrameShow(_layers[i - 1].id, opacity: 0.35, tint: const Color(0xFFE5484D), tintAmount: 0.85),
+      if (_onion && i > 1)
+        MPaintFrameShow(_layers[i - 2].id, opacity: 0.15, tint: const Color(0xFFE5484D), tintAmount: 0.85),
+      MPaintFrameShow(_layers[i].id),
+      if (_onion && i + 1 < _layers.length)
+        MPaintFrameShow(_layers[i + 1].id, opacity: 0.25, tint: const Color(0xFF2A9D5C), tintAmount: 0.85),
+    ]);
+  }
+
+  void _setAnimating(bool on) {
+    _stopPlaying();
+    setState(() {
+      _animating = on;
+      _panel = Panel.none;
+      _showMore = false;
+    });
+    _showFrames();
+  }
+
+  void _stopPlaying() {
+    _playTimer?.cancel();
+    _playTimer = null;
+    if (_playing) setState(() => _playing = false);
+  }
+
+  void _togglePlay() {
+    if (_playing) {
+      _stopPlaying();
+      _showFrames();
+      return;
+    }
+    if (_layers.length < 2) return;
+    setState(() {
+      _playing = true;
+      _playFrame = _frameIndex;
+    });
+    _showFrames();
+    _playTimer = Timer.periodic(Duration(milliseconds: (1000 / _fps).round()), (_) {
+      if (!mounted || _layers.isEmpty) return;
+      setState(() => _playFrame = (_playFrame + 1) % _layers.length);
+      _showFrames();
+    });
+  }
+
+  void _pickFrame(int i) {
+    if (i < 0 || i >= _layers.length) return;
+    _stopPlaying();
+    setState(() => _layer = _layers[i].id);
+    _showFrames();
+  }
+
+  void _addFrame({bool copy = false}) {
+    _stopPlaying();
+    if (copy) {
+      _duplicateLayer();
+    } else {
+      _addLayer();
+    }
+    _refreshLayers();
+    _showFrames();
+  }
+
+  void _cycleFps() {
+    const speeds = [4, 6, 8, 12, 24];
+    final next = speeds[(speeds.indexOf(_fps) + 1) % speeds.length];
+    final wasPlaying = _playing;
+    _stopPlaying();
+    setState(() => _fps = next);
+    if (wasPlaying) _togglePlay();
+  }
+
+  Future<void> _shareAnimation({required bool video}) async {
+    final c = _canvas, store = _store, f = _file;
+    if (c == null || store == null || f == null || _layers.isEmpty) return;
+    final frames = [for (final l in _layers) l.id];
+    try {
+      if (!video) {
+        final out = store.exportFile(f, 'gif');
+        await c.exportAnimation(out.path, frames, fps: _fps.toDouble(), maxSide: 720);
+        await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'image/gif')]));
+        return;
+      }
+      final dir = Directory('${store.exports.path}/.frames');
+      await c.exportAnimation(dir.path, frames, fps: _fps.toDouble(), maxSide: 1080);
+      final paths = MPaintCanvas.timelapseFrames(dir.path);
+      // Play it a few times, at least about three seconds.
+      final loops = (3 * _fps / paths.length).ceil().clamp(1, 20);
+      final out = store.exportFile(f, 'mp4');
+      final ok = await MPaintTimelapse.encodeVideo(
+        frames: [for (var i = 0; i < loops; i++) ...paths.map((p) => p.path)],
+        output: out.path,
+        fps: _fps,
+        holdLast: 0,
+      );
+      if (!ok) {
+        _toast(tr('Couldn\'t make the video on this device'));
+        return;
+      }
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'video/mp4')]));
+    } on MPaintException catch (e) {
+      _toast(tr('Couldn\'t export: ${e.message}'));
+    } on Object catch (e) {
+      _toast(tr('Couldn\'t share: $e'));
+    }
+  }
 
   /// Puts rendered text or a picture on a new layer in the middle of the
   /// drawing and starts moving it, so it can be dragged into place.
@@ -1170,6 +1318,26 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onApply: () => _endTransform(apply: true),
     );
     final fillBar = FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
+    final animBar = _animating
+        ? AnimationBar(
+            count: _layers.length,
+            current: _playing ? _playFrame : _frameIndex,
+            playing: _playing,
+            onion: _onion,
+            fps: _fps,
+            onFrame: _pickFrame,
+            onAdd: _addFrame,
+            onCopy: () => _addFrame(copy: true),
+            onPlay: _togglePlay,
+            onOnion: () {
+              setState(() => _onion = !_onion);
+              _showFrames();
+            },
+            onFps: _cycleFps,
+            onClose: () => _setAnimating(false),
+            maxWidth: size.width - 24,
+          )
+        : null;
     final filling = _tool == Tool.fill && !_picking;
     final hint = moving
         ? 'Drag to move · pinch to turn and resize'
@@ -1201,6 +1369,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         selBar: selBar,
         moveBar: moveBar,
         fillBar: filling ? fillBar : null,
+        animBar: animBar,
       );
     }
     final top = pad.top + 12;
@@ -1220,6 +1389,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             ),
             if (hint != null) centered(t: pad.top + 72, child: HintChip(hint)),
             if (timing != null && hint == null) at(r: pad.right + 14, t: pad.top + 72, child: timing),
+            if (animBar != null) centered(b: pad.bottom + (moving || selecting ? 150 : 140), child: animBar),
             if (moving)
               centered(b: pad.bottom + 22, child: moveBar)
             else if (selecting)
@@ -1265,6 +1435,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             if (moving) centered(b: pad.bottom + 12, child: moveBar),
             if (selecting) centered(b: pad.bottom + 12, child: selBar),
             if (filling) centered(b: pad.bottom + 12, child: fillBar),
+            if (animBar != null) centered(b: pad.bottom + (moving || selecting || filling ? 70 : 12), child: animBar),
           ]);
         case Form.tablet:
           children.addAll([
@@ -1293,6 +1464,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             if (moving) centered(b: pad.bottom + 20, child: moveBar),
             if (selecting) centered(b: pad.bottom + 20, child: selBar),
             if (filling) centered(b: pad.bottom + 20, child: fillBar),
+            if (animBar != null) centered(b: pad.bottom + (moving || selecting || filling ? 84 : 20), child: animBar),
           ]);
         case Form.laptop:
           break;
@@ -1335,7 +1507,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         canvas: canvas,
         layers: _layers,
         selected: _layer,
-        onSelect: (id) => setState(() => _layer = id),
+        onSelect: (id) {
+          setState(() => _layer = id);
+          if (_animating) _showFrames();
+        },
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),
@@ -1349,6 +1524,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
         canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
+        animation: _animating && _layers.length > 1,
+        canAnimationVideo: MPaintTimelapse.canEncodeVideo,
         onShare: (f) {
           _closeAll();
           unawaited(_export(f));
@@ -1475,6 +1652,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onAdjust: () => _openPanel(Panel.adjust),
               onText: () => _openPanel(Panel.text),
               onPicture: () => unawaited(_importPicture()),
+              onAnimation: () => _setAnimating(!_animating),
+              animating: _animating,
               onPenOnly: (v) => _settings.penOnly = v,
               onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
               onTiming: (v) => _settings.showTiming = v,
@@ -1511,6 +1690,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     required Widget selBar,
     required Widget moveBar,
     Widget? fillBar,
+    Widget? animBar,
   }) {
     final c = StudioColors.of(context);
     final left = _settings.leftHanded;
@@ -1547,6 +1727,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onAdjust: () => _openPanel(Panel.adjust),
       onText: () => _openPanel(Panel.text),
       onPicture: () => unawaited(_importPicture()),
+      onAnimation: _setAnimating,
+      animating: _animating,
       onWand: () {
         _pickTool(Tool.select);
         setState(() => _wand = true);
@@ -1633,7 +1815,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               canvas: canvas,
               layers: _layers,
               selected: _layer,
-              onSelect: (id) => setState(() => _layer = id),
+              onSelect: (id) {
+                setState(() => _layer = id);
+                if (_animating) _showFrames();
+              },
             ),
           ],
         ),
@@ -1656,6 +1841,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         if (moving) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: moveBar)),
         if (selecting) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: selBar)),
         if (fillBar != null) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: fillBar)),
+        if (animBar != null)
+          Positioned(
+            bottom: moving || selecting || fillBar != null ? 84 : 20,
+            left: 0,
+            right: 0,
+            child: Center(child: animBar),
+          ),
       ],
     );
     final dialog = switch (_panel) {
@@ -1677,6 +1869,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
         canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
+        animation: _animating && _layers.length > 1,
+        canAnimationVideo: MPaintTimelapse.canEncodeVideo,
         onShare: (f) {
           _closeAll();
           unawaited(_export(f));

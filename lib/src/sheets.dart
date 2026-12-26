@@ -697,7 +697,7 @@ class _LayerSwitch extends StatelessWidget {
 }
 
 /// The file types a drawing can be shared as.
-enum ShareFormat { png, pngClear, jpeg, ora, psd, video }
+enum ShareFormat { png, pngClear, jpeg, ora, psd, video, gif, animationVideo }
 
 /// Pick a file type, then share.
 class ShareSheet extends StatefulWidget {
@@ -708,8 +708,13 @@ class ShareSheet extends StatefulWidget {
     required this.onShare,
     this.onClose,
     this.canVideo = false,
+    this.animation = false,
+    this.canAnimationVideo = false,
   });
   final String title, subtitle;
+
+  /// Offer the animation as a GIF, and as a video when [canAnimationVideo].
+  final bool animation, canAnimationVideo;
 
   /// Offer the timelapse as a video.
   final bool canVideo;
@@ -730,7 +735,16 @@ class _ShareSheetState extends State<ShareSheet> {
     (ShareFormat.ora, 'OpenRaster (.ora)', 'Keeps every layer. Opens in Krita and MyPaint'),
     (ShareFormat.psd, 'Photoshop (.psd)', 'Keeps every layer. Opens in Photoshop, Procreate and Affinity'),
     (ShareFormat.video, 'Timelapse video (.mp4)', 'The drawing being made, in about 20 seconds'),
+    (ShareFormat.gif, 'Animation (.gif)', 'Every frame, looping, for messages and the web'),
+    (ShareFormat.animationVideo, 'Animation video (.mp4)', 'Every frame as a video, played a few times'),
   ];
+
+  bool _offered(ShareFormat f) => switch (f) {
+    ShareFormat.video => widget.canVideo,
+    ShareFormat.gif => widget.animation,
+    ShareFormat.animationVideo => widget.animation && widget.canAnimationVideo,
+    _ => true,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -757,7 +771,7 @@ class _ShareSheetState extends State<ShareSheet> {
           child: Column(
             spacing: 8,
             children: [
-              for (final (f, name, desc) in _cards.where((c) => widget.canVideo || c.$1 != ShareFormat.video))
+              for (final (f, name, desc) in _cards.where((c) => _offered(c.$1)))
                 Material(
                   color: f == _format ? c.accentSoft : Colors.transparent,
                   shape: RoundedRectangleBorder(
@@ -828,10 +842,13 @@ class MoreMenu extends StatelessWidget {
     this.onAdjust,
     this.onText,
     this.onPicture,
+    this.onAnimation,
+    this.animating = false,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
-  final VoidCallback? onSymmetry, onTimelapse, onGuides, onAdjust, onText, onPicture;
+  final VoidCallback? onSymmetry, onTimelapse, onGuides, onAdjust, onText, onPicture, onAnimation;
+  final bool animating;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
   @override
@@ -906,6 +923,7 @@ class MoreMenu extends StatelessWidget {
               row('plus', 'New drawing', onNew),
               row('grid', 'My drawings', onDrawings),
               row('search', 'Fit to screen', onFit),
+              if (onAnimation != null) row('frames', animating ? 'Animation (on)' : 'Animation', onAnimation!),
               if (onText != null) row('text', 'Add text', onText!),
               if (onPicture != null) row('image', 'Import a picture', onPicture!),
               if (onAdjust != null) row('adjust', 'Adjust colours and filters', onAdjust!),

@@ -446,6 +446,110 @@ class SelectionBar extends StatelessWidget {
   }
 }
 
+/// The frames of an animation, one per layer: pick, add, copy, play and
+/// onion skins.
+class AnimationBar extends StatelessWidget {
+  const AnimationBar({
+    super.key,
+    required this.count,
+    required this.current,
+    required this.playing,
+    required this.onion,
+    required this.fps,
+    required this.onFrame,
+    required this.onAdd,
+    required this.onCopy,
+    required this.onPlay,
+    required this.onOnion,
+    required this.onFps,
+    required this.onClose,
+    this.maxWidth = 640,
+  });
+  final int count, current, fps;
+  final bool playing, onion;
+  final ValueChanged<int> onFrame;
+  final VoidCallback onAdd, onCopy, onPlay, onOnion, onFps, onClose;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: Pill(
+        children: [
+          ToolButton(
+            icon: playing ? 'pause' : 'play',
+            label: tr(playing ? 'Pause' : 'Play the animation'),
+            onPressed: count > 1 ? onPlay : null,
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    Semantics(
+                      button: true,
+                      selected: i == current,
+                      label: '${tr('Frame')} ${i + 1}',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => onFrame(i),
+                        child: Container(
+                          width: 40,
+                          height: 48,
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: i == current ? c.accent : c.raise,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: ExcludeSemantics(
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: i == current ? c.onAccent : c.text,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          ToolButton(icon: 'plus', label: tr('Add a frame'), onPressed: onAdd),
+          ToolButton(icon: 'copy', label: tr('Copy this frame'), onPressed: onCopy),
+          ToolButton(icon: 'layers', label: tr('Onion skin'), selected: onion, onPressed: onOnion),
+          Semantics(
+            button: true,
+            label: '${tr('Speed')} $fps ${tr('frames a second')}',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: onFps,
+              child: SizedBox(
+                width: 52,
+                height: 48,
+                child: Center(
+                  child: ExcludeSemantics(
+                    child: Text('$fps fps', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          ToolButton(icon: 'close', label: tr('Stop animating'), onPressed: onClose),
+        ],
+      ),
+    );
+  }
+}
+
 /// How the fill tool fills.
 enum FillMode { bucket, linear, radial }
 
