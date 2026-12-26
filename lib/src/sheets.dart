@@ -825,10 +825,11 @@ class MoreMenu extends StatelessWidget {
     this.onTimelapse,
     this.onGuides,
     this.guidesOn = false,
+    this.onAdjust,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
-  final VoidCallback? onSymmetry, onTimelapse, onGuides;
+  final VoidCallback? onSymmetry, onTimelapse, onGuides, onAdjust;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
   @override
@@ -894,24 +895,27 @@ class MoreMenu extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            row('share', 'Share or export', onShare),
-            row('plus', 'New drawing', onNew),
-            row('grid', 'My drawings', onDrawings),
-            row('search', 'Fit to screen', onFit),
-            if (onSymmetry != null) row('flip', symmetryOn ? 'Symmetry (on)' : 'Symmetry', onSymmetry!),
-            if (onGuides != null) row('grid', guidesOn ? 'Drawing guides (on)' : 'Drawing guides', onGuides!),
-            if (onTimelapse != null) row('film', 'Watch timelapse', onTimelapse!),
-            divider,
-            toggle('Pen only', penOnly, onPenOnly),
-            toggle('Dark look', dark, onDark),
-            toggle('Show timing', timing, onTiming),
-            divider,
-            row('gear', 'Settings', onSettings),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row('share', 'Share or export', onShare),
+              row('plus', 'New drawing', onNew),
+              row('grid', 'My drawings', onDrawings),
+              row('search', 'Fit to screen', onFit),
+              if (onAdjust != null) row('adjust', 'Adjust colours and filters', onAdjust!),
+              if (onSymmetry != null) row('flip', symmetryOn ? 'Symmetry (on)' : 'Symmetry', onSymmetry!),
+              if (onGuides != null) row('grid', guidesOn ? 'Drawing guides (on)' : 'Drawing guides', onGuides!),
+              if (onTimelapse != null) row('film', 'Watch timelapse', onTimelapse!),
+              divider,
+              toggle('Pen only', penOnly, onPenOnly),
+              toggle('Dark look', dark, onDark),
+              toggle('Show timing', timing, onTiming),
+              divider,
+              row('gear', 'Settings', onSettings),
+            ],
+          ),
         ),
       ),
     );

@@ -378,40 +378,94 @@ class SelectionBar extends StatelessWidget {
     required this.onDeselect,
     required this.onDone,
     this.compact = false,
+    this.wand = false,
+    this.onWand,
+    this.onFeather,
   });
   final SelectMode mode;
   final bool hasSelection, compact;
+
+  /// Whether a tap picks an area by colour instead of drawing a lasso.
+  final bool wand;
+  final ValueChanged<bool>? onWand;
   final ValueChanged<SelectMode> onMode;
   final VoidCallback onInvert, onClear, onDeselect, onDone;
+  final VoidCallback? onFeather;
 
   @override
   Widget build(BuildContext context) {
-    final s = compact ? 39.0 : 44.0;
-    return Pill(
-      gap: compact ? 1 : 2,
-      children: [
-        for (final (m, icon, tip) in [
-          (SelectMode.replace, 'selnew', 'New selection'),
-          (SelectMode.add, 'seladd', 'Add to the selection'),
-          (SelectMode.subtract, 'selsub', 'Take away from the selection'),
-        ])
-          ToolButton(icon: icon, label: tr(tip), size: s, selected: mode == m, onPressed: () => onMode(m)),
-        _Divider(margin: compact ? 1 : 4),
-        ToolButton(icon: 'invert', label: tr('Invert the selection'), size: s, onPressed: onInvert),
+    // On narrow screens the bar splits into two rows rather than shrink.
+    const s = 44.0;
+    final pick = <Widget>[
+      if (onWand != null) ...[
         ToolButton(
-          icon: 'trash',
-          label: tr('Clear what is selected'),
+          icon: 'lasso',
+          label: tr('Lasso: draw around it'),
           size: s,
-          onPressed: hasSelection ? onClear : null,
+          selected: !wand,
+          onPressed: () => onWand!(false),
         ),
-        ToolButton(icon: 'deselect', label: tr('Deselect'), size: s, onPressed: hasSelection ? onDeselect : null),
-        Padding(
-          padding: EdgeInsets.only(left: compact ? 2 : 4),
-          child: StudioButton('Done', onPressed: onDone, padding: compact ? 12 : 16),
+        ToolButton(
+          icon: 'wand',
+          label: tr('Magic wand: tap a colour'),
+          size: s,
+          selected: wand,
+          onPressed: () => onWand!(true),
         ),
+        const _Divider(),
       ],
-    );
+      for (final (m, icon, tip) in [
+        (SelectMode.replace, 'selnew', 'New selection'),
+        (SelectMode.add, 'seladd', 'Add to the selection'),
+        (SelectMode.subtract, 'selsub', 'Take away from the selection'),
+      ])
+        ToolButton(icon: icon, label: tr(tip), size: s, selected: mode == m, onPressed: () => onMode(m)),
+    ];
+    final act = <Widget>[
+      ToolButton(icon: 'invert', label: tr('Invert the selection'), size: s, onPressed: onInvert),
+      if (onFeather != null)
+        ToolButton(icon: 'feather', label: tr('Soften the edge'), size: s, onPressed: hasSelection ? onFeather : null),
+      ToolButton(icon: 'trash', label: tr('Clear what is selected'), size: s, onPressed: hasSelection ? onClear : null),
+      ToolButton(icon: 'deselect', label: tr('Deselect'), size: s, onPressed: hasSelection ? onDeselect : null),
+      Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: StudioButton('Done', onPressed: onDone),
+      ),
+    ];
+    if (compact) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Pill(children: pick),
+          Pill(children: act),
+        ],
+      );
+    }
+    return Pill(children: [...pick, const _Divider(), ...act]);
   }
+}
+
+/// How the fill tool fills.
+enum FillMode { bucket, linear, radial }
+
+/// Bucket fill or a gradient dragged across the drawing.
+class FillBar extends StatelessWidget {
+  const FillBar({super.key, required this.mode, required this.onMode});
+  final FillMode mode;
+  final ValueChanged<FillMode> onMode;
+
+  @override
+  Widget build(BuildContext context) => Pill(
+    children: [
+      for (final (m, icon, tip) in [
+        (FillMode.bucket, 'fill', 'Fill an area: tap it'),
+        (FillMode.linear, 'gradient', 'Straight gradient: drag across'),
+        (FillMode.radial, 'radial', 'Round gradient: drag from the middle'),
+      ])
+        ToolButton(icon: icon, label: tr(tip), selected: mode == m, onPressed: () => onMode(m)),
+    ],
+  );
 }
 
 /// Turn and size readout, flip, reset, cancel and apply.
@@ -464,14 +518,13 @@ class MoveBar extends StatelessWidget {
 }
 
 class _Divider extends StatelessWidget {
-  const _Divider({this.margin = 4});
-  final double margin;
+  const _Divider();
 
   @override
   Widget build(BuildContext context) => Container(
     width: 1,
     height: 28,
-    margin: EdgeInsets.symmetric(horizontal: margin),
+    margin: const EdgeInsets.symmetric(horizontal: 4),
     color: StudioColors.of(context).line,
   );
 }

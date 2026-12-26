@@ -13,6 +13,7 @@ import 'gallery_page.dart';
 import 'settings.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
+import 'adjust_sheet.dart';
 import 'theme.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
@@ -21,7 +22,7 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides }
+enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust }
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -80,6 +81,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   Tool _paintTool = Tool.brush;
 
   SelectMode _selectMode = SelectMode.replace;
+
+  /// The select tool picks by colour (magic wand) instead of a lasso.
+  bool _wand = false;
+  FillMode _fillMode = FillMode.bucket;
 
   /// Outlines of what is selected, in canvas pixels, shown dashed.
   List<List<Offset>> _outlines = const [];
@@ -536,6 +541,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _closeAll() {
+    // Closing the Adjust panel keeps what it shows.
+    _adjustPreviewed = false;
     if (_panel == Panel.none && !_showMore && !_picking) return;
     setState(() {
       _panel = Panel.none;
@@ -545,6 +552,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _openPanel(Panel p) {
+    _adjustPreviewed = false;
     setState(() {
       _panel = _panel == p ? Panel.none : p;
       _showMore = false;
@@ -673,6 +681,66 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     }
   }
 
+  void _wandAt(Offset p) {
+    final c = _canvas;
+    if (c == null) return;
+    c.selectWand(p, mode: _selectMode, layer: _layer, tolerance: 32, allLayers: true);
+    setState(() {
+      _outlines = c.selectionOutlines();
+      if (_selectMode == SelectMode.replace) _selectMode = SelectMode.add;
+    });
+  }
+
+  Future<void> _feather() async {
+    final c = _canvas;
+    if (c == null) return;
+    var radius = 8.0;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          title: Text(tr('Soften the edge')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('How far the edge of the selection fades out.')),
+              LabeledSlider(
+                label: tr('Softness'),
+                value: radius,
+                min: 1,
+                max: 60,
+                text: '${radius.round()} px',
+                onChanged: (v) => set(() => radius = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Soften'))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted || !identical(_canvas, c)) return;
+    c.featherSelection(radius);
+    setState(() => _outlines = c.selectionOutlines());
+  }
+
+  void _gradient(Offset from, Offset to, bool done) {
+    final c = _canvas;
+    if (c == null) return;
+    if (!done || (to - from).distance < 2) return;
+    c.fillGradient(
+      from,
+      to,
+      _color,
+      _color.withValues(alpha: 0),
+      kind: _fillMode == FillMode.radial ? MPaintGradientKind.radial : MPaintGradientKind.linear,
+      layer: _layer,
+    );
+    _rememberColor();
+  }
+
   void _invertSelection() {
     final c = _canvas;
     if (c == null) return;
@@ -696,7 +764,40 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     });
   }
 
+  /// Whether the drawing shows an adjustment that Cancel should take back.
+  bool _adjustPreviewed = false;
+
+  void _previewAdjust(MPaintFilter f) {
+    final c = _canvas;
+    if (c == null) return;
+    if (_adjustPreviewed) c.undo();
+    c.applyFilter(f, layer: _layer);
+    _adjustPreviewed = true;
+  }
+
+  void _cancelAdjust() {
+    if (_adjustPreviewed) _canvas?.undo();
+    _adjustPreviewed = false;
+  }
+
+  String get _layerName {
+    for (final l in _layers) {
+      if (l.id == _layer) return l.name.isEmpty ? tr('Layer') : l.name;
+    }
+    return tr('Layer');
+  }
+
+  Widget _adjustSheet() => AdjustSheet(
+    layerName: _layerName,
+    color: _color,
+    onPreview: _previewAdjust,
+    onApply: () => _adjustPreviewed = false,
+    onCancel: _cancelAdjust,
+    onClose: _closeAll,
+  );
+
   void _undo() {
+    _adjustPreviewed = false;
     if (_tool == Tool.move) {
       _endTransform(apply: false);
     } else {
@@ -790,6 +891,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         LogicalKeyboardKey.keyA when !repeat => _selectAll,
         LogicalKeyboardKey.keyD when !repeat => _deselect,
         LogicalKeyboardKey.keyI when shift && !repeat => _invertSelection,
+        LogicalKeyboardKey.keyU when !repeat => () => _openPanel(Panel.adjust),
         _ => null,
       };
     } else if (repeat) {
@@ -804,7 +906,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         LogicalKeyboardKey.keyS => () => _pickTool(Tool.smudge),
         LogicalKeyboardKey.keyE => () => _pickTool(Tool.eraser),
         LogicalKeyboardKey.keyG => () => _pickTool(Tool.fill),
-        LogicalKeyboardKey.keyL => () => _pickTool(Tool.select),
+        LogicalKeyboardKey.keyL => () {
+          _pickTool(Tool.select);
+          setState(() => _wand = false);
+        },
+        LogicalKeyboardKey.keyW => () {
+          _pickTool(Tool.select);
+          setState(() => _wand = true);
+        },
         LogicalKeyboardKey.keyV => () => _pickTool(Tool.move),
         LogicalKeyboardKey.keyI => () => setState(() {
           _picking = !_picking;
@@ -892,19 +1001,25 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onPick: _picking ? _setColor : null,
       onPickEnd: () => setState(() => _picking = false),
       onHoldPick: _settings.holdToPick && !moving && !selecting ? _setColor : null,
-      onTapCanvas: _tool == Tool.fill && !_picking
+      onTapCanvas: _tool == Tool.fill && _fillMode == FillMode.bucket && !_picking
           ? (p) {
               canvas.fill(p, layer: _layer);
               _rememberColor();
             }
+          : selecting && _wand && !_picking
+          ? _wandAt
           : null,
+      onDragLine: _tool == Tool.fill && _fillMode != FillMode.bucket && !_picking ? _gradient : null,
       transformLayer: moving,
       onLayerTransform: (t) => setState(() => _moveXf = t),
-      onLasso: selecting && !_picking ? _lasso : null,
+      onLasso: selecting && !_wand && !_picking ? _lasso : null,
       selectionOutlines: moving ? _movedOutlines() : _outlines,
       onFourFingerTap: () => setState(() => _barsHidden = !_barsHidden),
       onShapeSnapped: _settings.quickShape && !moving && !selecting ? _showShape : null,
-      onStrokeEnd: _rememberColor,
+      onStrokeEnd: () {
+        _adjustPreviewed = false;
+        _rememberColor();
+      },
       onViewChanged: (t) {
         if (form == Form.tablet || form == Form.laptop) setState(() => _view = t);
       },
@@ -961,8 +1076,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     );
     final selBar = SelectionBar(
       mode: _selectMode,
+      wand: _wand,
+      onWand: (v) => setState(() => _wand = v),
+      onFeather: () => unawaited(_feather()),
       hasSelection: _outlines.isNotEmpty,
-      compact: size.width < 420,
+      compact: size.width < 640,
       onMode: (m) => setState(() => _selectMode = m),
       onInvert: _invertSelection,
       onClear: () => canvas.clearSelected(layer: _layer),
@@ -977,10 +1095,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onCancel: () => _endTransform(apply: false),
       onApply: () => _endTransform(apply: true),
     );
+    final fillBar = FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
+    final filling = _tool == Tool.fill && !_picking;
     final hint = moving
         ? 'Drag to move · pinch to turn and resize'
         : selecting
-        ? 'Draw around what you want to select'
+        ? (_wand ? 'Tap a colour to select the area around it' : 'Draw around what you want to select')
+        : filling && _fillMode != FillMode.bucket
+        ? (_fillMode == FillMode.radial
+              ? 'Drag from the middle outwards for a round gradient'
+              : 'Drag across the drawing for a gradient')
         : null;
     final timing = _settings.showTiming && _stats != null ? TimingChip(stats: _stats!) : null;
 
@@ -994,7 +1118,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       child: Center(child: child),
     );
     if (form == Form.laptop) {
-      return _laptop(context, canvas: canvas, view: view, hint: hint, timing: timing, selBar: selBar, moveBar: moveBar);
+      return _laptop(
+        context,
+        canvas: canvas,
+        view: view,
+        hint: hint,
+        timing: timing,
+        selBar: selBar,
+        moveBar: moveBar,
+        fillBar: filling ? fillBar : null,
+      );
     }
     final top = pad.top + 12;
     final children = <Widget>[Positioned.fill(child: view)];
@@ -1020,7 +1153,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             else ...[
               centered(
                 b: pad.bottom + 84,
-                child: HintChip(_chip, onTap: () => _openPanel(Panel.brushes)),
+                child: filling ? fillBar : HintChip(_chip, onTap: () => _openPanel(Panel.brushes)),
               ),
               centered(b: pad.bottom + 22, child: dock),
             ],
@@ -1057,6 +1190,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             if (timing != null) at(l: pad.left + 80, b: pad.bottom + 12, child: timing),
             if (moving) centered(b: pad.bottom + 12, child: moveBar),
             if (selecting) centered(b: pad.bottom + 12, child: selBar),
+            if (filling) centered(b: pad.bottom + 12, child: fillBar),
           ]);
         case Form.tablet:
           children.addAll([
@@ -1084,6 +1218,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             if (timing != null) at(l: pad.left + 16, t: pad.top + 84, child: timing),
             if (moving) centered(b: pad.bottom + 20, child: moveBar),
             if (selecting) centered(b: pad.bottom + 20, child: selBar),
+            if (filling) centered(b: pad.bottom + 20, child: fillBar),
           ]);
         case Form.laptop:
           break;
@@ -1129,6 +1264,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onSelect: (id) => setState(() => _layer = id),
         onClose: _closeAll,
       ),
+      Panel.adjust => _adjustSheet(),
       Panel.share => ShareSheet(
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
@@ -1156,14 +1292,22 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       final scroll = SingleChildScrollView(child: panelBody);
       switch (form) {
         case Form.phone:
+          // Adjustments keep the drawing in sight, so their preview shows.
+          final adjusting = _panel == Panel.adjust;
           children.addAll([
-            Positioned.fill(child: _Scrim(onTap: _closeAll)),
+            Positioned.fill(
+              child: _Scrim(onTap: _closeAll, clear: adjusting),
+            ),
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: (size.height - pad.top - 40).clamp(200, 640)),
+                constraints: BoxConstraints(
+                  maxHeight: adjusting
+                      ? (size.height * 0.48).clamp(200, 640)
+                      : (size.height - pad.top - 40).clamp(200, 640),
+                ),
                 child: _SheetBox(
                   radius: const BorderRadius.vertical(top: Radius.circular(26)),
                   padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + pad.bottom),
@@ -1175,7 +1319,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           ]);
         case Form.phoneLandscape:
           children.addAll([
-            Positioned.fill(child: _Scrim(onTap: _closeAll)),
+            Positioned.fill(
+              child: _Scrim(onTap: _closeAll, clear: _panel == Panel.adjust),
+            ),
             Positioned(
               top: 0,
               bottom: 0,
@@ -1225,26 +1371,32 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           right: form == Form.phoneLandscape && left ? null : pad.right + 12,
           left: form == Form.phoneLandscape && left ? pad.left + 12 : null,
           top: pad.top + (form == Form.tablet ? 86 : 70),
-          child: MoreMenu(
-            penOnly: _settings.penOnly,
-            dark: dark,
-            timing: _settings.showTiming,
-            onShare: () => _openPanel(Panel.share),
-            onNew: _newDrawing,
-            onDrawings: _showGallery,
-            onFit: () {
-              _closeAll();
-              _viewKey.currentState?.fit();
-            },
-            onSettings: _showSettings,
-            onSymmetry: () => _openPanel(Panel.symmetry),
-            symmetryOn: !_symmetry.isOff,
-            onGuides: () => _openPanel(Panel.guides),
-            guidesOn: !_guides.isOff,
-            onTimelapse: _watchTimelapse,
-            onPenOnly: (v) => _settings.penOnly = v,
-            onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
-            onTiming: (v) => _settings.showTiming = v,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: size.height - pad.top - pad.bottom - (form == Form.tablet ? 98 : 82),
+            ),
+            child: MoreMenu(
+              penOnly: _settings.penOnly,
+              dark: dark,
+              timing: _settings.showTiming,
+              onShare: () => _openPanel(Panel.share),
+              onNew: _newDrawing,
+              onDrawings: _showGallery,
+              onFit: () {
+                _closeAll();
+                _viewKey.currentState?.fit();
+              },
+              onSettings: _showSettings,
+              onSymmetry: () => _openPanel(Panel.symmetry),
+              symmetryOn: !_symmetry.isOff,
+              onGuides: () => _openPanel(Panel.guides),
+              guidesOn: !_guides.isOff,
+              onTimelapse: _watchTimelapse,
+              onAdjust: () => _openPanel(Panel.adjust),
+              onPenOnly: (v) => _settings.penOnly = v,
+              onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
+              onTiming: (v) => _settings.showTiming = v,
+            ),
           ),
         ),
       ]);
@@ -1276,6 +1428,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     required Widget? timing,
     required Widget selBar,
     required Widget moveBar,
+    Widget? fillBar,
   }) {
     final c = StudioColors.of(context);
     final left = _settings.leftHanded;
@@ -1309,6 +1462,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onTimelapse: _watchTimelapse,
       onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
       onTiming: (v) => _settings.showTiming = v,
+      onAdjust: () => _openPanel(Panel.adjust),
+      onWand: () {
+        _pickTool(Tool.select);
+        setState(() => _wand = true);
+      },
+      onFeather: _outlines.isEmpty ? null : () => unawaited(_feather()),
       onShortcuts: _showShortcuts,
       onAbout: _showAbout,
       dark: dark,
@@ -1412,6 +1571,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         if (timing != null) Positioned(top: 14, right: 14, child: timing),
         if (moving) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: moveBar)),
         if (selecting) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: selBar)),
+        if (fillBar != null) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: fillBar)),
       ],
     );
     final dialog = switch (_panel) {
@@ -1422,6 +1582,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: (b) => _setBrush(b, _settingsPreset),
         onClose: _closeAll,
       ),
+      Panel.adjust => _adjustSheet(),
       Panel.share => ShareSheet(
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
@@ -1478,15 +1639,36 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                       Tool.brush => '${presetName(_preset)} · B',
                       Tool.smudge => 'Smudge · S',
                       Tool.eraser => 'Eraser · E',
-                      Tool.fill => 'Fill · G',
-                      Tool.select => 'Lasso · L',
+                      Tool.fill => switch (_fillMode) {
+                        FillMode.bucket => 'Fill · G',
+                        FillMode.linear => 'Gradient · G',
+                        FillMode.radial => 'Round gradient · G',
+                      },
+                      Tool.select => _wand ? 'Magic wand · W' : 'Lasso · L',
                       Tool.move => 'Move · V',
                     },
                     onFit: actions.onFit,
                   ),
               ],
             ),
-            if (dialog != null) ...[
+            if (dialog != null && _panel == Panel.adjust) ...[
+              // Beside the drawing, so its preview stays in view.
+              Positioned.fill(child: _Scrim(onTap: _closeAll, clear: true)),
+              Positioned(
+                right: left ? null : 24,
+                left: left ? 24 : null,
+                top: 72,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 360, maxHeight: (size.height - 120).clamp(200, 720)),
+                  child: _SheetBox(
+                    radius: BorderRadius.circular(22),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                    border: true,
+                    child: SingleChildScrollView(child: dialog),
+                  ),
+                ),
+              ),
+            ] else if (dialog != null) ...[
               Positioned.fill(child: _Scrim(onTap: _closeAll)),
               Center(
                 child: ConstrainedBox(

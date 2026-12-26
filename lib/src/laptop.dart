@@ -48,6 +48,9 @@ class LaptopMenuActions {
     required this.onGuides,
     required this.onDark,
     required this.onTiming,
+    this.onAdjust,
+    this.onWand,
+    this.onFeather,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -59,6 +62,7 @@ class LaptopMenuActions {
   final VoidCallback onShortcuts, onAbout, onSymmetry, onTimelapse, onGuides;
   final ValueChanged<bool> onDark, onTiming;
   final bool dark, timing;
+  final VoidCallback? onAdjust, onWand, onFeather;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -126,15 +130,19 @@ class LaptopMenuBar extends StatelessWidget {
                   item('New layer', a.onAddLayer, shortcut: cmd(LogicalKeyboardKey.keyN, shift: true)),
                   item('Duplicate layer', a.onDuplicateLayer, shortcut: cmd(LogicalKeyboardKey.keyJ)),
                   item('Delete layer', a.onDeleteLayer),
+                  const Divider(),
+                  item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                 ],
                 child: Text(tr('Layer')),
               ),
               SubmenuButton(
                 menuChildren: [
                   item('Lasso', a.onLasso, shortcut: const SingleActivator(LogicalKeyboardKey.keyL)),
+                  item('Magic wand', a.onWand, shortcut: const SingleActivator(LogicalKeyboardKey.keyW)),
                   item('Select all', a.onSelectAll, shortcut: cmd(LogicalKeyboardKey.keyA)),
                   item('Deselect', a.onDeselect, shortcut: cmd(LogicalKeyboardKey.keyD)),
                   item('Invert selection', a.onInvert, shortcut: cmd(LogicalKeyboardKey.keyI, shift: true)),
+                  item('Soften the edge…', a.onFeather),
                   item(
                     'Clear what is selected',
                     a.onClearSelected,
@@ -258,6 +266,7 @@ class LaptopStatusBar extends StatelessWidget {
 /// The keys, for Help > Keyboard shortcuts.
 const keyboardShortcuts = [
   ('B, S, E, G, L, V', 'Brush, smudge, eraser, fill, lasso, move'),
+  ('W', 'Magic wand'),
   ('I', 'Pick a colour from the drawing'),
   ('[ and ]', 'Smaller and bigger brush'),
   ('Ctrl Z, Ctrl Shift Z', 'Undo, redo'),
@@ -268,6 +277,7 @@ const keyboardShortcuts = [
   ('Tab', 'Hide or show the bars'),
   ('Enter, Esc', 'Apply or cancel a move'),
   ('Ctrl N, Ctrl E', 'New drawing, share'),
+  ('Ctrl U', 'Adjust colours and filters'),
 ];
 
 /// A small window listing the keys.

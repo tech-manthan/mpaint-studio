@@ -12,6 +12,7 @@ import 'package:mpaint_studio/src/timelapse_page.dart';
 import 'package:mpaint_studio/src/settings.dart';
 import 'package:mpaint_studio/src/studio_page.dart';
 import 'package:mpaint_studio/src/theme.dart';
+import 'package:mpaint_studio/src/ui.dart';
 
 final _skip = Platform.environment['MPAINT_FFI_LIB'] == null ? 'needs MPAINT_FFI_LIB' : null;
 
@@ -121,8 +122,27 @@ void main() {
             await tester.pump();
             expect(find.text('Done'), findsOneWidget);
             expect(tester.takeException(), isNull, reason: 'lasso bar');
+            // The magic wand changes what a tap does.
+            await tester.tap(find.byTooltip('Magic wand: tap a colour'));
+            await tester.pump();
+            expect(find.byTooltip('Soften the edge'), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'wand bar');
             await tester.tap(find.text('Done'));
             await tester.pump();
+            // The fill tool offers gradients.
+            final fillTool = find.byTooltip('Fill');
+            if (fillTool.evaluate().isNotEmpty) {
+              await tester.ensureVisible(fillTool.first);
+              await tester.pump();
+              await tester.tap(fillTool.first);
+              await tester.pump();
+              await tester.tap(find.byTooltip('Straight gradient: drag across'));
+              await tester.pump();
+              expect(find.textContaining('gradient'), findsWidgets);
+              expect(tester.takeException(), isNull, reason: 'fill bar');
+              await tester.tap(find.byTooltip('Fill an area: tap it'));
+              await tester.pump();
+            }
             await tester.tap(find.byTooltip('Move, turn or resize'));
             await tester.pump();
             expect(find.text('Apply'), findsOneWidget);
@@ -135,6 +155,8 @@ void main() {
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
             expect(tester.takeException(), isNull, reason: 'more menu');
+            await tester.ensureVisible(find.text('Share or export'));
+            await tester.pump();
             await tester.tap(find.text('Share or export'));
             await tester.pump();
             expect(find.text('Share drawing'), findsOneWidget);
@@ -143,6 +165,8 @@ void main() {
             await tester.pump();
             // Symmetry: pick four ways; the menu then says it is on.
             await tester.tap(find.byTooltip('More'));
+            await tester.pump();
+            await tester.ensureVisible(find.text('Symmetry'));
             await tester.pump();
             await tester.tap(find.text('Symmetry'));
             await tester.pump();
@@ -155,6 +179,8 @@ void main() {
             await tester.pump();
             expect(find.text('Symmetry (on)'), findsOneWidget);
             // Drawing guides: two-point perspective with snapping.
+            await tester.ensureVisible(find.text('Drawing guides'));
+            await tester.pump();
             await tester.tap(find.text('Drawing guides'));
             await tester.pump();
             await tester.ensureVisible(find.text('Two-point perspective'));
@@ -170,7 +196,28 @@ void main() {
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
             expect(find.text('Drawing guides (on)'), findsOneWidget);
+            // Adjustments open from the same menu.
+            await tester.ensureVisible(find.text('Adjust colours and filters'));
+            await tester.pump();
+            await tester.tap(find.text('Adjust colours and filters'));
+            await tester.pump();
+            expect(find.text('Hue and saturation'), findsOneWidget);
+            await tester.ensureVisible(find.text('Invert'));
+            await tester.pump();
+            await tester.tap(find.text('Invert'));
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: 'adjust panel');
+            await tester.tap(find.text('Apply'));
+            await tester.pump();
+            await tester.ensureVisible(find.byTooltip('Close').first);
+            await tester.pump();
+            await tester.tap(find.byTooltip('Close').first);
+            await tester.pump();
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
             // The timelapse player opens from the same menu.
+            await tester.ensureVisible(find.text('Watch timelapse'));
+            await tester.pump();
             await tester.tap(find.text('Watch timelapse'));
             await tester.pumpAndSettle();
             expect(find.byType(TimelapsePage), findsOneWidget);
@@ -230,6 +277,22 @@ void main() {
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
           await tester.pump();
           expect(find.text('Done'), findsNothing);
+
+          // The magic wand selects by a click; soften then works.
+          await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+          await tester.pump();
+          expect(find.text('Magic wand · W'), findsOneWidget);
+          final soften = find.ancestor(of: find.byTooltip('Soften the edge'), matching: find.byType(ToolButton));
+          expect(tester.widget<ToolButton>(soften).onPressed, isNull);
+          final mouse = await tester.startGesture(
+            tester.getCenter(find.byType(MPaintCanvasView)),
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.up();
+          await tester.pump();
+          expect(tester.widget<ToolButton>(soften).onPressed, isNotNull, reason: 'wand selected');
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pump();
 
           // Ctrl and scroll zooms, a plain scroll and space-drag move.
           final before = zoom();
