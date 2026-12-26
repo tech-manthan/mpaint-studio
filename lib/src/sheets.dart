@@ -863,13 +863,20 @@ class LayersSheet extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             spacing: 2,
             children: [
-              ToolButton(icon: 'rename', label: tr('Rename layer'), onPressed: () => _rename(context, current)),
               ToolButton(
+                size: 40,
+                icon: 'rename',
+                label: tr('Rename layer'),
+                onPressed: () => _rename(context, current),
+              ),
+              ToolButton(
+                size: 40,
                 icon: 'duplicate',
                 label: tr('Duplicate layer'),
                 onPressed: () => onSelect(canvas.duplicateLayer(current.id)),
               ),
               ToolButton(
+                size: 40,
                 icon: 'mask',
                 label: tr(mask == null ? 'Add a mask' : 'Edit the mask'),
                 onPressed: () {
@@ -885,27 +892,32 @@ class LayersSheet extends StatelessWidget {
               ),
               if (current.group == 0)
                 ToolButton(
+                  size: 40,
                   icon: 'folder',
                   label: tr(joinable != null ? 'Join the group next to it' : 'Put in a new group'),
                   onPressed: () => joinable != null ? _putInGroup(current, joinable) : _newGroup(current),
                 )
               else
                 ToolButton(
+                  size: 40,
                   icon: 'ungroup',
                   label: tr('Take out of the group'),
                   onPressed: () => _putInGroup(current, 0),
                 ),
               ToolButton(
+                size: 40,
                 icon: 'up',
                 label: tr('Move layer up'),
                 onPressed: aboveIndex >= layers.length ? null : () => _move(current, up: true),
               ),
               ToolButton(
+                size: 40,
                 icon: 'down',
                 label: tr('Move layer down'),
                 onPressed: i == 0 ? null : () => _move(current, up: false),
               ),
               ToolButton(
+                size: 40,
                 icon: 'trash',
                 label: tr('Delete layer'),
                 color: c.accent,
