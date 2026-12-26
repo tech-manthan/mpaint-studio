@@ -10,7 +10,15 @@ import 'src/theme.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
-    for (final (name, file) in [('Inter', 'Inter-OFL.txt'), ('Space Grotesk', 'SpaceGrotesk-OFL.txt')]) {
+    for (final (name, file) in [
+      ('Inter', 'Inter-OFL.txt'),
+      ('Space Grotesk', 'SpaceGrotesk-OFL.txt'),
+      ('Noto Sans Devanagari', 'NotoSansDevanagari-OFL.txt'),
+      ('Noto Serif', 'NotoSerif-OFL.txt'),
+      ('Caveat', 'Caveat-OFL.txt'),
+      ('JetBrains Mono', 'JetBrainsMono-OFL.txt'),
+      ('Baloo 2', 'Baloo2-OFL.txt'),
+    ]) {
       yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/$file'));
     }
   });

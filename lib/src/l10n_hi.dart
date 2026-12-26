@@ -410,4 +410,20 @@ const hindiStrings = <String, String>{
   'Magic wand · W': 'मैजिक वैंड · W',
   'Gradient · G': 'ग्रेडिएंट · G',
   'Round gradient · G': 'गोल ग्रेडिएंट · G',
+  // Text tool and pictures.
+  'Add text': 'टेक्स्ट जोड़ें',
+  'Add text…': 'टेक्स्ट जोड़ें…',
+  'Type here, in English or Hindi': 'यहाँ लिखें, अंग्रेज़ी या हिंदी में',
+  'Your text': 'आपका टेक्स्ट',
+  'FONT': 'फ़ॉन्ट',
+  'Add a font file': 'फ़ॉन्ट फ़ाइल जोड़ें',
+  'Centre': 'बीच',
+  'Bold': 'मोटा',
+  'The text goes on a new layer in the colour in use. Drag it into place after.':
+      'टेक्स्ट चुने हुए रंग में नई परत पर आता है। फिर उसे खींचकर जगह पर रखें।',
+  'Add to the drawing': 'ड्रॉइंग में जोड़ें',
+  'Import a picture': 'तस्वीर लाएँ',
+  'Import a picture…': 'तस्वीर लाएँ…',
+  'That file isn\'t a picture MPaint Studio can open': 'यह फ़ाइल ऐसी तस्वीर नहीं है जिसे MPaint Studio खोल सके',
+  'Picture': 'तस्वीर',
 };

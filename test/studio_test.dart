@@ -196,6 +196,26 @@ void main() {
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
             expect(find.text('Drawing guides (on)'), findsOneWidget);
+            // Text goes on a new layer, ready to move.
+            await tester.ensureVisible(find.text('Add text'));
+            await tester.pump();
+            await tester.tap(find.text('Add text'));
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: 'text panel');
+            await tester.enterText(find.byType(TextField), 'Hi');
+            await tester.pump();
+            await tester.ensureVisible(find.text('Add to the drawing'));
+            await tester.pump();
+            await tester.tap(find.text('Add to the drawing'));
+            for (var i = 0; i < 10 && find.text('Apply').evaluate().isEmpty; i++) {
+              await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+              await tester.pump();
+            }
+            expect(find.text('Apply'), findsOneWidget, reason: 'moving the text');
+            await tester.tap(find.text('Apply'));
+            await tester.pump();
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
             // Adjustments open from the same menu.
             await tester.ensureVisible(find.text('Adjust colours and filters'));
             await tester.pump();

@@ -51,6 +51,8 @@ class LaptopMenuActions {
     this.onAdjust,
     this.onWand,
     this.onFeather,
+    this.onText,
+    this.onPicture,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -62,7 +64,7 @@ class LaptopMenuActions {
   final VoidCallback onShortcuts, onAbout, onSymmetry, onTimelapse, onGuides;
   final ValueChanged<bool> onDark, onTiming;
   final bool dark, timing;
-  final VoidCallback? onAdjust, onWand, onFeather;
+  final VoidCallback? onAdjust, onWand, onFeather, onText, onPicture;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -107,6 +109,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('New drawing…', a.onNew, shortcut: cmd(LogicalKeyboardKey.keyN)),
                   item('My drawings', a.onDrawings),
                   item('Share or export…', a.onShare, shortcut: cmd(LogicalKeyboardKey.keyE)),
+                  item('Import a picture…', a.onPicture),
                   const Divider(),
                   item('Settings', a.onSettings, shortcut: cmd(LogicalKeyboardKey.comma)),
                 ],
@@ -130,6 +133,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('New layer', a.onAddLayer, shortcut: cmd(LogicalKeyboardKey.keyN, shift: true)),
                   item('Duplicate layer', a.onDuplicateLayer, shortcut: cmd(LogicalKeyboardKey.keyJ)),
                   item('Delete layer', a.onDeleteLayer),
+                  item('Add text…', a.onText, shortcut: const SingleActivator(LogicalKeyboardKey.keyT)),
                   const Divider(),
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                 ],
@@ -267,6 +271,7 @@ class LaptopStatusBar extends StatelessWidget {
 const keyboardShortcuts = [
   ('B, S, E, G, L, V', 'Brush, smudge, eraser, fill, lasso, move'),
   ('W', 'Magic wand'),
+  ('T', 'Add text'),
   ('I', 'Pick a colour from the drawing'),
   ('[ and ]', 'Smaller and bigger brush'),
   ('Ctrl Z, Ctrl Shift Z', 'Undo, redo'),

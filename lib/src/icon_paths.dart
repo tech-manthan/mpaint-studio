@@ -68,5 +68,8 @@ const studioIconPaths = <String, String>{
   'radial':
       '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5" stroke-dasharray="1.5 2"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   'feather': '<path d="M20 4C12 4 7 9 7 17v3"/><path d="M7 16c5 0 9-3 11-8"/><path d="M10 12h5"/>',
+  'text': '<path d="M5 7V4.5h14V7"/><path d="M12 4.5v15"/><path d="M9 19.5h6"/>',
+  'image':
+      '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>',
   'adjust': '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M12 8v12"/>',
 };

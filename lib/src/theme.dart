@@ -129,10 +129,20 @@ ThemeData studioTheme(Brightness brightness) {
     snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: c.text),
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamily: 'Inter', bodyColor: c.text, displayColor: c.text),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Inter'),
+    // Hindi letters come from Noto Sans Devanagari, shipped with the app, so
+    // they look the same on every device.
+    textTheme: base.textTheme.apply(
+      fontFamily: 'Inter',
+      fontFamilyFallback: devanagariFallback,
+      bodyColor: c.text,
+      displayColor: c.text,
+    ),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Inter', fontFamilyFallback: devanagariFallback),
   );
 }
+
+/// The font for Hindi letters in text set in a Latin font.
+const devanagariFallback = ['Noto Sans Devanagari'];
 
 /// Titles use Space Grotesk.
 const titleFont = 'Space Grotesk';

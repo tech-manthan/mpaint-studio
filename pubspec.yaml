@@ -8,6 +8,7 @@ environment:
 
 dependencies:
   archive: ^4.8.0
+  file_selector: ^1.1.0
   flutter:
     sdk: flutter
   flutter_svg: ^2.6.0
@@ -26,12 +27,18 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # Inter and Space Grotesk, both under the SIL Open Font License 1.1 (the
-  # licence files sit next to them and show in Settings > Open-source licences).
+  # Every font is under the SIL Open Font License 1.1 (the licence files sit
+  # next to them and show in Settings > Open-source licences). Noto Sans
+  # Devanagari covers Hindi; the others are for the text tool.
   assets:
     - assets/brushes/
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/SpaceGrotesk-OFL.txt
+    - assets/fonts/NotoSansDevanagari-OFL.txt
+    - assets/fonts/NotoSerif-OFL.txt
+    - assets/fonts/Caveat-OFL.txt
+    - assets/fonts/JetBrainsMono-OFL.txt
+    - assets/fonts/Baloo2-OFL.txt
   fonts:
     - family: Inter
       fonts:
@@ -39,3 +46,23 @@ flutter:
     - family: Space Grotesk
       fonts:
         - asset: assets/fonts/SpaceGrotesk.ttf
+    - family: Noto Sans Devanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari-Regular.ttf
+        - asset: assets/fonts/NotoSansDevanagari-Bold.ttf
+          weight: 700
+    - family: Noto Serif
+      fonts:
+        - asset: assets/fonts/NotoSerif-Regular.ttf
+        - asset: assets/fonts/NotoSerif-Bold.ttf
+          weight: 700
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat-Regular.ttf
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+    - family: Baloo 2
+      fonts:
+        - asset: assets/fonts/Baloo2-Medium.ttf
+          weight: 500

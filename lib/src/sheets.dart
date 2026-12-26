@@ -826,10 +826,12 @@ class MoreMenu extends StatelessWidget {
     this.onGuides,
     this.guidesOn = false,
     this.onAdjust,
+    this.onText,
+    this.onPicture,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
-  final VoidCallback? onSymmetry, onTimelapse, onGuides, onAdjust;
+  final VoidCallback? onSymmetry, onTimelapse, onGuides, onAdjust, onText, onPicture;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
   @override
@@ -904,6 +906,8 @@ class MoreMenu extends StatelessWidget {
               row('plus', 'New drawing', onNew),
               row('grid', 'My drawings', onDrawings),
               row('search', 'Fit to screen', onFit),
+              if (onText != null) row('text', 'Add text', onText!),
+              if (onPicture != null) row('image', 'Import a picture', onPicture!),
               if (onAdjust != null) row('adjust', 'Adjust colours and filters', onAdjust!),
               if (onSymmetry != null) row('flip', symmetryOn ? 'Symmetry (on)' : 'Symmetry', onSymmetry!),
               if (onGuides != null) row('grid', guidesOn ? 'Drawing guides (on)' : 'Drawing guides', onGuides!),

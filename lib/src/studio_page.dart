@@ -13,7 +13,10 @@ import 'gallery_page.dart';
 import 'settings.dart';
 import 'settings_page.dart';
 import 'sheets.dart';
+import 'package:file_selector/file_selector.dart';
+
 import 'adjust_sheet.dart';
+import 'text_sheet.dart';
 import 'theme.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
@@ -22,7 +25,7 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust }
+enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text }
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -50,6 +53,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// Where drawings are kept; null if the app's folder can't be used.
   DrawingStore? _store;
+
+  /// Fonts the person added for the text tool.
+  UserFonts? _userFonts;
 
   /// The file the open drawing saves to.
   File? _file;
@@ -279,6 +285,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final engine = _engine!;
     try {
       _store = await DrawingStore.open();
+      final fonts = UserFonts(Directory('${_store!.root.path}/Fonts'));
+      _userFonts = fonts;
+      unawaited(fonts.load());
     } on Object catch (e) {
       _toast(tr('Drawings can\'t be saved on this device: $e'));
     }
@@ -796,6 +805,70 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     onClose: _closeAll,
   );
 
+  /// Puts rendered text or a picture on a new layer in the middle of the
+  /// drawing and starts moving it, so it can be dragged into place.
+  void _placeOnNewLayer(RenderedText px, String name) {
+    final c = _canvas;
+    if (c == null) return;
+    final i = _layers.indexWhere((l) => l.id == _layer);
+    final id = c.addLayer(index: i < 0 ? _layers.length : i + 1);
+    c.renameLayer(id, name);
+    c.pasteRgba(
+      px.rgba,
+      px.width,
+      px.height,
+      at: Offset((c.width - px.width) / 2, (c.height - px.height) / 2),
+      layer: id,
+    );
+    if (_tool == Tool.move) _endTransform(apply: true);
+    setState(() {
+      _layer = id;
+      _panel = Panel.none;
+    });
+    _refreshLayers();
+    _startTransform();
+  }
+
+  Future<void> _addText(TextSpec spec) async {
+    final c = _canvas;
+    if (c == null) return;
+    final px = await renderText(spec, maxWidth: c.width * 0.9);
+    if (px == null || !mounted || !identical(_canvas, c)) return;
+    final line = spec.text.trim().split('\n').first;
+    _placeOnNewLayer(px, line.length > 24 ? '${line.substring(0, 24)}…' : line);
+  }
+
+  Future<void> _importPicture() async {
+    final c = _canvas;
+    if (c == null) return;
+    _closeAll();
+    final XFile? file;
+    try {
+      file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: 'Pictures',
+            extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
+            uniformTypeIdentifiers: ['public.image'],
+            mimeTypes: ['image/*'],
+          ),
+        ],
+      );
+    } on Object catch (e) {
+      _toast(tr('Pictures can\'t be opened here: $e'));
+      return;
+    }
+    if (file == null) return;
+    final px = await decodePicture(await file.readAsBytes(), maxWidth: c.width, maxHeight: c.height);
+    if (!mounted || !identical(_canvas, c)) return;
+    if (px == null) {
+      _toast(tr('That file isn\'t a picture MPaint Studio can open'));
+      return;
+    }
+    final name = file.name.replaceAll(RegExp(r'\.[A-Za-z0-9]+$'), '');
+    _placeOnNewLayer(px, name.isEmpty ? tr('Picture') : name);
+  }
+
   void _undo() {
     _adjustPreviewed = false;
     if (_tool == Tool.move) {
@@ -910,6 +983,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           _pickTool(Tool.select);
           setState(() => _wand = false);
         },
+        LogicalKeyboardKey.keyT => () => _openPanel(Panel.text),
         LogicalKeyboardKey.keyW => () {
           _pickTool(Tool.select);
           setState(() => _wand = true);
@@ -1265,6 +1339,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),
+      Panel.text => TextSheet(
+        color: _color,
+        userFonts: _userFonts,
+        onAdd: (spec) => unawaited(_addText(spec)),
+        onClose: _closeAll,
+      ),
       Panel.share => ShareSheet(
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
@@ -1393,6 +1473,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               guidesOn: !_guides.isOff,
               onTimelapse: _watchTimelapse,
               onAdjust: () => _openPanel(Panel.adjust),
+              onText: () => _openPanel(Panel.text),
+              onPicture: () => unawaited(_importPicture()),
               onPenOnly: (v) => _settings.penOnly = v,
               onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
               onTiming: (v) => _settings.showTiming = v,
@@ -1463,6 +1545,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
       onTiming: (v) => _settings.showTiming = v,
       onAdjust: () => _openPanel(Panel.adjust),
+      onText: () => _openPanel(Panel.text),
+      onPicture: () => unawaited(_importPicture()),
       onWand: () {
         _pickTool(Tool.select);
         setState(() => _wand = true);
@@ -1583,6 +1667,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),
+      Panel.text => TextSheet(
+        color: _color,
+        userFonts: _userFonts,
+        onAdd: (spec) => unawaited(_addText(spec)),
+        onClose: _closeAll,
+      ),
       Panel.share => ShareSheet(
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
