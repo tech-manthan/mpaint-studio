@@ -1011,9 +1011,23 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     onClose: () => setState(() => _refOpen = false),
   );
 
+  /// The animation's frames: the layers, without layer masks.
+  List<MPaintLayer> get _frames => [
+    for (final l in _layers)
+      if (!l.mask) l,
+  ];
+
+  /// The frame being drawn on: the layer picked, or the one its mask is on.
   int get _frameIndex {
-    final i = _layers.indexWhere((l) => l.id == _layer);
+    final i = _frameIndexOf(_layer);
     return i < 0 ? 0 : i;
+  }
+
+  int _frameIndexOf(int? id) {
+    final at = _layers.indexWhere((l) => l.id == id);
+    if (at < 0) return -1;
+    final own = _layers[at].mask && at > 0 ? _layers[at - 1].id : id;
+    return _frames.indexWhere((l) => l.id == own);
   }
 
   /// Tells the engine which frames to show: the current one with its
@@ -1022,25 +1036,25 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _showFrames() {
     final c = _canvas;
     if (c == null) return;
-    if (!_animating || _layers.isEmpty) {
+    if (!_animating || _frames.isEmpty) {
       c.setFrames(null);
       return;
     }
     if (_playing) {
-      c.setFrames([MPaintFrameShow(_layers[_playFrame.clamp(0, _layers.length - 1)].id)]);
+      c.setFrames([MPaintFrameShow(_frames[_playFrame.clamp(0, _frames.length - 1)].id)]);
       return;
     }
-    final i = _layers.indexWhere((l) => l.id == _layer);
+    final i = _frameIndexOf(_layer);
     // A frame just added isn't in the list yet; the next tick shows it.
     if (i < 0) return;
     c.setFrames([
       if (_onion && i > 0)
-        MPaintFrameShow(_layers[i - 1].id, opacity: 0.5, tint: const Color(0xFFE5484D), tintAmount: 0.85),
+        MPaintFrameShow(_frames[i - 1].id, opacity: 0.5, tint: const Color(0xFFE5484D), tintAmount: 0.85),
       if (_onion && i > 1)
-        MPaintFrameShow(_layers[i - 2].id, opacity: 0.22, tint: const Color(0xFFE5484D), tintAmount: 0.85),
-      MPaintFrameShow(_layers[i].id),
-      if (_onion && i + 1 < _layers.length)
-        MPaintFrameShow(_layers[i + 1].id, opacity: 0.4, tint: const Color(0xFF2A9D5C), tintAmount: 0.85),
+        MPaintFrameShow(_frames[i - 2].id, opacity: 0.22, tint: const Color(0xFFE5484D), tintAmount: 0.85),
+      MPaintFrameShow(_frames[i].id),
+      if (_onion && i + 1 < _frames.length)
+        MPaintFrameShow(_frames[i + 1].id, opacity: 0.4, tint: const Color(0xFF2A9D5C), tintAmount: 0.85),
     ]);
   }
 
@@ -1066,23 +1080,23 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _showFrames();
       return;
     }
-    if (_layers.length < 2) return;
+    if (_frames.length < 2) return;
     setState(() {
       _playing = true;
       _playFrame = _frameIndex;
     });
     _showFrames();
     _playTimer = Timer.periodic(Duration(milliseconds: (1000 / _fps).round()), (_) {
-      if (!mounted || _layers.isEmpty) return;
-      setState(() => _playFrame = (_playFrame + 1) % _layers.length);
+      if (!mounted || _frames.isEmpty) return;
+      setState(() => _playFrame = (_playFrame + 1) % _frames.length);
       _showFrames();
     });
   }
 
   void _pickFrame(int i) {
-    if (i < 0 || i >= _layers.length) return;
+    if (i < 0 || i >= _frames.length) return;
     _stopPlaying();
-    setState(() => _layer = _layers[i].id);
+    setState(() => _layer = _frames[i].id);
     _showFrames();
   }
 
@@ -1107,8 +1121,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   Future<void> _shareAnimation({required bool video}) async {
     final c = _canvas, store = _store, f = _file;
-    if (c == null || store == null || f == null || _layers.isEmpty) return;
-    final frames = [for (final l in _layers) l.id];
+    if (c == null || store == null || f == null || _frames.isEmpty) return;
+    final frames = [for (final l in _frames) l.id];
     try {
       if (!video) {
         final out = store.exportFile(f, 'gif');
@@ -1234,7 +1248,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _addLayer() {
     final c = _canvas;
     if (c == null) return;
-    final i = _layers.indexWhere((l) => l.id == _layer);
+    var i = _layers.indexWhere((l) => l.id == _layer);
+    // Above the layer's mask, not between them.
+    if (i >= 0 && i + 1 < _layers.length && _layers[i + 1].mask && !_layers[i].mask) i++;
     final id = c.addLayer(index: i < 0 ? _layers.length : i + 1);
     setState(() => _layer = id);
   }
@@ -1247,7 +1263,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _deleteLayer() {
     final c = _canvas, l = _layer;
-    if (c == null || l == null || _layers.length < 2) return;
+    if (c == null || l == null || _layers.where((x) => !x.mask).length < 2) return;
+    final i = _layers.indexWhere((x) => x.id == l);
+    // A layer goes with its mask.
+    if (i >= 0 && !_layers[i].mask && i + 1 < _layers.length && _layers[i + 1].mask) c.removeLayer(_layers[i + 1].id);
     c.removeLayer(l);
     setState(() => _layer = null);
   }
@@ -1538,7 +1557,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final fillBar = FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
     final animBar = _animating
         ? AnimationBar(
-            count: _layers.length,
+            count: _frames.length,
             current: _playing ? _playFrame : _frameIndex,
             playing: _playing,
             onion: _onion,
@@ -1731,6 +1750,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           setState(() => _layer = id);
           if (_animating) _showFrames();
         },
+        onGroupsChanged: () => setState(() {}),
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),
@@ -1744,7 +1764,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
         canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
-        animation: _animating && _layers.length > 1,
+        animation: _animating && _frames.length > 1,
         canAnimationVideo: MPaintTimelapse.canEncodeVideo,
         onShare: (f) {
           _closeAll();
@@ -2056,6 +2076,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                 setState(() => _layer = id);
                 if (_animating) _showFrames();
               },
+              onGroupsChanged: () => setState(() {}),
             ),
           ],
         ),
@@ -2112,7 +2133,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         title: _title,
         subtitle: '${canvas.width} × ${canvas.height} px · ${_layers.length} layer${_layers.length == 1 ? '' : 's'}',
         canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
-        animation: _animating && _layers.length > 1,
+        animation: _animating && _frames.length > 1,
         canAnimationVideo: MPaintTimelapse.canEncodeVideo,
         onShare: (f) {
           _closeAll();

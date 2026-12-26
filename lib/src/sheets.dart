@@ -400,6 +400,7 @@ class LayersSheet extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.onClose,
+    this.onGroupsChanged,
   });
   final MPaintCanvas canvas;
   final List<MPaintLayer> layers;
@@ -407,17 +408,20 @@ class LayersSheet extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final VoidCallback? onClose;
 
+  /// Groups changed (they live on the canvas, not in [layers]).
+  final VoidCallback? onGroupsChanged;
+
   static String blendName(MPaintBlendMode m) {
     final n = m.name.replaceAllMapped(RegExp('[A-Z]'), (x) => ' ${x[0]!.toLowerCase()}');
     return n[0].toUpperCase() + n.substring(1);
   }
 
-  Future<void> _rename(BuildContext context, MPaintLayer layer) async {
-    final controller = TextEditingController(text: layer.name);
+  Future<String?> _askName(BuildContext context, String title, String now) async {
+    final controller = TextEditingController(text: now);
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr('Rename layer')),
+        title: Text(tr(title)),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -432,14 +436,96 @@ class LayersSheet extends StatelessWidget {
     );
     controller.dispose();
     final trimmed = name?.trim() ?? '';
-    if (trimmed.isNotEmpty) canvas.renameLayer(layer.id, trimmed);
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  Future<void> _rename(BuildContext context, MPaintLayer layer) async {
+    final name = await _askName(context, 'Rename layer', layer.name);
+    if (name != null) canvas.renameLayer(layer.id, name);
+  }
+
+  /// The layer mask on the layer at [i] (bottom first), if it has one.
+  MPaintLayer? _maskOf(int i) {
+    final above = i + 1 < layers.length ? layers[i + 1] : null;
+    return layers[i].mask || above == null || !above.mask ? null : above;
+  }
+
+  /// A layer and its mask move together.
+  List<MPaintLayer> _unit(int i) => [layers[i], ?_maskOf(i)];
+
+  void _move(MPaintLayer layer, {required bool up}) {
+    final i = layers.indexOf(layer);
+    final unit = _unit(i);
+    if (up) {
+      final next = i + unit.length;
+      if (next >= layers.length) return;
+      for (final (j, l) in _unit(next).indexed) {
+        canvas.moveLayer(l.id, i + j);
+      }
+    } else {
+      if (i == 0) return;
+      var start = i - 1;
+      if (layers[start].mask && start > 0) start--;
+      for (final (j, l) in unit.indexed) {
+        canvas.moveLayer(l.id, start + j);
+      }
+    }
+  }
+
+  void _setGroups(List<MPaintGroup> groups) {
+    canvas.setGroups(groups);
+    onGroupsChanged?.call();
+  }
+
+  void _putInGroup(MPaintLayer layer, int group) {
+    final i = layers.indexOf(layer);
+    for (final l in _unit(i)) {
+      canvas.setLayerMaskAndGroup(l.id, mask: l.mask, group: group);
+    }
+  }
+
+  void _newGroup(MPaintLayer layer) {
+    final groups = canvas.groups;
+    final id = groups.fold<int>(0, (a, g) => g.id > a ? g.id : a) + 1;
+    _setGroups([...groups, MPaintGroup(id: id, name: '${tr('Group')} $id')]);
+    _putInGroup(layer, id);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
-    final top = layers.reversed.toList();
-    final current = layers.where((l) => l.id == selected).firstOrNull ?? layers.lastOrNull;
+    final groups = {for (final g in canvas.groups) g.id: g};
+    final currentAny = layers.where((l) => l.id == selected).firstOrNull ?? layers.lastOrNull;
+    // The row picked: a mask picks the layer it is on.
+    final currentIndex = currentAny == null ? -1 : layers.indexOf(currentAny);
+    final current = currentAny != null && currentAny.mask && currentIndex > 0 ? layers[currentIndex - 1] : currentAny;
+    final editingMask = currentAny != null && currentAny.mask;
+    final rows = <Widget>[];
+    var number = layers.where((l) => !l.mask).length;
+    int? openGroup;
+    for (var i = layers.length - 1; i >= 0; i--) {
+      final l = layers[i];
+      if (l.mask && i > 0) continue;
+      final group = groups[l.group];
+      if (group != null && openGroup != group.id) {
+        rows.add(_groupRow(context, c, group));
+      }
+      openGroup = group?.id;
+      final n = number--;
+      if (group != null && group.collapsed) continue;
+      rows.add(
+        _layerRow(
+          context,
+          c,
+          l,
+          _maskOf(i),
+          n,
+          picked: l.id == current?.id,
+          inGroup: group != null,
+          editingMask: editingMask && l.id == current?.id,
+        ),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -453,223 +539,388 @@ class LayersSheet extends StatelessWidget {
               label: tr('Add a layer'),
               size: 40,
               onPressed: () {
-                final index = current == null ? layers.length : layers.indexOf(current) + 1;
-                onSelect(canvas.addLayer(index: index));
+                final at = current == null
+                    ? layers.length
+                    : layers.indexOf(current) + _unit(layers.indexOf(current)).length;
+                final id = canvas.addLayer(index: at);
+                if (current != null && current.group != 0) {
+                  canvas.setLayerMaskAndGroup(id, mask: false, group: current.group);
+                }
+                onSelect(id);
               },
             ),
           ],
         ),
-        for (final (i, l) in top.indexed)
-          Material(
-            color: l.id == current?.id ? c.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => onSelect(l.id),
-              onLongPress: () => _rename(context, l),
-              child: Padding(
-                // A clipping mask sits indented over the layer it clips to.
-                padding: EdgeInsets.fromLTRB(l.clipped ? 28 : 8, 4, 4, 4),
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: StudioColors.paper,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: c.line),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        tr('${layers.length - i}'),
-                        style: const TextStyle(color: Color(0xFF55555C), fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
-                        children: [
-                          Text(
-                            tr(l.name.isEmpty ? 'Layer ${layers.length - i}' : l.name),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                          ),
-                          Text(
-                            tr(
-                              [
-                                '${(l.opacity * 100).round()}%',
-                                blendName(l.blend),
-                                if (l.clipped) 'Clipped',
-                                if (l.alphaLocked) 'Locked',
-                              ].join(' · '),
-                            ),
-                            style: TextStyle(fontSize: 12, color: c.text2),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ToolButton(
-                      icon: l.visible ? 'eye' : 'eyeoff',
-                      label: l.visible ? 'Hide ${l.name}' : 'Show ${l.name}',
-                      color: c.text2,
-                      onPressed: () =>
-                          canvas.setLayerProps(l.id, opacity: l.opacity, visible: !l.visible, blend: l.blend),
-                    ),
-                  ],
-                ),
+        ...rows,
+        _paperRow(c),
+        if (current != null && editingMask)
+          _maskSettings(context, c, current, currentAny)
+        else if (current != null)
+          _settings(context, c, current, groups[current.group]),
+      ],
+    );
+  }
+
+  Widget _groupRow(BuildContext context, StudioColors c, MPaintGroup g) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _setGroups([for (final x in canvas.groups) x.id == g.id ? x.copyWith(collapsed: !x.collapsed) : x]),
+      onLongPress: () async {
+        final name = await _askName(context, 'Rename group', g.name);
+        if (name != null) _setGroups([for (final x in canvas.groups) x.id == g.id ? x.copyWith(name: name) : x]);
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 2, 4, 2),
+        child: Row(
+          spacing: 10,
+          children: [
+            StudioIcon(g.collapsed ? 'chevronRight' : 'chevronDown', size: 18, color: c.text2),
+            StudioIcon('folder', size: 20, color: c.text2),
+            Expanded(
+              child: Text(
+                tr(g.name),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
               ),
             ),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-          child: Row(
-            spacing: 12,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: canvas.background,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: c.line),
+            if (g.opacity < 1) Text('${(g.opacity * 100).round()}%', style: TextStyle(fontSize: 12, color: c.text2)),
+            ToolButton(
+              icon: g.visible ? 'eye' : 'eyeoff',
+              label: g.visible ? '${tr('Hide the group')} ${g.name}' : '${tr('Show the group')} ${g.name}',
+              color: c.text2,
+              onPressed: () =>
+                  _setGroups([for (final x in canvas.groups) x.id == g.id ? x.copyWith(visible: !x.visible) : x]),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _layerRow(
+    BuildContext context,
+    StudioColors c,
+    MPaintLayer l,
+    MPaintLayer? mask,
+    int n, {
+    required bool picked,
+    required bool inGroup,
+    required bool editingMask,
+  }) => Material(
+    color: picked ? c.accentSoft : Colors.transparent,
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => onSelect(l.id),
+      onLongPress: () => _rename(context, l),
+      child: Padding(
+        // A clipping mask sits indented over the layer it clips to; layers in
+        // a group sit under its name.
+        padding: EdgeInsets.fromLTRB(8.0 + (l.clipped ? 20 : 0) + (inGroup ? 18 : 0), 4, 4, 4),
+        child: Row(
+          spacing: 12,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: StudioColors.paper,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: picked && !editingMask ? c.accent : c.line,
+                  width: picked && !editingMask ? 2 : 1,
                 ),
               ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(tr('Paper'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                    Text(tr('${canvas.width} × ${canvas.height} px'), style: TextStyle(fontSize: 12, color: c.text2)),
-                  ],
-                ),
+              alignment: Alignment.center,
+              child: Text(
+                tr('$n'),
+                style: const TextStyle(color: Color(0xFF55555C), fontWeight: FontWeight.w600),
               ),
-              PopupMenuButton<Color>(
-                tooltip: tr('Paper colour'),
-                icon: StudioIcon('more', size: 18, color: c.text2),
-                onSelected: (color) => canvas.background = color,
-                itemBuilder: (_) => [
-                  for (final (name, color) in NewDrawingSheet.papers)
-                    PopupMenuItem(
-                      value: color,
-                      child: Row(
-                        spacing: 10,
-                        children: [
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: c.line),
-                            ),
-                          ),
-                          Text(tr('$name paper')),
-                        ],
-                      ),
+            ),
+            if (mask != null)
+              Semantics(
+                button: true,
+                selected: editingMask,
+                label: tr('Edit the mask'),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => onSelect(mask.id),
+                  child: Container(
+                    width: 30,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: mask.visible ? const Color(0xFF2A2A2D) : c.raise,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: editingMask ? c.accent : c.line, width: editingMask ? 2 : 1),
                     ),
+                    alignment: Alignment.center,
+                    child: StudioIcon('mask', size: 16, color: mask.visible ? Colors.white : c.text2),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    tr(l.name.isEmpty ? 'Layer $n' : l.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    [
+                      '${(l.opacity * 100).round()}%',
+                      tr(blendName(l.blend)),
+                      if (l.clipped) tr('Clipped'),
+                      if (l.alphaLocked) tr('Locked'),
+                      if (mask != null) tr(mask.visible ? 'Mask' : 'Mask off'),
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 12, color: c.text2),
+                  ),
                 ],
               ),
+            ),
+            ToolButton(
+              icon: l.visible ? 'eye' : 'eyeoff',
+              label: l.visible ? 'Hide ${l.name}' : 'Show ${l.name}',
+              color: c.text2,
+              onPressed: () => canvas.setLayerProps(l.id, opacity: l.opacity, visible: !l.visible, blend: l.blend),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _paperRow(StudioColors c) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+    child: Row(
+      spacing: 12,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: canvas.background,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: c.line),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(tr('Paper'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(tr('${canvas.width} × ${canvas.height} px'), style: TextStyle(fontSize: 12, color: c.text2)),
             ],
           ),
         ),
-        if (current != null)
-          Container(
-            margin: const EdgeInsets.only(top: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: c.raise, borderRadius: BorderRadius.circular(16)),
-            child: Column(
-              children: [
-                LabeledSlider(
-                  label: tr('Opacity'),
-                  value: current.opacity,
-                  onChanged: (v) => canvas.setLayerProps(
-                    current.id,
-                    opacity: v,
-                    visible: current.visible,
-                    blend: current.blend,
-                    record: false,
-                  ),
-                  onChangeEnd: (_) => canvas.recordLayerProps(current.id, current),
-                ),
-                Row(
+        PopupMenuButton<Color>(
+          tooltip: tr('Paper colour'),
+          icon: StudioIcon('more', size: 18, color: c.text2),
+          onSelected: (color) => canvas.background = color,
+          itemBuilder: (_) => [
+            for (final (name, color) in NewDrawingSheet.papers)
+              PopupMenuItem(
+                value: color,
+                child: Row(
+                  spacing: 10,
                   children: [
-                    SizedBox(width: 96, child: Text(tr('Blend'), style: TextStyle(fontSize: 14))),
-                    Expanded(
-                      child: DropdownButton<MPaintBlendMode>(
-                        value: current.blend,
-                        isExpanded: true,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (final m in MPaintBlendMode.values)
-                            DropdownMenuItem(value: m, child: Text(tr(blendName(m)))),
-                        ],
-                        onChanged: (m) {
-                          if (m != null) {
-                            canvas.setLayerProps(
-                              current.id,
-                              opacity: current.opacity,
-                              visible: current.visible,
-                              blend: m,
-                            );
-                          }
-                        },
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.line),
                       ),
                     ),
+                    Text(tr('$name paper')),
                   ],
                 ),
-                _LayerSwitch(
-                  label: tr('Clip to the layer below'),
-                  value: current.clipped,
-                  onChanged: layers.first.id == current.id
-                      ? null
-                      : (v) => canvas.setLayerFlags(current.id, clipped: v, alphaLocked: current.alphaLocked),
-                ),
-                _LayerSwitch(
-                  label: tr('Paint only on what is there'),
-                  value: current.alphaLocked,
-                  onChanged: (v) => canvas.setLayerFlags(current.id, clipped: current.clipped, alphaLocked: v),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    ToolButton(icon: 'rename', label: tr('Rename layer'), onPressed: () => _rename(context, current)),
-                    ToolButton(
-                      icon: 'duplicate',
-                      label: tr('Duplicate layer'),
-                      onPressed: () => onSelect(canvas.duplicateLayer(current.id)),
-                    ),
-                    ToolButton(
-                      icon: 'up',
-                      label: tr('Move layer up'),
-                      onPressed: layers.last.id == current.id
-                          ? null
-                          : () => canvas.moveLayer(current.id, layers.indexOf(current) + 1),
-                    ),
-                    ToolButton(
-                      icon: 'down',
-                      label: tr('Move layer down'),
-                      onPressed: layers.first.id == current.id
-                          ? null
-                          : () => canvas.moveLayer(current.id, layers.indexOf(current) - 1),
-                    ),
-                    ToolButton(
-                      icon: 'trash',
-                      label: tr('Delete layer'),
-                      color: c.accent,
-                      onPressed: layers.length > 1 ? () => canvas.removeLayer(current.id) : null,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+              ),
+          ],
+        ),
       ],
+    ),
+  );
+
+  Widget _maskSettings(BuildContext context, StudioColors c, MPaintLayer owner, MPaintLayer mask) => Container(
+    margin: const EdgeInsets.only(top: 10),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: c.raise, borderRadius: BorderRadius.circular(16)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(tr('Layer mask'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 6),
+          child: Text(
+            tr('Paint to hide parts of the layer, erase to bring them back. It shows red while you paint.'),
+            style: TextStyle(fontSize: 12, color: c.text2),
+          ),
+        ),
+        _LayerSwitch(
+          label: tr('Mask on'),
+          value: mask.visible,
+          onChanged: (v) => canvas.setLayerProps(mask.id, opacity: mask.opacity, visible: v, blend: mask.blend),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(child: StudioButton('Back to the layer', onPressed: () => onSelect(owner.id))),
+            ToolButton(
+              icon: 'trash',
+              label: tr('Delete the mask'),
+              color: c.accent,
+              onPressed: () {
+                canvas.removeLayer(mask.id);
+                onSelect(owner.id);
+              },
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _settings(BuildContext context, StudioColors c, MPaintLayer current, MPaintGroup? group) {
+    final i = layers.indexOf(current);
+    final mask = _maskOf(i);
+    final below = i > 0 ? layers[i - 1] : null;
+    final aboveIndex = i + _unit(i).length;
+    final above = aboveIndex < layers.length ? layers[aboveIndex] : null;
+    final joinable = current.group == 0
+        ? [below, above].whereType<MPaintLayer>().where((l) => l.group != 0).firstOrNull?.group
+        : null;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: c.raise, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        children: [
+          LabeledSlider(
+            label: tr('Opacity'),
+            value: current.opacity,
+            onChanged: (v) => canvas.setLayerProps(
+              current.id,
+              opacity: v,
+              visible: current.visible,
+              blend: current.blend,
+              record: false,
+            ),
+            onChangeEnd: (_) => canvas.recordLayerProps(current.id, current),
+          ),
+          Row(
+            children: [
+              SizedBox(width: 96, child: Text(tr('Blend'), style: const TextStyle(fontSize: 14))),
+              Expanded(
+                child: DropdownButton<MPaintBlendMode>(
+                  value: current.blend,
+                  isExpanded: true,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final m in MPaintBlendMode.values) DropdownMenuItem(value: m, child: Text(tr(blendName(m)))),
+                  ],
+                  onChanged: (m) {
+                    if (m != null) {
+                      canvas.setLayerProps(current.id, opacity: current.opacity, visible: current.visible, blend: m);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          _LayerSwitch(
+            label: tr('Clip to the layer below'),
+            value: current.clipped,
+            onChanged: layers.first.id == current.id
+                ? null
+                : (v) => canvas.setLayerFlags(current.id, clipped: v, alphaLocked: current.alphaLocked),
+          ),
+          _LayerSwitch(
+            label: tr('Paint only on what is there'),
+            value: current.alphaLocked,
+            onChanged: (v) => canvas.setLayerFlags(current.id, clipped: current.clipped, alphaLocked: v),
+          ),
+          if (group != null) ...[
+            const Divider(height: 16),
+            LabeledSlider(
+              label: tr('Group'),
+              value: group.opacity,
+              onChanged: (v) =>
+                  _setGroups([for (final x in canvas.groups) x.id == group.id ? x.copyWith(opacity: v) : x]),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 2,
+            children: [
+              ToolButton(icon: 'rename', label: tr('Rename layer'), onPressed: () => _rename(context, current)),
+              ToolButton(
+                icon: 'duplicate',
+                label: tr('Duplicate layer'),
+                onPressed: () => onSelect(canvas.duplicateLayer(current.id)),
+              ),
+              ToolButton(
+                icon: 'mask',
+                label: tr(mask == null ? 'Add a mask' : 'Edit the mask'),
+                onPressed: () {
+                  if (mask != null) {
+                    onSelect(mask.id);
+                    return;
+                  }
+                  final id = canvas.addLayer(index: i + 1);
+                  canvas.setLayerMaskAndGroup(id, mask: true, group: current.group);
+                  canvas.renameLayer(id, tr('Mask'));
+                  onSelect(id);
+                },
+              ),
+              if (current.group == 0)
+                ToolButton(
+                  icon: 'folder',
+                  label: tr(joinable != null ? 'Join the group next to it' : 'Put in a new group'),
+                  onPressed: () => joinable != null ? _putInGroup(current, joinable) : _newGroup(current),
+                )
+              else
+                ToolButton(
+                  icon: 'ungroup',
+                  label: tr('Take out of the group'),
+                  onPressed: () => _putInGroup(current, 0),
+                ),
+              ToolButton(
+                icon: 'up',
+                label: tr('Move layer up'),
+                onPressed: aboveIndex >= layers.length ? null : () => _move(current, up: true),
+              ),
+              ToolButton(
+                icon: 'down',
+                label: tr('Move layer down'),
+                onPressed: i == 0 ? null : () => _move(current, up: false),
+              ),
+              ToolButton(
+                icon: 'trash',
+                label: tr('Delete layer'),
+                color: c.accent,
+                onPressed: layers.where((l) => !l.mask).length > 1
+                    ? () {
+                        for (final l in _unit(i).reversed) {
+                          canvas.removeLayer(l.id);
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

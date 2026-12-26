@@ -171,9 +171,13 @@ class StudioButton extends StatelessWidget {
             spacing: 8,
             children: [
               if (icon != null) StudioIcon(icon!, size: 20, color: fg),
-              Text(
-                tr(text),
-                style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w600),
+              Flexible(
+                child: Text(
+                  tr(text),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),

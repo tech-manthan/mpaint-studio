@@ -95,6 +95,33 @@ void main() {
                   await tester.pump(const Duration(milliseconds: 300));
                 }
                 expect(find.textContaining('Locked'), findsOneWidget, reason: 'alpha lock');
+                Future<void> settle(Finder until) async {
+                  for (var i = 0; i < 12 && until.evaluate().isEmpty; i++) {
+                    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+                    await tester.pump(const Duration(milliseconds: 300));
+                  }
+                }
+
+                // A layer mask: added, edited, then back to the layer.
+                await tester.ensureVisible(find.byTooltip('Add a mask'));
+                await tester.pump();
+                await tester.tap(find.byTooltip('Add a mask'));
+                await settle(find.text('Layer mask'));
+                expect(find.text('Layer mask'), findsOneWidget, reason: 'mask settings');
+                expect(tester.takeException(), isNull, reason: 'mask settings');
+                await tester.ensureVisible(find.text('Back to the layer'));
+                await tester.pump();
+                await tester.tap(find.text('Back to the layer'));
+                await settle(find.byTooltip('Edit the mask'));
+                expect(find.bySemanticsLabel('Edit the mask'), findsWidgets);
+                // A group from the layer.
+                await tester.ensureVisible(find.byTooltip('Put in a new group'));
+                await tester.pump();
+                await tester.tap(find.byTooltip('Put in a new group'));
+                await settle(find.text('Group 1'));
+                expect(find.text('Group 1'), findsOneWidget, reason: 'group row');
+                expect(find.byTooltip('Take out of the group'), findsOneWidget);
+                expect(tester.takeException(), isNull, reason: 'group row');
               }
               await tester.ensureVisible(find.byTooltip('Close').first);
               await tester.pump();

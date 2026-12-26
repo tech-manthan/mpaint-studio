@@ -494,4 +494,22 @@ const hindiStrings = <String, String>{
   'Delete for good': 'हमेशा के लिए हटाएँ',
   '{days} days left': '{days} दिन बाकी',
   'Open a file: Photoshop, OpenRaster or a picture': 'फ़ाइल खोलें: फ़ोटोशॉप, ओपनरास्टर या कोई तस्वीर',
+  // Layer masks and groups.
+  'Group': 'समूह',
+  'Rename group': 'समूह का नाम बदलें',
+  'Hide the group': 'समूह छिपाएँ',
+  'Show the group': 'समूह दिखाएँ',
+  'Edit the mask': 'मास्क बदलें',
+  'Mask': 'मास्क',
+  'Mask off': 'मास्क बंद',
+  'Layer mask': 'लेयर मास्क',
+  'Paint to hide parts of the layer, erase to bring them back. It shows red while you paint.':
+      'लेयर के हिस्से छिपाने के लिए पेंट करें, वापस लाने के लिए मिटाएँ। पेंट करते समय यह लाल दिखता है।',
+  'Mask on': 'मास्क चालू',
+  'Back to the layer': 'लेयर पर वापस',
+  'Delete the mask': 'मास्क हटाएँ',
+  'Add a mask': 'मास्क जोड़ें',
+  'Join the group next to it': 'पास वाले समूह में जोड़ें',
+  'Put in a new group': 'नए समूह में रखें',
+  'Take out of the group': 'समूह से बाहर निकालें',
 };
