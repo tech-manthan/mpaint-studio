@@ -844,10 +844,20 @@ class MoreMenu extends StatelessWidget {
     this.onPicture,
     this.onAnimation,
     this.animating = false,
+    this.onLiquify,
+    this.onReference,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
-  final VoidCallback? onSymmetry, onTimelapse, onGuides, onAdjust, onText, onPicture, onAnimation;
+  final VoidCallback? onSymmetry,
+      onTimelapse,
+      onGuides,
+      onAdjust,
+      onText,
+      onPicture,
+      onAnimation,
+      onLiquify,
+      onReference;
   final bool animating;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
@@ -924,6 +934,8 @@ class MoreMenu extends StatelessWidget {
               row('grid', 'My drawings', onDrawings),
               row('search', 'Fit to screen', onFit),
               if (onAnimation != null) row('frames', animating ? 'Animation (on)' : 'Animation', onAnimation!),
+              if (onLiquify != null) row('liquify', 'Liquify', onLiquify!),
+              if (onReference != null) row('reference', 'Reference', onReference!),
               if (onText != null) row('text', 'Add text', onText!),
               if (onPicture != null) row('image', 'Import a picture', onPicture!),
               if (onAdjust != null) row('adjust', 'Adjust colours and filters', onAdjust!),
@@ -958,13 +970,15 @@ class GuidesSheet extends StatelessWidget {
     (MPaintGuideKind.isometric, 'Isometric', 'Lines at 30 degrees, for boxes and rooms'),
     (MPaintGuideKind.onePoint, 'One-point perspective', 'Everything heads to one point on the horizon'),
     (MPaintGuideKind.twoPoint, 'Two-point perspective', 'Two points on the horizon, for corners of buildings'),
+    (MPaintGuideKind.threePoint, 'Three-point perspective', 'Looking up at or down on tall things'),
+    (MPaintGuideKind.ruler, 'Ruler', 'A straight edge to draw along'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
     final g = guides;
-    final perspective = g.kind == MPaintGuideKind.onePoint || g.kind == MPaintGuideKind.twoPoint;
+    final perspective = g.isPerspective || g.kind == MPaintGuideKind.ruler;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1000,13 +1014,25 @@ class GuidesSheet extends StatelessWidget {
               onChanged: (v) => onChanged(g.copyWith(size: v.roundToDouble())),
             )
           else ...[
-            LabeledSlider(
-              label: tr('Horizon'),
-              value: g.left.dy,
-              max: canvasSize.height,
-              text: '${(g.left.dy / canvasSize.height * 100).round()}%',
-              onChanged: (v) => onChanged(g.copyWith(left: Offset(g.left.dx, v), right: Offset(g.right.dx, v))),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                tr(
+                  g.kind == MPaintGuideKind.ruler
+                      ? 'Drag the blue dots on the drawing to place the ruler.'
+                      : 'Drag the blue dots on the drawing to move the points.',
+                ),
+                style: TextStyle(fontSize: 13, color: c.text2),
+              ),
             ),
+            if (g.kind != MPaintGuideKind.ruler)
+              LabeledSlider(
+                label: tr('Horizon'),
+                value: g.left.dy,
+                max: canvasSize.height,
+                text: '${(g.left.dy / canvasSize.height * 100).round()}%',
+                onChanged: (v) => onChanged(g.copyWith(left: Offset(g.left.dx, v), right: Offset(g.right.dx, v))),
+              ),
             if (g.kind == MPaintGuideKind.twoPoint)
               LabeledSlider(
                 label: tr('Points apart'),

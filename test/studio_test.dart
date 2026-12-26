@@ -218,6 +218,56 @@ void main() {
             expect(find.byTooltip('Add a frame'), findsNothing);
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
+            // Liquify: the bar fits, a drag warps, Done keeps it.
+            await tester.ensureVisible(find.text('Liquify'));
+            await tester.pump();
+            await tester.tap(find.text('Liquify'));
+            await tester.pump();
+            expect(find.byTooltip('Twirl right'), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'liquify bar');
+            final undoBefore = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas.stats.undoSteps;
+            await tester.dragFrom(tester.getCenter(find.byType(MPaintCanvasView)), const Offset(60, 10));
+            await tester.pump();
+            await tester.tap(find.text('Done'));
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(find.byTooltip('Twirl right'), findsNothing);
+            expect(
+              tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas.stats.undoSteps,
+              greaterThanOrEqualTo(undoBefore),
+            );
+            // The reference window opens and closes.
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
+            await tester.ensureVisible(find.text('Reference'));
+            await tester.pump();
+            await tester.tap(find.text('Reference'));
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+            await tester.pump();
+            expect(find.byTooltip('Close the reference'), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'reference window');
+            await tester.tap(find.byTooltip('Close the reference'));
+            await tester.pump();
+            expect(find.byTooltip('Close the reference'), findsNothing);
+            // A ruler from the guides panel.
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
+            await tester.ensureVisible(find.text('Drawing guides (on)'));
+            await tester.pump();
+            await tester.tap(find.text('Drawing guides (on)'));
+            await tester.pump();
+            await tester.ensureVisible(find.text('Ruler'));
+            await tester.pump();
+            await tester.tap(find.text('Ruler'));
+            await tester.pump();
+            expect(find.textContaining('place the ruler'), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: 'ruler');
+            await tester.ensureVisible(find.byTooltip('Close').first);
+            await tester.pump();
+            await tester.tap(find.byTooltip('Close').first);
+            await tester.pump();
+            await tester.tap(find.byTooltip('More'));
+            await tester.pump();
             // Text goes on a new layer, ready to move.
             await tester.ensureVisible(find.text('Add text'));
             await tester.pump();

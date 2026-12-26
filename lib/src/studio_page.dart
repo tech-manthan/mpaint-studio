@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ import 'sheets.dart';
 import 'package:file_selector/file_selector.dart';
 
 import 'adjust_sheet.dart';
+import 'reference_window.dart';
 import 'text_sheet.dart';
 import 'theme.dart';
 import 'timelapse_page.dart';
@@ -99,6 +101,20 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   int _fps = 8;
   int _playFrame = 0;
   Timer? _playTimer;
+
+  // Liquify.
+  bool _liquifying = false;
+  MPaintLiquifyMode _liqMode = MPaintLiquifyMode.push;
+  double _liqSize = 80;
+  double _liqStrength = 0.5;
+  Offset _liqAt = Offset.zero;
+  Timer? _liqHold;
+
+  // Reference window.
+  bool _refOpen = false;
+  bool _refIsDrawing = true;
+  ui.Image? _refImage;
+  Timer? _refTimer;
 
   /// Outlines of what is selected, in canvas pixels, shown dashed.
   List<List<Offset>> _outlines = const [];
@@ -329,7 +345,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final old = _canvas;
     _playTimer?.cancel();
     _playTimer = null;
+    _liqHold?.cancel();
     setState(() {
+      _liquifying = false;
       _animating = false;
       _playing = false;
       _canvas = canvas;
@@ -518,6 +536,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _keys.dispose();
     _shapeNoteTimer?.cancel();
     _playTimer?.cancel();
+    _liqHold?.cancel();
+    _refTimer?.cancel();
+    _refImage?.dispose();
     _canvas?.dispose();
     _engine?.dispose();
     super.dispose();
@@ -582,6 +603,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _openPanel(Panel p) {
     _adjustPreviewed = false;
+    _endLiquify(keep: true);
     setState(() {
       _panel = _panel == p ? Panel.none : p;
       _showMore = false;
@@ -590,6 +612,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _pickTool(Tool t) {
+    _endLiquify(keep: true);
     if (t == Tool.brush && _tool == Tool.brush) {
       // On a computer the brushes are always in the side dock.
       if (_form != Form.laptop) _openPanel(Panel.brushes);
@@ -825,6 +848,121 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     onClose: _closeAll,
   );
 
+  void _startLiquify() {
+    final c = _canvas, l = _layer ?? _layers.lastOrNull?.id;
+    if (c == null || l == null) return;
+    if (_tool == Tool.move) _endTransform(apply: true);
+    _stopPlaying();
+    if (!c.liquifyBegin(l)) {
+      _toast(tr('Pick a layer to liquify'));
+      return;
+    }
+    setState(() {
+      _liquifying = true;
+      _panel = Panel.none;
+      _showMore = false;
+      _picking = false;
+      _liqSize = _liqSize.clamp(8, _liqMaxSize);
+    });
+  }
+
+  double get _liqMaxSize => ((_canvas?.width ?? 1000) / 3).clamp(40, 600).toDouble();
+
+  void _endLiquify({required bool keep}) {
+    if (!_liquifying) return;
+    _liqHold?.cancel();
+    _liqHold = null;
+    _canvas?.liquifyEnd(keep: keep);
+    setState(() => _liquifying = false);
+    _refreshReferenceSoon();
+  }
+
+  void _liquifyOnce(Offset at, Offset delta) =>
+      _canvas?.liquify(at, delta, radius: _liqSize, strength: _liqStrength, mode: _liqMode);
+
+  void _onLiquifyDrag(Offset at, Offset delta, MPaintDragPhase phase) {
+    switch (phase) {
+      case MPaintDragPhase.start:
+        _liqAt = at;
+        _liqHold?.cancel();
+        // Twirl, pinch, swell and restore keep working while the pen rests.
+        if (_liqMode != MPaintLiquifyMode.push) {
+          _liquifyOnce(at, Offset.zero);
+          _liqHold = Timer.periodic(const Duration(milliseconds: 40), (_) => _liquifyOnce(_liqAt, Offset.zero));
+        }
+      case MPaintDragPhase.move:
+        _liqAt = at;
+        if (_liqMode == MPaintLiquifyMode.push) _liquifyOnce(at, delta);
+      case MPaintDragPhase.end || MPaintDragPhase.cancel:
+        _liqHold?.cancel();
+        _liqHold = null;
+    }
+  }
+
+  void _openReference() {
+    setState(() {
+      _refOpen = !_refOpen;
+      _showMore = false;
+    });
+    if (_refOpen && (_refIsDrawing || _refImage == null)) unawaited(_showDrawingAsReference());
+  }
+
+  Future<void> _showDrawingAsReference() async {
+    final c = _canvas;
+    if (c == null) return;
+    _refIsDrawing = true;
+    final img = await imageFromRgba(c.snapshot(), c.width, c.height);
+    if (!mounted || !_refOpen || !_refIsDrawing) {
+      img.dispose();
+      return;
+    }
+    final old = _refImage;
+    setState(() => _refImage = img);
+    old?.dispose();
+  }
+
+  /// Keeps a reference of the drawing itself up to date, a moment after a change.
+  void _refreshReferenceSoon() {
+    if (!_refOpen || !_refIsDrawing) return;
+    _refTimer?.cancel();
+    _refTimer = Timer(const Duration(milliseconds: 700), () => unawaited(_showDrawingAsReference()));
+  }
+
+  Future<void> _pickReferencePicture() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(label: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']),
+      ],
+    );
+    if (file == null) return;
+    final decoded = await decodePicture(await file.readAsBytes(), maxWidth: 1024, maxHeight: 1024);
+    if (decoded == null) {
+      _toast(tr('Couldn\'t open that picture'));
+      return;
+    }
+    final img = await imageFromRgba(decoded.rgba, decoded.width, decoded.height, maxSide: 1024);
+    if (!mounted) {
+      img.dispose();
+      return;
+    }
+    final old = _refImage;
+    setState(() {
+      _refIsDrawing = false;
+      _refImage = img;
+      _refOpen = true;
+    });
+    old?.dispose();
+  }
+
+  Widget _referenceWindow(Rect area) => ReferenceWindow(
+    image: _refImage,
+    showingDrawing: _refIsDrawing,
+    area: area,
+    onPicture: () => unawaited(_pickReferencePicture()),
+    onDrawing: () => unawaited(_showDrawingAsReference()),
+    onClose: () => setState(() => _refOpen = false),
+  );
+
   int get _frameIndex {
     final i = _layers.indexWhere((l) => l.id == _layer);
     return i < 0 ? 0 : i;
@@ -1022,9 +1160,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _adjustPreviewed = false;
     if (_tool == Tool.move) {
       _endTransform(apply: false);
+    } else if (_liquifying) {
+      // Keep the warp so far, take back the last step, and carry on.
+      final c = _canvas, l = _layer;
+      c?.liquifyEnd(keep: true);
+      c?.undo();
+      if (c != null && l != null) c.liquifyBegin(l);
     } else {
       _canvas?.undo();
     }
+    _refreshReferenceSoon();
   }
 
   String get _title {
@@ -1114,6 +1259,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         LogicalKeyboardKey.keyD when !repeat => _deselect,
         LogicalKeyboardKey.keyI when shift && !repeat => _invertSelection,
         LogicalKeyboardKey.keyU when !repeat => () => _openPanel(Panel.adjust),
+        LogicalKeyboardKey.keyX when shift && !repeat => _startLiquify,
         _ => null,
       };
     } else if (repeat) {
@@ -1148,14 +1294,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         LogicalKeyboardKey.tab => () => setState(() => _barsHidden = !_barsHidden),
         LogicalKeyboardKey.slash when shift => _showShortcuts,
         LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter => () {
-          if (_tool == Tool.move) {
+          if (_liquifying) {
+            _endLiquify(keep: true);
+          } else if (_tool == Tool.move) {
             _endTransform(apply: true);
           } else if (_tool == Tool.select) {
             _pickTool(_paintTool);
           }
         },
         LogicalKeyboardKey.escape => () {
-          if (_tool == Tool.move) {
+          if (_liquifying) {
+            _endLiquify(keep: false);
+          } else if (_tool == Tool.move) {
             _endTransform(apply: false);
           } else {
             _closeAll();
@@ -1194,7 +1344,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final left = _settings.leftHanded;
     final bars = !_barsHidden;
     final moving = _tool == Tool.move;
-    final selecting = _tool == Tool.select;
+    // Liquify's bar takes the selection bar's place.
+    final selecting = _tool == Tool.select || _liquifying;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     // Keep the fitted canvas clear of the bars, so strokes can start anywhere
@@ -1223,7 +1374,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       smudge: _tool == Tool.smudge,
       onPick: _picking ? _setColor : null,
       onPickEnd: () => setState(() => _picking = false),
-      onHoldPick: _settings.holdToPick && !moving && !selecting ? _setColor : null,
+      onHoldPick: _settings.holdToPick && !moving && !selecting && !_liquifying ? _setColor : null,
       onTapCanvas: _tool == Tool.fill && _fillMode == FillMode.bucket && !_picking
           ? (p) {
               canvas.fill(p, layer: _layer);
@@ -1242,7 +1393,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onStrokeEnd: () {
         _adjustPreviewed = false;
         _rememberColor();
+        _refreshReferenceSoon();
       },
+      onCanvasDrag: _liquifying ? _onLiquifyDrag : null,
+      ringRadius: _liquifying ? _liqSize : null,
+      onGuidesChanged: _liquifying || moving ? null : _setGuides,
+      guidesEditing: _panel == Panel.guides,
       onViewChanged: (t) {
         if (form == Form.tablet || form == Form.laptop) setState(() => _view = t);
       },
@@ -1297,19 +1453,32 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         Form.phone => (size.height < 700 ? 100 : 130, size.height < 700 ? 76 : 96),
       },
     );
-    final selBar = SelectionBar(
-      mode: _selectMode,
-      wand: _wand,
-      onWand: (v) => setState(() => _wand = v),
-      onFeather: () => unawaited(_feather()),
-      hasSelection: _outlines.isNotEmpty,
-      compact: size.width < 640,
-      onMode: (m) => setState(() => _selectMode = m),
-      onInvert: _invertSelection,
-      onClear: () => canvas.clearSelected(layer: _layer),
-      onDeselect: _deselect,
-      onDone: () => _pickTool(_paintTool),
-    );
+    final selBar = _liquifying
+        ? LiquifyBar(
+            mode: _liqMode,
+            size: _liqSize,
+            strength: _liqStrength,
+            maxSize: _liqMaxSize,
+            compact: size.width < 900,
+            onMode: (m) => setState(() => _liqMode = m),
+            onSize: (v) => setState(() => _liqSize = v.roundToDouble()),
+            onStrength: (v) => setState(() => _liqStrength = v),
+            onCancel: () => _endLiquify(keep: false),
+            onDone: () => _endLiquify(keep: true),
+          )
+        : SelectionBar(
+            mode: _selectMode,
+            wand: _wand,
+            onWand: (v) => setState(() => _wand = v),
+            onFeather: () => unawaited(_feather()),
+            hasSelection: _outlines.isNotEmpty,
+            compact: size.width < 640,
+            onMode: (m) => setState(() => _selectMode = m),
+            onInvert: _invertSelection,
+            onClear: () => canvas.clearSelected(layer: _layer),
+            onDeselect: _deselect,
+            onDone: () => _pickTool(_paintTool),
+          );
     final moveBar = MoveBar(
       transform: _moveXf,
       compact: size.width < 430,
@@ -1340,7 +1509,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           )
         : null;
     final filling = _tool == Tool.fill && !_picking;
-    final hint = moving
+    final hint = _liquifying
+        ? 'Drag over the drawing to liquify it'
+        : moving
         ? 'Drag to move · pinch to turn and resize'
         : selecting
         ? (_wand ? 'Tap a colour to select the area around it' : 'Draw around what you want to select')
@@ -1655,6 +1826,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onPicture: () => unawaited(_importPicture()),
               onAnimation: () => _setAnimating(!_animating),
               animating: _animating,
+              onLiquify: _startLiquify,
+              onReference: _openReference,
               onPenOnly: (v) => _settings.penOnly = v,
               onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
               onTiming: (v) => _settings.showTiming = v,
@@ -1662,6 +1835,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           ),
         ),
       ]);
+    }
+    if (_refOpen) {
+      children.add(
+        _referenceWindow(
+          Rect.fromLTRB(
+            pad.left + 8,
+            pad.top + (form == Form.phoneLandscape ? 8 : 64),
+            size.width - pad.right - 8,
+            size.height - pad.bottom - (form == Form.phoneLandscape ? 8 : 150),
+          ),
+        ),
+      );
     }
     if (_picking) {
       children.add(centered(t: pad.top + 72, child: const HintChip('Touch the drawing to pick a colour')));
@@ -1697,7 +1882,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final left = _settings.leftHanded;
     final bars = !_barsHidden;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final moving = _tool == Tool.move, selecting = _tool == Tool.select;
+    final moving = _tool == Tool.move, selecting = _tool == Tool.select || _liquifying;
     final actions = LaptopMenuActions(
       onNew: () => unawaited(_newDrawing()),
       onDrawings: () => unawaited(_showGallery()),
@@ -1730,6 +1915,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onPicture: () => unawaited(_importPicture()),
       onAnimation: _setAnimating,
       animating: _animating,
+      onLiquify: _startLiquify,
+      onReference: _openReference,
+      referenceOpen: _refOpen,
       onWand: () {
         _pickTool(Tool.select);
         setState(() => _wand = true);
@@ -1839,6 +2027,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         if (_shapeNote != null && !_picking)
           Positioned(top: 14, left: 0, right: 0, child: Center(child: HintChip(_shapeNote!))),
         if (timing != null) Positioned(top: 14, right: 14, child: timing),
+        if (_refOpen)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, box) => Stack(children: [_referenceWindow(Offset.zero & box.biggest)]),
+            ),
+          ),
         if (moving) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: moveBar)),
         if (selecting) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: selBar)),
         if (fillBar != null) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: fillBar)),

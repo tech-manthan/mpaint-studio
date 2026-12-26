@@ -550,6 +550,142 @@ class AnimationBar extends StatelessWidget {
   }
 }
 
+/// Liquify: what the brush does, its size and strength, cancel and done.
+class LiquifyBar extends StatelessWidget {
+  const LiquifyBar({
+    super.key,
+    required this.mode,
+    required this.size,
+    required this.strength,
+    required this.maxSize,
+    required this.onMode,
+    required this.onSize,
+    required this.onStrength,
+    required this.onCancel,
+    required this.onDone,
+    this.compact = false,
+  });
+  final MPaintLiquifyMode mode;
+  final double size, strength, maxSize;
+  final ValueChanged<MPaintLiquifyMode> onMode;
+  final ValueChanged<double> onSize, onStrength;
+  final VoidCallback onCancel, onDone;
+  final bool compact;
+
+  static const modes = [
+    (MPaintLiquifyMode.push, 'liquify', 'Push'),
+    (MPaintLiquifyMode.twirlRight, 'twirl', 'Twirl right'),
+    (MPaintLiquifyMode.twirlLeft, 'twirlLeft', 'Twirl left'),
+    (MPaintLiquifyMode.pinch, 'pinch', 'Pinch'),
+    (MPaintLiquifyMode.expand, 'expand', 'Swell'),
+    (MPaintLiquifyMode.restore, 'restore', 'Restore'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    const s = 44.0;
+    final pick = [
+      for (final (m, icon, tip) in modes)
+        ToolButton(icon: icon, label: tr(tip), size: s, selected: mode == m, onPressed: () => onMode(m)),
+    ];
+    final act = [
+      _PillSlider(
+        label: 'Size',
+        value: size.clamp(8, maxSize),
+        min: 8,
+        max: maxSize,
+        text: '${size.round()} px',
+        onChanged: onSize,
+        width: compact ? 92 : 116,
+      ),
+      _PillSlider(
+        label: 'Strength',
+        value: strength,
+        min: 0.05,
+        max: 1,
+        onChanged: onStrength,
+        width: compact ? 92 : 116,
+      ),
+      ToolButton(icon: 'close', label: tr('Cancel the liquify'), size: s, onPressed: onCancel),
+      Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: StudioButton('Done', onPressed: onDone),
+      ),
+    ];
+    if (compact) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Pill(children: pick),
+          Pill(children: act),
+        ],
+      );
+    }
+    return Pill(children: [...pick, const _Divider(), ...act]);
+  }
+}
+
+/// A small labelled slider for a bar.
+class _PillSlider extends StatelessWidget {
+  const _PillSlider({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.text,
+    this.width = 116,
+  });
+  final String label;
+  final double value, min, max, width;
+  final ValueChanged<double> onChanged;
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final shown = text ?? '${((value - min) / (max - min) * 100).round()}%';
+    return SizedBox(
+      width: width,
+      height: 48,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 18,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: ExcludeSemantics(
+                  child: Text('${tr(label)} · $shown', style: TextStyle(fontSize: 11, color: c.text2)),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 28,
+            child: Semantics(
+              label: tr(label),
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                ),
+                child: Slider(value: value.clamp(min, max), min: min, max: max, onChanged: onChanged),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// How the fill tool fills.
 enum FillMode { bucket, linear, radial }
 

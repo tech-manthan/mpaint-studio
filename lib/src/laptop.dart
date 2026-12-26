@@ -55,6 +55,9 @@ class LaptopMenuActions {
     this.onPicture,
     this.onAnimation,
     this.animating = false,
+    this.onLiquify,
+    this.onReference,
+    this.referenceOpen = false,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -69,6 +72,8 @@ class LaptopMenuActions {
   final VoidCallback? onAdjust, onWand, onFeather, onText, onPicture;
   final ValueChanged<bool>? onAnimation;
   final bool animating;
+  final VoidCallback? onLiquify, onReference;
+  final bool referenceOpen;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -140,6 +145,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Add text…', a.onText, shortcut: const SingleActivator(LogicalKeyboardKey.keyT)),
                   const Divider(),
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
+                  item('Liquify', a.onLiquify, shortcut: cmd(LogicalKeyboardKey.keyX, shift: true)),
                 ],
                 child: Text(tr('Layer')),
               ),
@@ -175,6 +181,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Drawing guides…', a.onGuides),
                   item('Watch timelapse', a.onTimelapse),
                   if (a.onAnimation != null) check('Animation', a.animating, a.onAnimation!),
+                  if (a.onReference != null) check('Reference window', a.referenceOpen, (_) => a.onReference!()),
                   const Divider(),
                   check('Dark look', a.dark, a.onDark),
                   check('Show timing', a.timing, a.onTiming),
@@ -288,6 +295,8 @@ const keyboardShortcuts = [
   ('Enter, Esc', 'Apply or cancel a move'),
   ('Ctrl N, Ctrl E', 'New drawing, share'),
   ('Ctrl U', 'Adjust colours and filters'),
+  ('Ctrl Shift X', 'Liquify'),
+  ('Enter, Esc', 'Keep or cancel a liquify'),
 ];
 
 /// A small window listing the keys.
