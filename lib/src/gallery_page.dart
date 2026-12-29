@@ -27,8 +27,12 @@ class GalleryPage extends StatefulWidget {
     required this.current,
     required this.onSettings,
     this.onCurrentMoved,
+    this.onExportAll,
   });
   final DrawingStore store;
+
+  /// Exports these drawings, each as its own file, in one go.
+  final Future<void> Function(List<File> drawings, String extension)? onExportAll;
 
   /// The drawing open now, shown with a mark.
   final File? current;
@@ -65,6 +69,31 @@ class StartDrawing extends GalleryResult {
 
 class _GalleryPageState extends State<GalleryPage> {
   List<DrawingEntry>? _entries;
+
+  /// Asks which kind of file, then hands every drawing to be exported.
+  Future<void> _exportAll() async {
+    final entries = _entries;
+    final export = widget.onExportAll;
+    if (entries == null || export == null) return;
+    final ext = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${tr('Export every drawing')} (${entries.length})'),
+        children: [
+          for (final (e, name) in [
+            ('png', 'PNG pictures'),
+            ('jpg', 'JPEG pictures, smaller'),
+            ('psd', 'Photoshop files, with layers'),
+            ('tif', 'TIFF files, for print'),
+          ])
+            SimpleDialogOption(onPressed: () => Navigator.pop(context, e), child: Text(tr(name))),
+        ],
+      ),
+    );
+    if (ext == null || !mounted) return;
+    await export([for (final e in entries) e.file], ext);
+  }
+
   int _deleted = 0;
   late File? _current = widget.current;
 
@@ -300,6 +329,12 @@ class _GalleryPageState extends State<GalleryPage> {
                           label: tr('Open a file: Photoshop, OpenRaster or a picture'),
                           onPressed: () => unawaited(_openFile()),
                         ),
+                        if (widget.onExportAll != null && (entries?.length ?? 0) > 1)
+                          ToolButton(
+                            icon: 'share',
+                            label: tr('Export every drawing'),
+                            onPressed: () => unawaited(_exportAll()),
+                          ),
                         if (_deleted > 0)
                           ToolButton(icon: 'trash', label: tr('Recently deleted'), onPressed: _showDeleted),
                         if (Navigator.canPop(context))

@@ -82,4 +82,40 @@ void main() {
     expect(find.byTooltip('Recently deleted'), findsNothing);
     await tester.runAsync(() => root.delete(recursive: true));
   });
+
+  testWidgets('My drawings: export every drawing in one go', (tester) async {
+    final root = (await tester.runAsync(() => Directory.systemTemp.createTemp('mpaint-gallery')))!;
+    final store = DrawingStore(root);
+    store.drawings.createSync(recursive: true);
+    for (final n in ['Cat', 'Dog', 'Owl']) {
+      File('${store.drawings.path}/$n.mpaint').writeAsStringSync('x');
+    }
+    List<File>? got;
+    String? ext;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: GalleryPage(
+          store: store,
+          current: null,
+          onSettings: () {},
+          onExportAll: (files, e) async {
+            got = files;
+            ext = e;
+          },
+        ),
+      ),
+    );
+    for (var i = 0; i < 25; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.tap(find.byTooltip('Export every drawing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export every drawing (3)'), findsOneWidget);
+    await tester.tap(find.text('Photoshop files, with layers'));
+    await tester.pumpAndSettle();
+    expect(got?.map((f) => f.uri.pathSegments.last).toSet(), {'Cat.mpaint', 'Dog.mpaint', 'Owl.mpaint'});
+    expect(ext, 'psd');
+  });
 }

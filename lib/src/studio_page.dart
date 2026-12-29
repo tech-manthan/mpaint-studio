@@ -658,8 +658,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final result = await Navigator.push<GalleryResult>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            GalleryPage(store: store, current: _file, onSettings: _showSettings, onCurrentMoved: _currentMoved),
+        builder: (_) => GalleryPage(
+          store: store,
+          current: _file,
+          onSettings: _showSettings,
+          onCurrentMoved: _currentMoved,
+          onExportAll: _exportAll,
+        ),
       ),
     );
     switch (result) {
@@ -1603,6 +1608,45 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     });
     _refreshLayers();
     _startTransform();
+  }
+
+  /// Exports [drawings] each as its own [ext] file, then shares them all.
+  /// The open drawing is saved first so its newest strokes are in.
+  Future<void> _exportAll(List<File> drawings, String ext) async {
+    final engine = _engine;
+    if (engine == null) return;
+    await _save();
+    final dir = await Directory.systemTemp.createTemp('mpaint-batch');
+    final out = <XFile>[];
+    final used = <String>{};
+    var failed = 0;
+    _toast('${tr('Exporting')} ${drawings.length}…');
+    for (final f in drawings) {
+      try {
+        final c = await engine.openCanvas(f.path);
+        try {
+          var name = DrawingEntry(f, DateTime(0)).name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+          while (!used.add(name.toLowerCase())) {
+            name = '$name (2)';
+          }
+          final path = '${dir.path}/$name.$ext';
+          await c.save(path);
+          out.add(XFile(path));
+        } finally {
+          c.dispose();
+        }
+      } on Object {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    if (failed > 0) _toast('${tr('Some drawings could not be exported')}: $failed');
+    if (out.isEmpty) return;
+    try {
+      await SharePlus.instance.share(ShareParams(files: out));
+    } on Object catch (e) {
+      _toast('${tr('Saved in')} ${dir.path} ($e)');
+    }
   }
 
   /// Puts comic panel borders on a new layer at the top, filling the

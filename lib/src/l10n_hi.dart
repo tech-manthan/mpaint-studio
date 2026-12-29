@@ -765,4 +765,12 @@ const hindiStrings = <String, String>{
   'Fingers and mice have no pressure, so this only changes pens.':
       'उंगलियों और माउस में दबाव नहीं होता, इसलिए यह सिर्फ़ पेन को बदलता है।',
   'Pressure curve': 'दबाव का कर्व',
+  'Export every drawing': 'हर ड्रॉइंग एक्सपोर्ट करें',
+  'PNG pictures': 'PNG तस्वीरें',
+  'JPEG pictures, smaller': 'JPEG तस्वीरें, छोटी',
+  'Photoshop files, with layers': 'फ़ोटोशॉप फ़ाइलें, लेयर के साथ',
+  'TIFF files, for print': 'TIFF फ़ाइलें, छपाई के लिए',
+  'Exporting': 'एक्सपोर्ट हो रहा है',
+  'Some drawings could not be exported': 'कुछ ड्रॉइंग एक्सपोर्ट नहीं हो सकीं',
+  'Saved in': 'यहाँ सहेजा गया',
 };
