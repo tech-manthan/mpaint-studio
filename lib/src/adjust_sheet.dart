@@ -22,6 +22,8 @@ enum Adjustment {
   bloom('Glow', 'A soft glow around bright parts'),
   posterize('Posterize', 'Fewer, flatter colours'),
   pattern('Pattern', 'Stripes, dots, checks or hatching in your colour'),
+  wetEdges('Watercolour edges', 'Paint thins in the middle and gathers at the edges'),
+  thickPaint('Thick paint', 'Light and shadow as if the paint stood up from the paper'),
   invert('Invert', 'Turn every colour into its opposite');
 
   const Adjustment(this.title, this.sub);
@@ -78,6 +80,8 @@ class _AdjustSheetState extends State<AdjustSheet> {
   double _sharpAmount = 1, _sharpRadius = 2;
   double _noise = 0.2;
   double _pixel = 12;
+  double _wetWidth = 10, _wetStrength = 0.8;
+  double _thick = 1.5, _lightFrom = 135;
   double _dots = 10, _dotAngle = 45;
   double _glitch = 8;
   int _glitchSeed = 3;
@@ -114,6 +118,9 @@ class _AdjustSheetState extends State<AdjustSheet> {
       widget.color,
       angle: _patternAngle * 3.141592653589793 / 180,
     ),
+    Adjustment.wetEdges => MPaintFilter.wetEdges(_wetWidth, _wetStrength),
+    // Light angle on screen: 135° is from the top left.
+    Adjustment.thickPaint => MPaintFilter.thickPaint(_thick, angle: -_lightFrom * 3.141592653589793 / 180),
     Adjustment.invert => MPaintFilter.invert,
   };
 
@@ -148,6 +155,8 @@ class _AdjustSheetState extends State<AdjustSheet> {
         a == Adjustment.bloom ||
         a == Adjustment.posterize ||
         a == Adjustment.pattern ||
+        a == Adjustment.wetEdges ||
+        a == Adjustment.thickPaint ||
         a == Adjustment.invert) {
       _preview();
     }
@@ -308,6 +317,14 @@ class _AdjustSheetState extends State<AdjustSheet> {
         Adjustment.bloom => [
           _slider('Size', _glow, 1, 80, (v) => _glow = v, text: (v) => '${v.round()} px'),
           _slider('Strength', _glowStrength, 0.1, 2, (v) => _glowStrength = v, text: (v) => v.toStringAsFixed(1)),
+        ],
+        Adjustment.wetEdges => [
+          _slider('Edge width', _wetWidth, 2, 48, (v) => _wetWidth = v, text: (v) => '${v.round()} px'),
+          _slider('Strength', _wetStrength, 0.1, 1, (v) => _wetStrength = v, text: (v) => '${(v * 100).round()}%'),
+        ],
+        Adjustment.thickPaint => [
+          _slider('Thickness', _thick, 0.2, 4, (v) => _thick = v, text: (v) => v.toStringAsFixed(1)),
+          _slider('Light from', _lightFrom, 0, 360, (v) => _lightFrom = v, text: (v) => '${v.round()}°'),
         ],
         Adjustment.posterize => [
           _slider('Steps', _levels, 2, 16, (v) => _levels = v.roundToDouble(), text: (v) => '${v.round()}'),

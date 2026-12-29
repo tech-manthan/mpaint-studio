@@ -805,4 +805,11 @@ const hindiStrings = <String, String>{
   'Made': 'बनाए',
   'Move, turn or resize this end frame. The frames between are drawn for you when you tap the tick.':
       'इस आख़िरी फ़्रेम को खिसकाएँ, घुमाएँ या आकार बदलें। टिक पर टैप करने पर बीच के फ़्रेम अपने आप बन जाते हैं।',
+  'Watercolour edges': 'वॉटरकलर किनारे',
+  'Paint thins in the middle and gathers at the edges': 'पेंट बीच में पतला होता है और किनारों पर जमा होता है',
+  'Thick paint': 'मोटा पेंट',
+  'Light and shadow as if the paint stood up from the paper': 'रोशनी और छाया, जैसे पेंट कागज़ से उभरा हो',
+  'Edge width': 'किनारे की चौड़ाई',
+  'Thickness': 'मोटाई',
+  'Light from': 'रोशनी की दिशा',
 };
