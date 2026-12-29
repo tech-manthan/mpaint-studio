@@ -851,4 +851,8 @@ const hindiStrings = <String, String>{
   'Lines on a stroke layer stay editable. Pick Edit lines (A) to move, bend, recolour or delete any line. Fill and filters turn it into a plain layer.':
       'स्ट्रोक लेयर की रेखाएँ बदली जा सकती हैं। किसी भी रेखा को खिसकाने, मोड़ने, रंग बदलने या मिटाने के लिए “रेखाएँ बदलें” (A) चुनें। फ़िल और फ़िल्टर इसे सादी लेयर बना देते हैं।',
   'Edit lines · A': 'रेखाएँ बदलें · A',
+  'Wet paint': 'गीला पेंट',
+  'Flows, gathers at its edges and dries over a few seconds':
+      'बहता है, किनारों पर जमा होता है और कुछ सेकंड में सूखता है',
+  'Water': 'पानी',
 };

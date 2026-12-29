@@ -25,6 +25,10 @@ class AppSettings extends ChangeNotifier {
   bool _holdToPick = true;
   bool _viewButtons = false;
   PenResponse _penResponse = PenResponse.linear;
+  Map<String, double> _wet = Map.of(defaultWet);
+
+  /// Brushes that paint wet out of the box, and how much water they carry.
+  static const defaultWet = {'watercolour': 0.8, 'wash': 0.9};
   bool _drawAhead = true;
   bool _quickShape = true;
   bool _timelapse = true;
@@ -49,6 +53,10 @@ class AppSettings extends ChangeNotifier {
 
   /// How pen pressure feels.
   PenResponse get penResponse => _penResponse;
+
+  /// How much water a brush carries when it paints wet (0 to 1), or null
+  /// for a dry brush.
+  double? wetFor(String brush) => _wet[brush];
 
   /// Draw a short guess ahead of the pen so the line keeps up with it.
   bool get drawAhead => _drawAhead;
@@ -92,6 +100,15 @@ class AppSettings extends ChangeNotifier {
   set holdToPick(bool v) => _set(() => _holdToPick = v);
   set viewButtons(bool v) => _set(() => _viewButtons = v);
   set penResponse(PenResponse v) => _set(() => _penResponse = v);
+
+  /// Makes [brush] paint wet with this much water, or dry (null).
+  void setWet(String brush, double? water) => _set(() {
+    if (water == null) {
+      _wet.remove(brush);
+    } else {
+      _wet[brush] = water.clamp(0.05, 1.0);
+    }
+  });
   set drawAhead(bool v) => _set(() => _drawAhead = v);
   set quickShape(bool v) => _set(() => _quickShape = v);
   set timelapse(bool v) => _set(() => _timelapse = v);
@@ -137,6 +154,13 @@ class AppSettings extends ChangeNotifier {
     _holdToPick = j['holdToPick'] != false;
     _viewButtons = j['viewButtons'] == true;
     _penResponse = PenResponse.fromList(j['penResponse']) ?? PenResponse.linear;
+    final wet = j['wet'];
+    if (wet is Map) {
+      _wet = {
+        for (final e in wet.entries)
+          if (e.key is String && e.value is num) e.key as String: (e.value as num).toDouble().clamp(0.05, 1.0),
+      };
+    }
     _drawAhead = j['drawAhead'] != false;
     _quickShape = j['quickShape'] != false;
     _timelapse = j['timelapse'] != false;
@@ -167,6 +191,7 @@ class AppSettings extends ChangeNotifier {
     'holdToPick': _holdToPick,
     'viewButtons': _viewButtons,
     'penResponse': _penResponse.toList(),
+    'wet': _wet,
     'drawAhead': _drawAhead,
     'quickShape': _quickShape,
     'timelapse': _timelapse,

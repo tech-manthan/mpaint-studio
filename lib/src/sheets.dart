@@ -282,9 +282,15 @@ class BrushSettingsSheet extends StatefulWidget {
     this.onClose,
     this.advanced = false,
     this.onSave,
+    this.wet,
+    this.onWet,
   });
   final BrushPreset preset;
   final BrushSettings brush;
+
+  /// How much water the brush carries when it paints wet, or null when dry.
+  final double? wet;
+  final ValueChanged<double?>? onWet;
 
   /// Saves these settings as one of My brushes.
   final VoidCallback? onSave;
@@ -519,6 +525,23 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
             ),
           ],
         ),
+        if (widget.onWet != null) ...[
+          SwitchRow(
+            label: 'Wet paint',
+            sub: 'Flows, gathers at its edges and dries over a few seconds',
+            value: widget.wet != null,
+            onChanged: (v) => widget.onWet!(v ? 0.8 : null),
+          ),
+          if (widget.wet != null)
+            LabeledSlider(
+              label: tr('Water'),
+              value: widget.wet!,
+              min: 0.1,
+              max: 1,
+              text: pct(widget.wet!),
+              onChanged: widget.onWet!,
+            ),
+        ],
         if (_more) ...[
           Segmented<int>(
             items: const [(0, 'Stroke'), (1, 'Tip'), (2, 'Pen'), (3, 'Random')],
