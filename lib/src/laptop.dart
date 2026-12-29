@@ -68,6 +68,7 @@ class LaptopMenuActions {
     this.onComic,
     this.onTemplates,
     this.onHistory,
+    this.onPose,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -106,6 +107,9 @@ class LaptopMenuActions {
 
   /// The history slider.
   final VoidCallback? onHistory;
+
+  /// The pose figure.
+  final VoidCallback? onPose;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -177,6 +181,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Delete layer', a.onDeleteLayer),
                   item('Add text…', a.onText, shortcut: const SingleActivator(LogicalKeyboardKey.keyT)),
                   item('Comic page…', a.onComic),
+                  item('Pose figure…', a.onPose),
                   item('Writing lines and rangoli…', a.onTemplates),
                   const Divider(),
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),

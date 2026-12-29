@@ -32,6 +32,7 @@ import 'layer_comps.dart';
 import 'comic_page.dart';
 import 'page_templates.dart';
 import 'pressure_tuner.dart';
+import 'pose_figure.dart';
 import 'print_preview.dart';
 import 'tween.dart';
 import 'timelapse_page.dart';
@@ -1818,6 +1819,28 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     return true;
   }
 
+  /// Opens the pose figure; its pose goes on a faint layer at the bottom.
+  void _openPose() {
+    _closeAll();
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (route) => PoseFigurePage(
+            onAdd: (pose) async {
+              Navigator.pop(route);
+              final ok = await _addGuideLayer('Pose figure', (canvas, page) {
+                canvas.translate(0, page.height * 0.05);
+                paintPose(canvas, Size(page.width, page.height * 0.9), pose, const Color(0xFF4F7FD9));
+              });
+              if (ok) _tipFor('pose');
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _addWritingLines(WritingLines style, double gap) async {
     final ok = await _addGuideLayer(
       'Writing lines',
@@ -2104,6 +2127,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           'alpana',
           'diwali',
         ],
+      ),
+      StudioCommand(
+        'Pose figure',
+        layer,
+        _openPose,
+        words: const ['mannequin', 'figure', 'body', 'gesture', 'anatomy', 'reference', 'person'],
       ),
       StudioCommand(
         'Comic page',
@@ -3035,6 +3064,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               wrapOn: _wrap,
               onCheck: () => _openPanel(Panel.check),
               onComic: () => _openPanel(Panel.comic),
+              onPose: _openPose,
               onTemplates: () => _openPanel(Panel.templates),
               onHistory: _openHistory,
               checkOn: _check != ViewCheck.none,
@@ -3132,6 +3162,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       wrapOn: _wrap,
       onCheck: () => _openPanel(Panel.check),
       onComic: () => _openPanel(Panel.comic),
+      onPose: _openPose,
       onTemplates: () => _openPanel(Panel.templates),
       onHistory: _openHistory,
       onSearch: () => unawaited(_openSearch()),

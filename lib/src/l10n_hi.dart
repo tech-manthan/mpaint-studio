@@ -812,4 +812,17 @@ const hindiStrings = <String, String>{
   'Edge width': 'किनारे की चौड़ाई',
   'Thickness': 'मोटाई',
   'Light from': 'रोशनी की दिशा',
+  'Pose figure': 'पोज़ आकृति',
+  'Pose figure…': 'पोज़ आकृति…',
+  'Flip the pose': 'पोज़ पलटें',
+  'Drag a joint to bend the figure; the pink one at the hips moves all of it.':
+      'आकृति मोड़ने के लिए कोई जोड़ खींचें; कूल्हों वाला गुलाबी जोड़ पूरी आकृति खिसकाता है।',
+  'Standing': 'खड़ा',
+  'Walking': 'चलता',
+  'Running': 'दौड़ता',
+  'Sitting': 'बैठा',
+  'Jumping': 'कूदता',
+  'It goes on a faint layer at the bottom, to draw over.': 'यह नीचे एक हल्की लेयर पर जाती है, ऊपर ड्रॉ करने के लिए।',
+  'The figure is on its own faint layer. Draw over it on the layer above, then hide or delete it.':
+      'आकृति अपनी हल्की लेयर पर है। ऊपर वाली लेयर पर उसके ऊपर ड्रॉ करें, फिर उसे छिपाएँ या मिटाएँ।',
 };

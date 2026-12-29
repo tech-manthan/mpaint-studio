@@ -22,5 +22,6 @@ const Map<String, String> firstUseTips = {
   'rangoli': 'Draw near the middle: every stroke repeats round it. Your palette has rangoli colours if it was empty.',
   'history': 'Slide back to see any earlier step. Drawing from there starts a new path and drops the later steps.',
   'tween': 'Move, turn or resize this end frame. The frames between are drawn for you when you tap the tick.',
+  'pose': 'The figure is on its own faint layer. Draw over it on the layer above, then hide or delete it.',
   'search': 'Type part of a tool or setting name, like blur or grid, and pick it from the list.',
 };

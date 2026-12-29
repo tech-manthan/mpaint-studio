@@ -71,6 +71,7 @@ const studioIconPaths = <String, String>{
   'minus': '<path d="M5 12h14"/>',
   'tween':
       '<rect x="2" y="8" width="6" height="8" rx="1"/><rect x="16" y="8" width="6" height="8" rx="1"/><path d="M10 12h1M13 12h1" stroke-dasharray="1 1"/>',
+  'pose': '<circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M6 9l6 1 6-3M12 14l-4 7M12 14l4 7"/>',
   'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   'flip': '<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>',
   'duplicate':
