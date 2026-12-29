@@ -873,4 +873,17 @@ const hindiStrings = <String, String>{
   'Tap a colour to select it everywhere': 'हर जगह चुनने के लिए कोई रंग टैप करें',
   'Fills now close small gaps where lines don\'t quite meet, so colour stays inside. Turn it off for open areas.':
       'अब फ़िल वहाँ की छोटी दरारें बंद करता है जहाँ रेखाएँ ठीक से नहीं मिलतीं, ताकि रंग अंदर रहे। खुली जगहों के लिए इसे बंद करें।',
+  'Make a palette from this drawing': 'इस चित्र से पैलेट बनाएँ',
+  'From this drawing': 'इस चित्र से',
+  'The drawing has no colours yet': 'चित्र में अभी कोई रंग नहीं है',
+  'Mirrored view. Only the screen is flipped, not the drawing': 'उलटा दृश्य। केवल स्क्रीन पलटी है, चित्र नहीं',
+  'Normal view': 'सामान्य दृश्य',
+  'Mirror the view': 'दृश्य उलटें',
+  'Show the view the normal way': 'दृश्य सामान्य रूप में दिखाएँ',
+  'Mirror the view to check the drawing': 'चित्र जाँचने के लिए दृश्य उलटें',
+  'Edit lines on a stroke layer': 'स्ट्रोक लेयर पर रेखाएँ बदलें',
+  'Pictures': 'चित्र',
+  'Each layer as a PNG (.zip)': 'हर लेयर एक PNG (.zip)',
+  'One see-through picture per layer, for games, motion and web':
+      'हर लेयर की एक पारदर्शी तस्वीर, गेम, मोशन और वेब के लिए',
 };

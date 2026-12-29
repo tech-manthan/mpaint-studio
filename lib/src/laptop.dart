@@ -65,6 +65,8 @@ class LaptopMenuActions {
     this.onLines,
     this.onWrap,
     this.wrapOn = false,
+    this.onFlip,
+    this.flipped = false,
     this.onCheck,
     this.onComic,
     this.onTemplates,
@@ -99,6 +101,8 @@ class LaptopMenuActions {
   final VoidCallback? onLines;
   final ValueChanged<bool>? onWrap;
   final bool wrapOn;
+  final VoidCallback? onFlip;
+  final bool flipped;
 
   /// Greyscale and colour-blind views.
   final VoidCallback? onCheck;
@@ -222,6 +226,7 @@ class LaptopMenuBar extends StatelessWidget {
                     shortcut: const SingleActivator(LogicalKeyboardKey.keyR, shift: true),
                   ),
                   item('Turn right', a.onTurnRight, shortcut: const SingleActivator(LogicalKeyboardKey.keyR)),
+                  if (a.onFlip != null) check('Mirror the view', a.flipped, (_) => a.onFlip!()),
                   item('Hide the bars', a.onHideBars, shortcut: const SingleActivator(LogicalKeyboardKey.tab)),
                   item('Symmetry…', a.onSymmetry),
                   item('Drawing guides…', a.onGuides),
@@ -350,6 +355,8 @@ const keyboardShortcuts = [
   ('Enter, Esc', 'Keep or cancel a liquify'),
   ('Ctrl K', 'Find a tool or setting'),
   ('C', 'Clone'),
+  ('A', 'Edit lines on a stroke layer'),
+  ('M', 'Mirror the view'),
 ];
 
 /// A small window listing the keys.

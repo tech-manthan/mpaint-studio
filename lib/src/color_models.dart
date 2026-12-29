@@ -241,6 +241,88 @@ class PaletteFile {
   final String name;
   final List<Color> colors;
 
+  /// Picks the [count] main colours of a picture, given as RGBA bytes, by
+  /// median cut, so a photo or a painting you like becomes a palette.
+  /// Near-identical colours are merged and see-through pixels ignored.
+  /// The colours come darkest first. Returns null for a picture with no
+  /// solid pixels.
+  static PaletteFile? fromPixels(Uint8List rgba, {String name = 'From a picture', int count = 12}) {
+    final n = rgba.length ~/ 4;
+    if (n == 0) return null;
+    final step = math.max(1, n ~/ 60000);
+    final px = <int>[];
+    for (var i = 0; i < n; i += step) {
+      final o = i * 4;
+      if (rgba[o + 3] < 128) continue;
+      px.add((rgba[o] << 16) | (rgba[o + 1] << 8) | rgba[o + 2]);
+    }
+    if (px.isEmpty) return null;
+    int ch(int v, int c) => (v >> (16 - 8 * c)) & 0xFF;
+    // Each box: a slice of px. Split the box with the widest colour range,
+    // weighted by how many pixels it holds, at its median.
+    final boxes = <List<int>>[px];
+    (int, int) range(List<int> box) {
+      var best = 0, bestCh = 0;
+      for (var c = 0; c < 3; c++) {
+        var lo = 255, hi = 0;
+        for (final v in box) {
+          final x = ch(v, c);
+          if (x < lo) lo = x;
+          if (x > hi) hi = x;
+        }
+        if (hi - lo > best) {
+          best = hi - lo;
+          bestCh = c;
+        }
+      }
+      return (best, bestCh);
+    }
+
+    final wanted = (count * 2).clamp(1, 64);
+    while (boxes.length < wanted) {
+      var pick = -1, score = 0.0, pickCh = 0;
+      for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i].length < 2) continue;
+        final (r, c) = range(boxes[i]);
+        final sc = r * math.sqrt(boxes[i].length);
+        if (r > 0 && sc > score) {
+          score = sc;
+          pick = i;
+          pickCh = c;
+        }
+      }
+      if (pick < 0) break;
+      final box = boxes.removeAt(pick)..sort((x, y) => ch(x, pickCh) - ch(y, pickCh));
+      final mid = box.length ~/ 2;
+      boxes
+        ..add(box.sublist(0, mid))
+        ..add(box.sublist(mid));
+    }
+    final found = <(Color, int)>[];
+    for (final box in boxes) {
+      if (box.isEmpty) continue;
+      var r = 0, g = 0, bl = 0;
+      for (final v in box) {
+        r += ch(v, 0);
+        g += ch(v, 1);
+        bl += ch(v, 2);
+      }
+      found.add((Color.fromARGB(255, r ~/ box.length, g ~/ box.length, bl ~/ box.length), box.length));
+    }
+    found.sort((x, y) => y.$2 - x.$2);
+    final colors = <Color>[];
+    final labs = <Lab>[];
+    for (final (c, _) in found) {
+      final l = toLab(c);
+      if (labs.any((o) => math.pow(l.l - o.l, 2) + math.pow(l.a - o.a, 2) + math.pow(l.b - o.b, 2) < 64)) continue;
+      colors.add(c);
+      labs.add(l);
+      if (colors.length >= count) break;
+    }
+    colors.sort((x, y) => toLab(x).l.compareTo(toLab(y).l));
+    return PaletteFile(name, colors);
+  }
+
   /// Reads a GIMP or Krita `.gpl`, Adobe `.ase` or Photoshop `.aco` palette.
   /// Returns null when the bytes are none of these or hold no colours.
   static PaletteFile? read(Uint8List bytes, {String fallbackName = 'Palette'}) {

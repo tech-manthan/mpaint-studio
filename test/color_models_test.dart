@@ -85,4 +85,29 @@ void main() {
       expect(w.r + w.g + w.b, greaterThan(2.9));
     }
   });
+
+  test('a palette from a picture finds its main colours, darkest first', () {
+    // Half red, a quarter navy, a quarter cream, with a see-through strip.
+    const w = 64, h = 64;
+    final px = Uint8List(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final o = (y * w + x) * 4;
+        final (r, g, b, a) = y < 4
+            ? (0, 255, 0, 0)
+            : x < 32
+            ? (200 + (x % 3), 30, 40, 255)
+            : y < 34
+            ? (20, 30, 90, 255)
+            : (240, 230, 200, 255);
+        px.setAll(o, [r, g, b, a]);
+      }
+    }
+    final pal = PaletteFile.fromPixels(px, count: 6)!;
+    expect(pal.colors.length, 3, reason: 'near-identical reds merge');
+    expect(pal.colors.first.b * 255, closeTo(90, 3), reason: 'navy is darkest');
+    expect(pal.colors.last.r * 255, closeTo(240, 3), reason: 'cream is lightest');
+    expect(pal.colors.any((c) => (c.g * 255).round() == 255), isFalse, reason: 'see-through pixels ignored');
+    expect(PaletteFile.fromPixels(Uint8List(16)), isNull);
+  });
 }

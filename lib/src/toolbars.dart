@@ -825,9 +825,12 @@ class ViewPad extends StatelessWidget {
     required this.onTurnRight,
     required this.onFit,
     this.vertical = true,
+    this.flipped = false,
+    this.onFlip,
   });
-  final bool hand, vertical;
+  final bool hand, vertical, flipped;
   final VoidCallback onHand, onZoomIn, onZoomOut, onTurnLeft, onTurnRight, onFit;
+  final VoidCallback? onFlip;
 
   @override
   Widget build(BuildContext context) => Pill(
@@ -846,6 +849,13 @@ class ViewPad extends StatelessWidget {
       ToolButton(icon: 'turnleft', label: tr('Turn left'), onPressed: onTurnLeft),
       ToolButton(icon: 'turnright', label: tr('Turn right'), onPressed: onTurnRight),
       ToolButton(icon: 'fit', label: tr('Fit to screen'), onPressed: onFit),
+      if (onFlip != null)
+        ToolButton(
+          icon: 'mirrorview',
+          label: tr(flipped ? 'Show the view the normal way' : 'Mirror the view to check the drawing'),
+          selected: flipped,
+          onPressed: onFlip,
+        ),
     ],
   );
 }

@@ -870,11 +870,24 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       await _shareAnimation(video: true);
       return;
     }
+    if (format == ShareFormat.layersPng) {
+      final out = store.exportFile(f, 'zip');
+      try {
+        await c.exportLayers(out.path);
+        await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'application/zip')]));
+      } on MPaintException catch (e) {
+        _toast(tr('Couldn\'t export: ${e.message}'));
+      } on Object {
+        _toast(tr('Saved to ${out.path}'));
+      }
+      return;
+    }
     final ext = switch (format) {
       ShareFormat.png || ShareFormat.pngClear => 'png',
       ShareFormat.jpeg => 'jpg',
       ShareFormat.ora => 'ora',
       ShareFormat.psd => 'psd',
+      ShareFormat.layersPng => 'zip',
       ShareFormat.tiff => 'tif',
       ShareFormat.pdf => 'pdf',
       // Animations are written by _shareFrames.
@@ -2305,17 +2318,62 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final file = await openFile(
       acceptedTypeGroups: [
         const XTypeGroup(label: 'Palettes', extensions: ['gpl', 'ase', 'aco']),
+        const XTypeGroup(label: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']),
       ],
     );
     if (file == null) return;
     final name = file.name.replaceAll(RegExp(r'\.[^.]*$'), '');
-    final pal = PaletteFile.read(await file.readAsBytes(), fallbackName: name);
+    final bytes = await file.readAsBytes();
+    final pal = PaletteFile.read(bytes, fallbackName: name) ?? await _paletteFromPicture(bytes, name);
     if (pal == null) {
       _toast(tr('That file has no colours MPaint Studio can read'));
       return;
     }
     _settings.setMyPalette(pal.name, pal.colors);
     _toast(tr('Added ${pal.colors.length} colours as ${pal.name}'));
+  }
+
+  /// The main colours of a picture file, or null if it isn't one.
+  Future<PaletteFile?> _paletteFromPicture(Uint8List bytes, String name) async {
+    try {
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 256);
+      final frame = await codec.getNextFrame();
+      final data = await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      frame.image.dispose();
+      codec.dispose();
+      if (data == null) return null;
+      return PaletteFile.fromPixels(data.buffer.asUint8List(), name: name);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Makes My palette from the drawing's main colours.
+  void _paletteFromDrawing() {
+    final c = _canvas;
+    if (c == null) return;
+    final pal = PaletteFile.fromPixels(c.snapshot(), name: tr('From this drawing'));
+    if (pal == null) {
+      _toast(tr('The drawing has no colours yet'));
+      return;
+    }
+    _settings.setMyPalette(pal.name, pal.colors);
+    _toast(tr('Added ${pal.colors.length} colours as ${pal.name}'));
+  }
+
+  @visibleForTesting
+  void debugPaletteFromDrawing() => _paletteFromDrawing();
+
+  @visibleForTesting
+  void debugApplyFillGap() => _applyFillGap();
+
+  /// Mirrors the view left to right (the drawing itself stays as it is).
+  void _flipView() {
+    final view = _viewKey.currentState;
+    if (view == null) return;
+    view.flipView();
+    setState(() {});
+    _toast(tr(view.flipped ? 'Mirrored view. Only the screen is flipped, not the drawing' : 'Normal view'));
   }
 
   /// Shares My palette (or the built-in one and recent colours) as .ase
@@ -2414,6 +2472,19 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         'Colour',
         () => unawaited(_importPalette()),
         words: const ['ase', 'aco', 'gpl', 'swatches'],
+      ),
+      StudioCommand(
+        'Make a palette from this drawing',
+        'Colour',
+        _paletteFromDrawing,
+        words: const ['extract', 'colours', 'swatches', 'picture', 'photo'],
+      ),
+      StudioCommand(
+        'Mirror the view',
+        viewS,
+        _flipView,
+        words: const ['flip', 'canvas', 'check', 'fresh eyes', 'horizontal'],
+        keys: 'M',
       ),
       StudioCommand(
         'Export the palette',
@@ -2760,6 +2831,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         LogicalKeyboardKey.keyV => () => _pickTool(Tool.move),
         LogicalKeyboardKey.keyC => () => _pickTool(Tool.clone),
         LogicalKeyboardKey.keyA => () => _pickTool(Tool.lines),
+        LogicalKeyboardKey.keyM => _flipView,
         LogicalKeyboardKey.keyI => () => setState(() {
           _picking = !_picking;
           _panel = Panel.none;
@@ -3143,6 +3215,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onTurnLeft: () => _viewKey.currentState?.rotateBy(-math.pi / 12),
       onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
       onFit: () => _viewKey.currentState?.fit(),
+      flipped: _viewKey.currentState?.flipped ?? false,
+      onFlip: _flipView,
     );
     if (bars) {
       switch (form) {
@@ -3298,6 +3372,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         myPaletteName: _settings.myPaletteName,
         onImportPalette: () => unawaited(_importPalette()),
         onExportPalette: () => unawaited(_exportPalette()),
+        onPaletteFromDrawing: _paletteFromDrawing,
         advanced: _settings.showAdvanced,
         onEyedropper: () => setState(() {
           _picking = true;
@@ -3572,6 +3647,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onZoomOut: () => _viewKey.currentState?.zoomBy(0.8),
       onTurnLeft: () => _viewKey.currentState?.rotateBy(-math.pi / 12),
       onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
+      onFlip: _flipView,
+      flipped: _viewKey.currentState?.flipped ?? false,
       onHideBars: () => setState(() => _barsHidden = !_barsHidden),
       onSymmetry: () => _openPanel(Panel.symmetry),
       onGuides: () => _openPanel(Panel.guides),
@@ -3686,6 +3763,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               myPaletteName: _settings.myPaletteName,
               onImportPalette: () => unawaited(_importPalette()),
               onExportPalette: () => unawaited(_exportPalette()),
+              onPaletteFromDrawing: _paletteFromDrawing,
               advanced: _settings.showAdvanced,
               onEyedropper: () => setState(() => _picking = true),
             ),

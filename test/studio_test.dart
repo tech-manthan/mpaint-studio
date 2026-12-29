@@ -833,4 +833,56 @@ void main() {
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('M mirrors the view; a palette comes from the drawing; fill can close gaps', skip: _skip != null, (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final s = AppSettings.memory();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: s),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final viewState = tester.state<MPaintCanvasViewState>(find.byType(MPaintCanvasView));
+    final canvas = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas;
+    final before = viewState.view;
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(viewState.flipped, isTrue);
+    expect(viewState.view.determinant, lessThan(0));
+    expect(find.textContaining('Mirrored view'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.pump();
+    expect(viewState.flipped, isFalse);
+    expect(viewState.view.a, closeTo(before.a, 1e-6));
+    expect(viewState.view.tx, closeTo(before.tx, 1e-3));
+    // A stroke, then a palette from the drawing.
+    final mid = tester.getCenter(find.byType(MPaintCanvasView));
+    await tester.dragFrom(mid - const Offset(80, 0), const Offset(160, 0));
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    final page = tester.state(find.byType(StudioPage));
+    (page as dynamic).debugPaletteFromDrawing();
+    expect(s.myPalette, isNotEmpty);
+    expect(s.myPalette.length, lessThanOrEqualTo(12));
+    // Close gaps is a fill setting that reaches the engine.
+    s.closeGaps = true;
+    (page as dynamic).debugApplyFillGap();
+    expect(canvas.fillGap, greaterThan(0));
+  });
 }

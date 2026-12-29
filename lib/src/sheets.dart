@@ -1199,7 +1199,22 @@ class _LayerSwitch extends StatelessWidget {
 }
 
 /// The file types a drawing can be shared as.
-enum ShareFormat { png, pngClear, jpeg, ora, psd, tiff, pdf, video, gif, apng, animationVideo, pngFrames, flipbookPdf }
+enum ShareFormat {
+  png,
+  pngClear,
+  jpeg,
+  ora,
+  psd,
+  layersPng,
+  tiff,
+  pdf,
+  video,
+  gif,
+  apng,
+  animationVideo,
+  pngFrames,
+  flipbookPdf,
+}
 
 /// Pick a file type, then share.
 class ShareSheet extends StatefulWidget {
@@ -1244,6 +1259,11 @@ class _ShareSheetState extends State<ShareSheet> {
     (ShareFormat.jpeg, 'JPEG', 'Smaller file, good for messages'),
     (ShareFormat.ora, 'OpenRaster (.ora)', 'Keeps every layer. Opens in Krita and MyPaint'),
     (ShareFormat.psd, 'Photoshop (.psd)', 'Keeps every layer. Opens in Photoshop, Procreate and Affinity'),
+    (
+      ShareFormat.layersPng,
+      'Each layer as a PNG (.zip)',
+      'One see-through picture per layer, for games, motion and web',
+    ),
     (ShareFormat.tiff, 'TIFF for print', 'Full quality at 300 dots per inch, for printers and print shops'),
     (ShareFormat.pdf, 'PDF for print', 'One page at 300 dots per inch, to print or send'),
     (ShareFormat.video, 'Timelapse video (.mp4)', 'The drawing being made, in about 20 seconds'),

@@ -21,6 +21,7 @@ class ColorSheet extends StatelessWidget {
     this.myPaletteName = '',
     this.onImportPalette,
     this.onExportPalette,
+    this.onPaletteFromDrawing,
     this.advanced = false,
   });
 
@@ -31,6 +32,9 @@ class ColorSheet extends StatelessWidget {
   final List<Color> myPalette;
   final String myPaletteName;
   final VoidCallback? onImportPalette, onExportPalette;
+
+  /// Makes My palette from the main colours of the drawing.
+  final VoidCallback? onPaletteFromDrawing;
 
   /// Open the sliders and harmonies straight away.
   final bool advanced;
@@ -163,6 +167,17 @@ class ColorSheet extends StatelessWidget {
           ],
         ),
         swatches(palette),
+        if (onPaletteFromDrawing != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onPaletteFromDrawing,
+              child: Text(
+                tr('Make a palette from this drawing'),
+                style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(top: 14),
           child: Text(
