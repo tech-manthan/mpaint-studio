@@ -18,6 +18,8 @@ const Map<String, String> firstUseTips = {
   'comps': 'Tap a comp to show its layers again. The tick saves the layers as they are now into it.',
   'comic':
       'Draw on the Art layer under the panels. The gaps and margin stay clean, and you can move the borders like any layer.',
+  'gaps':
+      'Fills now close small gaps where lines don\'t quite meet, so colour stays inside. Turn it off for open areas.',
   'sound':
       'The sound plays with the frames and goes into the video. Drag along its strip to find a frame, and nudge the sound earlier or later to line up a beat.',
   'strokes':

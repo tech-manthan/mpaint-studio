@@ -382,8 +382,14 @@ class SelectionBar extends StatelessWidget {
     this.compact = false,
     this.wand = false,
     this.onWand,
+    this.everywhere = false,
+    this.onEverywhere,
     this.onFeather,
   });
+
+  /// The wand picks the colour everywhere, not just the joined area.
+  final bool everywhere;
+  final VoidCallback? onEverywhere;
   final SelectMode mode;
   final bool hasSelection, compact;
 
@@ -411,9 +417,17 @@ class SelectionBar extends StatelessWidget {
           icon: 'wand',
           label: tr('Magic wand: tap a colour'),
           size: s,
-          selected: wand,
+          selected: wand && !everywhere,
           onPressed: () => onWand!(true),
         ),
+        if (onEverywhere != null)
+          ToolButton(
+            icon: 'colorrange',
+            label: tr('Same colour everywhere: tap a colour'),
+            size: s,
+            selected: wand && everywhere,
+            onPressed: onEverywhere,
+          ),
         const _Divider(),
       ],
       for (final (m, icon, tip) in [
@@ -768,9 +782,13 @@ enum FillMode { bucket, linear, radial }
 
 /// Bucket fill or a gradient dragged across the drawing.
 class FillBar extends StatelessWidget {
-  const FillBar({super.key, required this.mode, required this.onMode});
+  const FillBar({super.key, required this.mode, required this.onMode, this.closeGaps = false, this.onCloseGaps});
   final FillMode mode;
   final ValueChanged<FillMode> onMode;
+
+  /// A fill treats small gaps in lines as closed.
+  final bool closeGaps;
+  final ValueChanged<bool>? onCloseGaps;
 
   @override
   Widget build(BuildContext context) => Pill(
@@ -781,6 +799,15 @@ class FillBar extends StatelessWidget {
         (FillMode.radial, 'radial', 'Round gradient: drag from the middle'),
       ])
         ToolButton(icon: icon, label: tr(tip), selected: mode == m, onPressed: () => onMode(m)),
+      if (onCloseGaps != null && mode == FillMode.bucket) ...[
+        const _Divider(),
+        ToolButton(
+          icon: 'gap',
+          label: tr(closeGaps ? 'Closing small gaps in lines: on' : 'Close small gaps in lines'),
+          selected: closeGaps,
+          onPressed: () => onCloseGaps!(!closeGaps),
+        ),
+      ],
     ],
   );
 }

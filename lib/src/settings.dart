@@ -26,6 +26,7 @@ class AppSettings extends ChangeNotifier {
   bool _viewButtons = false;
   PenResponse _penResponse = PenResponse.linear;
   Map<String, double> _wet = Map.of(defaultWet);
+  bool _closeGaps = false;
 
   /// Brushes that paint wet out of the box, and how much water they carry.
   static const defaultWet = {'watercolour': 0.8, 'wash': 0.9};
@@ -57,6 +58,10 @@ class AppSettings extends ChangeNotifier {
   /// How much water a brush carries when it paints wet (0 to 1), or null
   /// for a dry brush.
   double? wetFor(String brush) => _wet[brush];
+
+  /// Fills treat small gaps in lines as closed.
+  bool get closeGaps => _closeGaps;
+  set closeGaps(bool v) => _set(() => _closeGaps = v);
 
   /// Draw a short guess ahead of the pen so the line keeps up with it.
   bool get drawAhead => _drawAhead;
@@ -154,6 +159,7 @@ class AppSettings extends ChangeNotifier {
     _holdToPick = j['holdToPick'] != false;
     _viewButtons = j['viewButtons'] == true;
     _penResponse = PenResponse.fromList(j['penResponse']) ?? PenResponse.linear;
+    _closeGaps = j['closeGaps'] == true;
     final wet = j['wet'];
     if (wet is Map) {
       _wet = {
@@ -192,6 +198,7 @@ class AppSettings extends ChangeNotifier {
     'viewButtons': _viewButtons,
     'penResponse': _penResponse.toList(),
     'wet': _wet,
+    'closeGaps': _closeGaps,
     'drawAhead': _drawAhead,
     'quickShape': _quickShape,
     'timelapse': _timelapse,

@@ -867,4 +867,10 @@ const hindiStrings = <String, String>{
       'यह आवाज़ यहाँ नहीं पढ़ी जा सकी; यह फ़ोन, टैबलेट और Mac पर फिर भी बजती है',
   'The sound plays with the frames and goes into the video. Drag along its strip to find a frame, and nudge the sound earlier or later to line up a beat.':
       'आवाज़ फ़्रेम के साथ बजती है और वीडियो में जाती है। किसी फ़्रेम तक पहुँचने के लिए उसकी पट्टी पर खींचें, और ताल मिलाने के लिए आवाज़ को थोड़ा पहले या बाद करें।',
+  'Close small gaps in lines': 'रेखाओं की छोटी दरारें बंद करें',
+  'Closing small gaps in lines: on': 'रेखाओं की छोटी दरारें बंद हो रही हैं: चालू',
+  'Same colour everywhere: tap a colour': 'हर जगह वही रंग: कोई रंग टैप करें',
+  'Tap a colour to select it everywhere': 'हर जगह चुनने के लिए कोई रंग टैप करें',
+  'Fills now close small gaps where lines don\'t quite meet, so colour stays inside. Turn it off for open areas.':
+      'अब फ़िल वहाँ की छोटी दरारें बंद करता है जहाँ रेखाएँ ठीक से नहीं मिलतीं, ताकि रंग अंदर रहे। खुली जगहों के लिए इसे बंद करें।',
 };

@@ -137,6 +137,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   // Liquify.
   bool _liquifying = false;
 
+  /// The wand picks a colour everywhere, not just the joined area.
+  bool _everywhere = false;
+
   // Editing a stroke layer's lines.
   List<MPaintStrokeOutline> _lineOutlines = const [];
   List<int> _pickedLines = const [];
@@ -657,6 +660,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _cloneSource = null;
     _cloneOffset = null;
     _notes = DrawingNotes.parse(canvas.appNotes);
+    canvas.fillGap = _settings.closeGaps ? (math.max(canvas.width, canvas.height) / 256).round().clamp(4, 24) : 0;
     _sound = null;
     unawaited(_loadSound());
     // Phones get less room for layers and undo than tablets and computers.
@@ -1434,7 +1438,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _wandAt(Offset p) {
     final c = _canvas;
     if (c == null) return;
-    c.selectWand(p, mode: _selectMode, layer: _layer, tolerance: 32, allLayers: true);
+    if (_everywhere) {
+      c.selectColorRange(p, mode: _selectMode, layer: _layer, tolerance: 32, allLayers: true);
+    } else {
+      c.selectWand(p, mode: _selectMode, layer: _layer, tolerance: 32, allLayers: true);
+    }
     setState(() {
       _outlines = c.selectionOutlines();
       if (_selectMode == SelectMode.replace) _selectMode = SelectMode.add;
@@ -1784,6 +1792,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     });
     _showFrames();
     if (on) _tipFor('animation');
+  }
+
+  /// Gaps a fill closes: about a 256th of the drawing's longer side.
+  void _applyFillGap() {
+    final c = _canvas;
+    if (c == null) return;
+    c.fillGap = _settings.closeGaps ? (math.max(c.width, c.height) / 256).round().clamp(4, 24) : 0;
   }
 
   void _stopPlaying() {
@@ -2950,7 +2965,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         : SelectionBar(
             mode: _selectMode,
             wand: _wand,
-            onWand: (v) => setState(() => _wand = v),
+            onWand: (v) => setState(() {
+              _wand = v;
+              _everywhere = false;
+            }),
+            everywhere: _everywhere,
+            onEverywhere: () => setState(() {
+              _wand = true;
+              _everywhere = true;
+            }),
             onFeather: () => unawaited(_feather()),
             hasSelection: _outlines.isNotEmpty,
             compact: size.width < 640,
@@ -3015,7 +3038,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           )
         : _tool == Tool.clone
         ? CloneBar(picking: _cloneSource == null, onSource: _pickCloneSourceAgain, onDone: () => _pickTool(Tool.brush))
-        : FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
+        : FillBar(
+            mode: _fillMode,
+            onMode: (m) => setState(() => _fillMode = m),
+            closeGaps: _settings.closeGaps,
+            onCloseGaps: (v) {
+              setState(() => _settings.closeGaps = v);
+              _applyFillGap();
+              if (v) _tipFor('gaps');
+            },
+          );
     final animBar = _historyAt != null
         ? HistoryBar(
             at: _historyAt!,
@@ -3057,7 +3089,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         : moving
         ? 'Drag to move · pinch to turn and resize'
         : selecting
-        ? (_wand ? 'Tap a colour to select the area around it' : 'Draw around what you want to select')
+        ? (_wand
+              ? (_everywhere ? 'Tap a colour to select it everywhere' : 'Tap a colour to select the area around it')
+              : 'Draw around what you want to select')
         : _tool == Tool.clone && !_picking
         ? (_cloneSource == null ? 'Tap where to copy from' : 'Paint to copy from the spot you picked')
         : _tool == Tool.lines
