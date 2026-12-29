@@ -592,8 +592,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       await _shareVideo();
       return;
     }
-    if (format == ShareFormat.gif || format == ShareFormat.animationVideo) {
-      await _shareAnimation(video: format == ShareFormat.animationVideo);
+    if (format case ShareFormat.gif || ShareFormat.apng || ShareFormat.pngFrames || ShareFormat.flipbookPdf) {
+      await _shareFrames(format);
+      return;
+    }
+    if (format == ShareFormat.animationVideo) {
+      await _shareAnimation(video: true);
       return;
     }
     final ext = switch (format) {
@@ -601,8 +605,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ShareFormat.jpeg => 'jpg',
       ShareFormat.ora => 'ora',
       ShareFormat.psd => 'psd',
+      ShareFormat.tiff => 'tif',
+      ShareFormat.pdf => 'pdf',
+      // Animations are written by _shareFrames.
       ShareFormat.video || ShareFormat.animationVideo => 'mp4',
-      ShareFormat.gif => 'gif',
+      ShareFormat.gif || ShareFormat.apng || ShareFormat.pngFrames || ShareFormat.flipbookPdf => 'gif',
     };
     final out = store.exportFile(f, ext);
     try {
@@ -1368,6 +1375,29 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _stopPlaying();
     setState(() => _fps = next);
     if (wasPlaying) _togglePlay();
+  }
+
+  /// The animation as a GIF, an animated PNG, numbered PNGs in a zip or a
+  /// flipbook PDF.
+  Future<void> _shareFrames(ShareFormat format) async {
+    final c = _canvas, store = _store, f = _file;
+    if (c == null || store == null || f == null || _frames.isEmpty) return;
+    final frames = [for (final l in _frames) l.id];
+    final (ext, mime, side) = switch (format) {
+      ShareFormat.apng => ('png', 'image/apng', 1080),
+      ShareFormat.pngFrames => ('zip', 'application/zip', 2048),
+      ShareFormat.flipbookPdf => ('pdf', 'application/pdf', 2048),
+      _ => ('gif', 'image/gif', 720),
+    };
+    try {
+      final out = store.exportFile(f, ext);
+      await c.exportAnimation(out.path, frames, fps: _fps.toDouble(), maxSide: side);
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: mime)]));
+    } on MPaintException catch (e) {
+      _toast(tr('Couldn\'t export: ${e.message}'));
+    } on Object catch (e) {
+      _toast(tr('Couldn\'t share: $e'));
+    }
   }
 
   Future<void> _shareAnimation({required bool video}) async {
@@ -2309,6 +2339,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
         animation: _animating && _frames.length > 1,
         canAnimationVideo: MPaintTimelapse.canEncodeVideo,
+        advanced: _settings.showAdvanced,
         onShare: (f) {
           _closeAll();
           unawaited(_export(f));
@@ -2696,6 +2727,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         canVideo: MPaintTimelapse.canEncodeVideo && _settings.timelapse,
         animation: _animating && _frames.length > 1,
         canAnimationVideo: MPaintTimelapse.canEncodeVideo,
+        advanced: _settings.showAdvanced,
         onShare: (f) {
           _closeAll();
           unawaited(_export(f));

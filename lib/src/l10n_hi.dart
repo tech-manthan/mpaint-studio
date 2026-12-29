@@ -628,4 +628,16 @@ const hindiStrings = <String, String>{
   'Save': 'सहेजें',
   'That file has no MPaint Studio brushes': 'इस फ़ाइल में MPaint Studio के ब्रश नहीं हैं',
   'My brushes': 'मेरे ब्रश',
+  'TIFF for print': 'छपाई के लिए TIFF',
+  'Full quality at 300 dots per inch, for printers and print shops':
+      '300 डॉट प्रति इंच पर पूरी गुणवत्ता, प्रिंटर और छपाई की दुकानों के लिए',
+  'PDF for print': 'छपाई के लिए PDF',
+  'One page at 300 dots per inch, to print or send': '300 डॉट प्रति इंच पर एक पन्ना, छापने या भेजने के लिए',
+  'Animation (.png)': 'एनिमेशन (.png)',
+  'Like a GIF, with full colour and soft edges': 'GIF जैसा, पूरे रंगों और नरम किनारों के साथ',
+  'Frames as PNGs (.zip)': 'फ़्रेम PNG में (.zip)',
+  'Every frame as its own picture, for video and game tools': 'हर फ़्रेम अलग तस्वीर, वीडियो और गेम टूल के लिए',
+  'Flipbook (.pdf)': 'फ़्लिपबुक (.pdf)',
+  'One frame per page, to print and flip': 'हर पन्ने पर एक फ़्रेम, छापकर पलटने के लिए',
+  'More formats': 'और फ़ॉर्मेट',
 };

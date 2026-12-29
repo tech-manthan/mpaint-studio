@@ -1147,7 +1147,7 @@ class _LayerSwitch extends StatelessWidget {
 }
 
 /// The file types a drawing can be shared as.
-enum ShareFormat { png, pngClear, jpeg, ora, psd, video, gif, animationVideo }
+enum ShareFormat { png, pngClear, jpeg, ora, psd, tiff, pdf, video, gif, apng, animationVideo, pngFrames, flipbookPdf }
 
 /// Pick a file type, then share.
 class ShareSheet extends StatefulWidget {
@@ -1160,8 +1160,12 @@ class ShareSheet extends StatefulWidget {
     this.canVideo = false,
     this.animation = false,
     this.canAnimationVideo = false,
+    this.advanced = false,
   });
   final String title, subtitle;
+
+  /// Show every format straight away, not just the main ones.
+  final bool advanced;
 
   /// Offer the animation as a GIF, and as a video when [canAnimationVideo].
   final bool animation, canAnimationVideo;
@@ -1177,6 +1181,10 @@ class ShareSheet extends StatefulWidget {
 
 class _ShareSheetState extends State<ShareSheet> {
   var _format = ShareFormat.png;
+  late bool _more = widget.advanced;
+
+  /// The formats shown before More formats.
+  static const _main = {ShareFormat.png, ShareFormat.pngClear, ShareFormat.jpeg, ShareFormat.psd, ShareFormat.gif};
 
   static const _cards = [
     (ShareFormat.png, 'PNG', 'Sharp, full quality picture'),
@@ -1184,17 +1192,24 @@ class _ShareSheetState extends State<ShareSheet> {
     (ShareFormat.jpeg, 'JPEG', 'Smaller file, good for messages'),
     (ShareFormat.ora, 'OpenRaster (.ora)', 'Keeps every layer. Opens in Krita and MyPaint'),
     (ShareFormat.psd, 'Photoshop (.psd)', 'Keeps every layer. Opens in Photoshop, Procreate and Affinity'),
+    (ShareFormat.tiff, 'TIFF for print', 'Full quality at 300 dots per inch, for printers and print shops'),
+    (ShareFormat.pdf, 'PDF for print', 'One page at 300 dots per inch, to print or send'),
     (ShareFormat.video, 'Timelapse video (.mp4)', 'The drawing being made, in about 20 seconds'),
     (ShareFormat.gif, 'Animation (.gif)', 'Every frame, looping, for messages and the web'),
+    (ShareFormat.apng, 'Animation (.png)', 'Like a GIF, with full colour and soft edges'),
     (ShareFormat.animationVideo, 'Animation video (.mp4)', 'Every frame as a video, played a few times'),
+    (ShareFormat.pngFrames, 'Frames as PNGs (.zip)', 'Every frame as its own picture, for video and game tools'),
+    (ShareFormat.flipbookPdf, 'Flipbook (.pdf)', 'One frame per page, to print and flip'),
   ];
 
-  bool _offered(ShareFormat f) => switch (f) {
-    ShareFormat.video => widget.canVideo,
-    ShareFormat.gif => widget.animation,
-    ShareFormat.animationVideo => widget.animation && widget.canAnimationVideo,
-    _ => true,
-  };
+  bool _offered(ShareFormat f) =>
+      (_more || _main.contains(f)) &&
+      switch (f) {
+        ShareFormat.video => widget.canVideo,
+        ShareFormat.gif || ShareFormat.apng || ShareFormat.pngFrames || ShareFormat.flipbookPdf => widget.animation,
+        ShareFormat.animationVideo => widget.animation && widget.canAnimationVideo,
+        _ => true,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -1254,6 +1269,15 @@ class _ShareSheetState extends State<ShareSheet> {
             ],
           ),
         ),
+        if (!_more)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: StudioButton(
+              'More formats',
+              kind: StudioButtonKind.soft,
+              onPressed: () => setState(() => _more = true),
+            ),
+          ),
         const SizedBox(height: 16),
         StudioButton('Share', icon: 'share', height: 52, onPressed: () => widget.onShare(_format)),
         Padding(
