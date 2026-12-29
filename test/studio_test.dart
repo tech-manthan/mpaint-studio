@@ -347,9 +347,9 @@ void main() {
             await tester.tap(find.byTooltip('More'));
             await tester.pump();
             // Text goes on a new layer, ready to move.
-            await tester.ensureVisible(find.text('Add text'));
+            await tester.ensureVisible(find.text('Add text or a balloon'));
             await tester.pump();
-            await tester.tap(find.text('Add text'));
+            await tester.tap(find.text('Add text or a balloon'));
             await tester.pump();
             expect(tester.takeException(), isNull, reason: 'text panel');
             await tester.enterText(find.byType(TextField), 'Hi');
