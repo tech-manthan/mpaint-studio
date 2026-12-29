@@ -8,7 +8,7 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// What the pen or finger does on the canvas.
-enum Tool { brush, smudge, eraser, fill, select, move }
+enum Tool { brush, smudge, eraser, fill, select, move, clone }
 
 String presetIcon(BrushPreset p) => switch (p) {
   BrushPreset.ink || BrushPreset.technicalPen || BrushPreset.fineliner || BrushPreset.calligraphy => 'ink',
@@ -57,6 +57,7 @@ class ToolDock extends StatelessWidget {
     Tool.fill: 'G',
     Tool.select: 'L',
     Tool.move: 'V',
+    Tool.clone: 'C',
   };
 
   String _label(Tool t, String name) => shortcuts ? '$name (${keys[t]})' : name;
@@ -704,6 +705,23 @@ class FillBar extends StatelessWidget {
         (FillMode.radial, 'radial', 'Round gradient: drag from the middle'),
       ])
         ToolButton(icon: icon, label: tr(tip), selected: mode == m, onPressed: () => onMode(m)),
+    ],
+  );
+}
+
+/// The clone tool's bar: pick a new source, or finish.
+class CloneBar extends StatelessWidget {
+  const CloneBar({super.key, required this.picking, required this.onSource, required this.onDone});
+
+  /// Waiting for a tap on the place to copy from.
+  final bool picking;
+  final VoidCallback onSource, onDone;
+
+  @override
+  Widget build(BuildContext context) => Pill(
+    children: [
+      ToolButton(icon: 'target', label: tr('Pick where to copy from'), selected: picking, onPressed: onSource),
+      ToolButton(icon: 'check', label: tr('Done'), onPressed: onDone),
     ],
   );
 }

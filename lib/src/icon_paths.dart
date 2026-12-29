@@ -53,6 +53,10 @@ const studioIconPaths = <String, String>{
   'navigator': '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="11" y="9" width="6" height="5" rx="1"/>',
   'solo':
       '<circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="M4 20 20 4"/>',
+  'clone': '<path d="M9 13V8.5a3 3 0 1 1 6 0V13"/><path d="M5 13h14v4H5z"/><path d="M7 20h10"/>',
+  'target': '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  'tile':
+      '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
   'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   'flip': '<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>',
   'duplicate':

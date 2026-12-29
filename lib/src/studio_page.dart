@@ -166,6 +166,44 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// How strokes repeat in this drawing.
   MPaintSymmetry _symmetry = MPaintSymmetry.off;
 
+  /// Wrap-around: strokes come back in at the far edge, for seamless tiles.
+  bool _wrap = false;
+
+  void _setWrap(bool on) {
+    setState(() => _wrap = on);
+    _canvas?.wrap = on;
+    _closeAll();
+    if (on) {
+      _tipFor('wrap');
+      // Zoomed out, the copies around the drawing show where it repeats.
+      _viewKey.currentState?.fit();
+    }
+  }
+
+  /// The clone tool: where to copy from, and (once the first stroke has
+  /// started) how far each stroke is from it. The distance stays the same
+  /// until a new source is picked, so strokes line up with each other.
+  Offset? _cloneSource;
+  Offset? _cloneOffset;
+
+  void _setCloneSource(Offset at) {
+    setState(() {
+      _cloneSource = at;
+      _cloneOffset = null;
+    });
+  }
+
+  Offset? _cloneFrom(Offset start) {
+    final source = _cloneSource;
+    if (source == null) return null;
+    return _cloneOffset ??= start - source;
+  }
+
+  void _pickCloneSourceAgain() => setState(() {
+    _cloneSource = null;
+    _cloneOffset = null;
+  });
+
   void _setSymmetry(MPaintSymmetry s) {
     setState(() => _symmetry = s);
     _canvas?.symmetry = s;
@@ -398,6 +436,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _memoryWarned = false;
     _symmetry = MPaintSymmetry.off;
     _guides = MPaintGuides.off;
+    _wrap = false;
+    _cloneSource = null;
+    _cloneOffset = null;
     // Phones get less room for layers and undo than tablets and computers.
     final shortest = MediaQuery.maybeSizeOf(context)?.shortestSide ?? 400;
     canvas.memoryBudget = shortest < 600 ? 512 << 20 : 1024 << 20;
@@ -737,6 +778,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _canvas?.setBrush(
       _tool == Tool.smudge
           ? brush.copyWith(flow: 0.9, hardness: 0.3, grain: 0, spacing: brush.spacing < 0.12 ? 0.12 : brush.spacing)
+          : _tool == Tool.clone
+          ? brush.copyWith(grain: 0)
           : brush,
     );
   }
@@ -889,7 +932,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     setState(() {
       _color = c;
       // A new colour is for painting or filling, not erasing or smudging.
-      if (_tool == Tool.eraser || _tool == Tool.smudge) {
+      if (_tool == Tool.eraser || _tool == Tool.smudge || _tool == Tool.clone) {
         _tool = Tool.brush;
         _paintTool = Tool.brush;
       }
@@ -1719,6 +1762,19 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['warp', 'push', 'twirl', 'pinch'],
         keys: 'Ctrl+Shift+X',
       ),
+      StudioCommand(
+        'Clone from another spot',
+        tools,
+        () => _pickTool(Tool.clone),
+        words: const ['clone', 'stamp', 'copy', 'repair', 'heal'],
+        keys: 'C',
+      ),
+      StudioCommand(
+        _wrap ? 'Turn off wrap-around tiles' : 'Wrap-around tiles',
+        viewS,
+        () => _setWrap(!_wrap),
+        words: const ['seamless', 'pattern', 'texture', 'repeat', 'tile'],
+      ),
       StudioCommand('Symmetry', viewS, () => _openPanel(Panel.symmetry), words: const ['mirror', 'mandala', 'radial']),
       StudioCommand(
         'Drawing guides',
@@ -1911,6 +1967,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           setState(() => _wand = true);
         },
         LogicalKeyboardKey.keyV => () => _pickTool(Tool.move),
+        LogicalKeyboardKey.keyC => () => _pickTool(Tool.clone),
         LogicalKeyboardKey.keyI => () => setState(() {
           _picking = !_picking;
           _panel = Panel.none;
@@ -2002,7 +2059,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onPick: _picking ? _setColor : null,
       onPickEnd: () => setState(() => _picking = false),
       onHoldPick: _settings.holdToPick && !moving && !selecting && !_liquifying ? _setColor : null,
-      onTapCanvas: _tool == Tool.fill && _fillMode == FillMode.bucket && !_picking
+      cloneFrom: _tool == Tool.clone && _cloneSource != null ? _cloneFrom : null,
+      onTapCanvas: _tool == Tool.clone && _cloneSource == null && !_picking
+          ? _setCloneSource
+          : _tool == Tool.fill && _fillMode == FillMode.bucket && !_picking
           ? (p) {
               canvas.fill(p, layer: _layer);
               _rememberColor();
@@ -2115,7 +2175,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onCancel: () => _endTransform(apply: false),
       onApply: () => _endTransform(apply: true),
     );
-    final fillBar = FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
+    final fillBar = _tool == Tool.clone
+        ? CloneBar(picking: _cloneSource == null, onSource: _pickCloneSourceAgain, onDone: () => _pickTool(Tool.brush))
+        : FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
     final animBar = _animating
         ? AnimationBar(
             count: _frames.length,
@@ -2136,13 +2198,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             maxWidth: size.width - 24,
           )
         : null;
-    final filling = _tool == Tool.fill && !_picking;
+    final filling = (_tool == Tool.fill || _tool == Tool.clone) && !_picking;
     final hint = _liquifying
         ? 'Drag over the drawing to liquify it'
         : moving
         ? 'Drag to move · pinch to turn and resize'
         : selecting
         ? (_wand ? 'Tap a colour to select the area around it' : 'Draw around what you want to select')
+        : _tool == Tool.clone && !_picking
+        ? (_cloneSource == null ? 'Tap where to copy from' : 'Paint to copy from the spot you picked')
         : filling && _fillMode != FillMode.bucket
         ? (_fillMode == FillMode.radial
               ? 'Drag from the middle outwards for a round gradient'
@@ -2471,6 +2535,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onLiquify: _startLiquify,
               onReference: _openReference,
               onNavigator: _openNavigator,
+              onClone: () => _pickTool(Tool.clone),
+              onWrap: () => _setWrap(!_wrap),
+              wrapOn: _wrap,
               onSearch: () => unawaited(_openSearch()),
               onPenOnly: (v) => _settings.penOnly = v,
               onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
@@ -2560,6 +2627,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       referenceOpen: _refOpen,
       onNavigator: _openNavigator,
       navigatorOpen: _navOpen,
+      onClone: () => _pickTool(Tool.clone),
+      onWrap: _setWrap,
+      wrapOn: _wrap,
       onSearch: () => unawaited(_openSearch()),
       onWand: () {
         _pickTool(Tool.select);
@@ -2787,6 +2857,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                       },
                       Tool.select => _wand ? 'Magic wand · W' : 'Lasso · L',
                       Tool.move => 'Move · V',
+                      Tool.clone => 'Clone · C',
                     },
                     onFit: actions.onFit,
                   ),

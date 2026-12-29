@@ -61,6 +61,9 @@ class LaptopMenuActions {
     this.onSearch,
     this.onNavigator,
     this.navigatorOpen = false,
+    this.onClone,
+    this.onWrap,
+    this.wrapOn = false,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -82,6 +85,11 @@ class LaptopMenuActions {
   final VoidCallback? onSearch;
   final VoidCallback? onNavigator;
   final bool navigatorOpen;
+
+  /// The clone tool, and wrap-around for seamless tiles.
+  final VoidCallback? onClone;
+  final ValueChanged<bool>? onWrap;
+  final bool wrapOn;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -154,6 +162,7 @@ class LaptopMenuBar extends StatelessWidget {
                   const Divider(),
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                   item('Liquify', a.onLiquify, shortcut: cmd(LogicalKeyboardKey.keyX, shift: true)),
+                  item('Clone from another spot', a.onClone, shortcut: const SingleActivator(LogicalKeyboardKey.keyC)),
                 ],
                 child: Text(tr('Layer')),
               ),
@@ -191,6 +200,7 @@ class LaptopMenuBar extends StatelessWidget {
                   if (a.onAnimation != null) check('Animation', a.animating, a.onAnimation!),
                   if (a.onReference != null) check('Reference window', a.referenceOpen, (_) => a.onReference!()),
                   if (a.onNavigator != null) check('Navigator', a.navigatorOpen, (_) => a.onNavigator!()),
+                  if (a.onWrap != null) check('Wrap-around tiles', a.wrapOn, a.onWrap!),
                   const Divider(),
                   check('Dark look', a.dark, a.onDark),
                   check('Show timing', a.timing, a.onTiming),
@@ -308,6 +318,7 @@ const keyboardShortcuts = [
   ('Ctrl Shift X', 'Liquify'),
   ('Enter, Esc', 'Keep or cancel a liquify'),
   ('Ctrl K', 'Find a tool or setting'),
+  ('C', 'Clone'),
 ];
 
 /// A small window listing the keys.
@@ -327,21 +338,33 @@ class ShortcutsDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SheetHead(tr('Keyboard shortcuts'), onClose: () => Navigator.pop(context)),
-              for (final (keys, what) in keyboardShortcuts)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      SizedBox(
-                        width: 170,
-                        child: Text(tr(keys), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                      ),
-                      Expanded(
-                        child: Text(tr(what), style: TextStyle(fontSize: 13, color: c.text2)),
-                      ),
+                      for (final (keys, what) in keyboardShortcuts)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 170,
+                                child: Text(
+                                  tr(keys),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(tr(what), style: TextStyle(fontSize: 13, color: c.text2)),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         ),

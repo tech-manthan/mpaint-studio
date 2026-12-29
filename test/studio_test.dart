@@ -541,6 +541,35 @@ void main() {
     await tester.tap(find.byTooltip('Close the navigator'));
     await tester.pump();
     expect(find.byTooltip('Unlock the view'), findsNothing);
+    // C picks the clone tool: the first tap sets where to copy from, and
+    // strokes after it copy from there.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await tester.pump();
+    expect(find.text('Tap where to copy from'), findsOneWidget);
+    var view = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView));
+    expect(view.onTapCanvas, isNotNull);
+    expect(view.cloneFrom, isNull);
+    view.onTapCanvas!(const Offset(100, 100));
+    await tester.pump();
+    expect(find.text('Paint to copy from the spot you picked'), findsOneWidget);
+    view = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView));
+    expect(view.cloneFrom!(const Offset(300, 150)), const Offset(200, 50));
+    // The distance stays for the next strokes, until a new spot is picked.
+    expect(view.cloneFrom!(const Offset(10, 10)), const Offset(200, 50));
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Pick where to copy from'));
+    await tester.pump();
+    expect(tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).cloneFrom, isNull);
+    await tester.tap(find.byTooltip('Done'));
+    await tester.pump();
+    expect(find.text('Tap where to copy from'), findsNothing);
+    // Wrap-around turns on from the View menu.
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wrap-around tiles'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('comes back in at the other'), findsOneWidget);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });

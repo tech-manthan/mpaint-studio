@@ -640,4 +640,17 @@ const hindiStrings = <String, String>{
   'Flipbook (.pdf)': 'फ़्लिपबुक (.pdf)',
   'One frame per page, to print and flip': 'हर पन्ने पर एक फ़्रेम, छापकर पलटने के लिए',
   'More formats': 'और फ़ॉर्मेट',
+  'Pick where to copy from': 'कहाँ से कॉपी करना है, चुनें',
+  'Tap where to copy from': 'जहाँ से कॉपी करना है, वहाँ टैप करें',
+  'Paint to copy from the spot you picked': 'चुनी हुई जगह से कॉपी करने के लिए पेंट करें',
+  'Clone from another spot': 'दूसरी जगह से क्लोन करें',
+  'Wrap-around tiles': 'जुड़ने वाली टाइलें',
+  'Wrap-around tiles (on)': 'जुड़ने वाली टाइलें (चालू)',
+  'Turn off wrap-around tiles': 'जुड़ने वाली टाइलें बंद करें',
+  'Clone · C': 'क्लोन · C',
+  'Clone': 'क्लोन',
+  'Tap the spot to copy from, then paint somewhere else. Pick a new spot with the target button.':
+      'जिस जगह से कॉपी करना है उसे टैप करें, फिर कहीं और पेंट करें। निशाने वाले बटन से नई जगह चुनें।',
+  'What leaves one edge comes back in at the other, so the drawing repeats without seams.':
+      'जो एक किनारे से निकलता है वह दूसरे किनारे से वापस आता है, ताकि ड्रॉइंग बिना जोड़ के दोहराई जा सके।',
 };
