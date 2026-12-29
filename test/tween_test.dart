@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/tween.dart';
 

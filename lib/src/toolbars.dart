@@ -479,6 +479,8 @@ class AnimationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
+    // Narrow phones get slightly smaller buttons so everything fits.
+    final b = maxWidth < 400 ? 40.0 : 44.0;
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: Pill(
@@ -487,6 +489,7 @@ class AnimationBar extends StatelessWidget {
             icon: playing ? 'pause' : 'play',
             label: tr(playing ? 'Pause' : 'Play the animation'),
             onPressed: count > 1 ? onPlay : null,
+            size: b,
           ),
           Flexible(
             child: SingleChildScrollView(
@@ -528,10 +531,11 @@ class AnimationBar extends StatelessWidget {
               ),
             ),
           ),
-          ToolButton(icon: 'plus', label: tr('Add a frame'), onPressed: onAdd),
-          ToolButton(icon: 'copy', label: tr('Copy this frame'), onPressed: onCopy),
-          if (onTween != null) ToolButton(icon: 'tween', label: tr('Make in-between frames'), onPressed: onTween),
-          ToolButton(icon: 'layers', label: tr('Onion skin'), selected: onion, onPressed: onOnion),
+          ToolButton(icon: 'plus', label: tr('Add a frame'), onPressed: onAdd, size: b),
+          ToolButton(icon: 'copy', label: tr('Copy this frame'), onPressed: onCopy, size: b),
+          if (onTween != null)
+            ToolButton(icon: 'tween', label: tr('Make in-between frames'), onPressed: onTween, size: b),
+          ToolButton(icon: 'layers', label: tr('Onion skin'), selected: onion, onPressed: onOnion, size: b),
           Semantics(
             button: true,
             label: '${tr('Speed')} $fps ${tr('frames a second')}',
@@ -539,7 +543,7 @@ class AnimationBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
               onTap: onFps,
               child: SizedBox(
-                width: 52,
+                width: b + 6,
                 height: 48,
                 child: Center(
                   child: ExcludeSemantics(
@@ -549,7 +553,7 @@ class AnimationBar extends StatelessWidget {
               ),
             ),
           ),
-          ToolButton(icon: 'close', label: tr('Stop animating'), onPressed: onClose),
+          ToolButton(icon: 'close', label: tr('Stop animating'), onPressed: onClose, size: b),
         ],
       ),
     );
