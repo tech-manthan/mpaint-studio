@@ -719,4 +719,37 @@ const hindiStrings = <String, String>{
   'Art': 'चित्र',
   'Draw on the Art layer under the panels. The gaps and margin stay clean, and you can move the borders like any layer.':
       'पैनल के नीचे वाली चित्र लेयर पर ड्रॉ करें। बीच की जगह और हाशिया साफ़ रहते हैं, और सीमाओं को किसी भी लेयर की तरह खिसका सकते हैं।',
+  'Writing lines and rangoli': 'लिखने की रेखाएँ और रंगोली',
+  'Writing lines and rangoli…': 'लिखने की रेखाएँ और रंगोली…',
+  'Writing lines': 'लिखने की रेखाएँ',
+  'Hindi (Devanagari)': 'हिंदी (देवनागरी)',
+  'A strong headline (shirorekha) to hang letters from, with dashed lines for the marks above and below':
+      'अक्षर टाँगने के लिए मोटी शिरोरेखा, ऊपर और नीचे की मात्राओं के लिए बिंदुदार रेखाएँ',
+  'English four lines': 'अंग्रेज़ी चार लाइन',
+  'Lines for capitals, small letters and the tails below': 'बड़े अक्षर, छोटे अक्षर और नीचे की पूँछ के लिए रेखाएँ',
+  'Ruled': 'रूल वाली',
+  'Plain evenly spaced lines': 'बराबर दूरी पर सादी रेखाएँ',
+  'Calligraphy slant': 'कैलिग्राफ़ी झुकाव',
+  'Ruled lines with slanted guides at 55 degrees': '55 डिग्री की झुकी रेखाओं के साथ रूल वाली रेखाएँ',
+  'Kolam dots': 'कोलम बिंदु',
+  'A diamond of dots to loop lines around, mirrored four ways':
+      'रेखाएँ घुमाने के लिए बिंदुओं का हीरा, चारों ओर दोहराया',
+  'Rangoli': 'रंगोली',
+  'Rings and petals guides, repeated 8 times round the middle':
+      'घेरे और पंखुड़ियों की रेखाएँ, बीच के चारों ओर 8 बार दोहराई',
+  'Mandala': 'मंडला',
+  'Rings and spokes, repeated 12 times round the middle': 'घेरे और तीलियाँ, बीच के चारों ओर 12 बार दोहराई',
+  'Rangoli, kolam and mandala': 'रंगोली, कोलम और मंडला',
+  'Row height': 'पंक्ति की ऊँचाई',
+  'Add writing lines': 'लिखने की रेखाएँ जोड़ें',
+  'Dots across': 'आर-पार बिंदु',
+  'Start the pattern': 'पैटर्न शुरू करें',
+  'The guides go on their own faint layer, and symmetry turns on so every stroke repeats.':
+      'रेखाएँ अपनी हल्की लेयर पर जाती हैं, और सममिति चालू होती है ताकि हर स्ट्रोक दोहराया जाए।',
+  'Rangoli colours': 'रंगोली के रंग',
+  'Rangoli guide': 'रंगोली की रेखाएँ',
+  'Write on the layer above the lines. Hide the Writing lines layer before you share, or keep it.':
+      'रेखाओं के ऊपर वाली लेयर पर लिखें। शेयर करने से पहले लिखने की रेखाओं वाली लेयर छिपाएँ, या रहने दें।',
+  'Draw near the middle: every stroke repeats round it. Your palette has rangoli colours if it was empty.':
+      'बीच के पास ड्रॉ करें: हर स्ट्रोक उसके चारों ओर दोहराया जाता है। अगर आपका पैलेट खाली था तो उसमें रंगोली के रंग हैं।',
 };

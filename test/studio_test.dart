@@ -660,6 +660,25 @@ void main() {
     await waitFor(() => mc.layers.length == layersBefore + 2);
     expect(mc.layers.last.name, 'Panels');
     expect(mc.layers[mc.layers.length - 2].name, 'Art');
+    // A kolam start: dots on a faint layer at the bottom, symmetry on.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of: find.byType(ToolSearch), matching: find.byType(TextField)), 'kolam');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kolam dots'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Start the pattern'));
+    await tester.tap(find.text('Start the pattern'));
+    final count = mc.layers.length;
+    await waitFor(() => mc.layers.length > count);
+    expect(mc.layers.first.name, 'Kolam dots');
+    expect(mc.symmetry.kind, MPaintSymmetryKind.quadrant);
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
+    await tester.pump();
     // C picks the clone tool: the first tap sets where to copy from, and
     // strokes after it copy from there.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);

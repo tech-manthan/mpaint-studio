@@ -66,6 +66,7 @@ class LaptopMenuActions {
     this.wrapOn = false,
     this.onCheck,
     this.onComic,
+    this.onTemplates,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -98,6 +99,9 @@ class LaptopMenuActions {
 
   /// Comic page panels.
   final VoidCallback? onComic;
+
+  /// Writing lines, rangoli and mandala starts.
+  final VoidCallback? onTemplates;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -168,6 +172,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Delete layer', a.onDeleteLayer),
                   item('Add text…', a.onText, shortcut: const SingleActivator(LogicalKeyboardKey.keyT)),
                   item('Comic page…', a.onComic),
+                  item('Writing lines and rangoli…', a.onTemplates),
                   const Divider(),
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                   item('Liquify', a.onLiquify, shortcut: cmd(LogicalKeyboardKey.keyX, shift: true)),

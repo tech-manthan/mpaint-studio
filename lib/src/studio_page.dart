@@ -30,6 +30,7 @@ import 'tips.dart';
 import 'view_check.dart';
 import 'layer_comps.dart';
 import 'comic_page.dart';
+import 'page_templates.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -37,7 +38,22 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text, check, comps, comic }
+enum Panel {
+  none,
+  brushes,
+  brushSettings,
+  color,
+  layers,
+  share,
+  symmetry,
+  guides,
+  adjust,
+  text,
+  check,
+  comps,
+  comic,
+  templates,
+}
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -1618,6 +1634,50 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _tipFor('comic');
   }
 
+  /// Puts a faint guide layer at the bottom, above the paper, and keeps
+  /// painting on the layer in use.
+  Future<bool> _addGuideLayer(String name, void Function(Canvas canvas, Size page) paint) async {
+    final c = _canvas;
+    if (c == null) return false;
+    final page = Size(c.width.toDouble(), c.height.toDouble());
+    final px = await renderLayer(page, (canvas) => paint(canvas, page));
+    if (px == null || !mounted || !identical(_canvas, c)) return false;
+    if (_tool == Tool.move) _endTransform(apply: true);
+    final id = c.addLayer(index: 0);
+    c.renameLayer(id, tr(name));
+    c.pasteRgba(px.rgba, px.width, px.height, layer: id);
+    c.setLayerProps(id, opacity: 0.6, visible: true, record: false);
+    // Strokes go above the guides.
+    if (_layer == null || _layers.length <= 1) {
+      final top = c.addLayer();
+      c.renameLayer(top, tr('Drawing'));
+      setState(() => _layer = top);
+    }
+    setState(() => _panel = Panel.none);
+    _refreshLayers();
+    return true;
+  }
+
+  Future<void> _addWritingLines(WritingLines style, double gap) async {
+    final ok = await _addGuideLayer(
+      'Writing lines',
+      (canvas, page) => paintWritingLines(canvas, page, style, gap, const Color(0xFF4F7FD9)),
+    );
+    if (ok) _tipFor('lines');
+  }
+
+  Future<void> _startRangoli(RangoliStart start, int dots) async {
+    final ok = await _addGuideLayer(
+      start == RangoliStart.kolam ? 'Kolam dots' : 'Rangoli guide',
+      (canvas, page) => paintRangoliGuide(canvas, page, start, dots, const Color(0xFF9A8F80)),
+    );
+    final c = _canvas;
+    if (!ok || c == null) return;
+    _setSymmetry(start.symmetry(Offset(c.width / 2, c.height / 2)));
+    if (_settings.myPalette.isEmpty) _settings.setMyPalette(tr('Rangoli colours'), rangoliColours);
+    _tipFor('rangoli');
+  }
+
   Future<void> _addText(TextSpec spec) async {
     final c = _canvas;
     if (c == null) return;
@@ -1867,6 +1927,24 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       StudioCommand('Duplicate layer', layer, _duplicateLayer, words: const ['copy'], keys: 'Ctrl+J'),
       if (_layers.length > 1 && _layer != null) StudioCommand('Delete layer', layer, _deleteLayer),
       StudioCommand('Add text', layer, () => _openPanel(Panel.text), words: const ['type', 'font', 'words'], keys: 'T'),
+      StudioCommand(
+        'Writing lines and rangoli',
+        layer,
+        () => _openPanel(Panel.templates),
+        words: const [
+          'hindi',
+          'devanagari',
+          'shirorekha',
+          'handwriting',
+          'calligraphy',
+          'kolam',
+          'mandala',
+          'rangoli',
+          'muggulu',
+          'alpana',
+          'diwali',
+        ],
+      ),
       StudioCommand(
         'Comic page',
         layer,
@@ -2628,6 +2706,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onAdd: (l, m, g, w) => unawaited(_addPanels(l, m, g, w)),
         onClose: _closeAll,
       ),
+      Panel.templates => TemplatesSheet(
+        page: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onLines: (l, g) => unawaited(_addWritingLines(l, g)),
+        onRangoli: (r, d) => unawaited(_startRangoli(r, d)),
+        onClose: _closeAll,
+      ),
     };
     if (panelBody != null) {
       final scroll = SingleChildScrollView(child: panelBody);
@@ -2746,6 +2830,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               wrapOn: _wrap,
               onCheck: () => _openPanel(Panel.check),
               onComic: () => _openPanel(Panel.comic),
+              onTemplates: () => _openPanel(Panel.templates),
               checkOn: _check != ViewCheck.none,
               onSearch: () => unawaited(_openSearch()),
               onPenOnly: (v) => _settings.penOnly = v,
@@ -2841,6 +2926,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       wrapOn: _wrap,
       onCheck: () => _openPanel(Panel.check),
       onComic: () => _openPanel(Panel.comic),
+      onTemplates: () => _openPanel(Panel.templates),
       onSearch: () => unawaited(_openSearch()),
       onWand: () {
         _pickTool(Tool.select);
@@ -3041,6 +3127,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       Panel.comic => ComicPageSheet(
         page: Size(canvas.width.toDouble(), canvas.height.toDouble()),
         onAdd: (l, m, g, w) => unawaited(_addPanels(l, m, g, w)),
+        onClose: _closeAll,
+      ),
+      Panel.templates => TemplatesSheet(
+        page: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onLines: (l, g) => unawaited(_addWritingLines(l, g)),
+        onRangoli: (r, d) => unawaited(_startRangoli(r, d)),
         onClose: _closeAll,
       ),
       _ => null,
