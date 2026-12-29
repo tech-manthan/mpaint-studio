@@ -752,4 +752,17 @@ const hindiStrings = <String, String>{
       'रेखाओं के ऊपर वाली लेयर पर लिखें। शेयर करने से पहले लिखने की रेखाओं वाली लेयर छिपाएँ, या रहने दें।',
   'Draw near the middle: every stroke repeats round it. Your palette has rangoli colours if it was empty.':
       'बीच के पास ड्रॉ करें: हर स्ट्रोक उसके चारों ओर दोहराया जाता है। अगर आपका पैलेट खाली था तो उसमें रंगोली के रंग हैं।',
+  'Pen pressure': 'पेन का दबाव',
+  'Soft': 'हल्का',
+  'Normal': 'सामान्य',
+  'Firm': 'सख़्त',
+  'Your own curve': 'आपका अपना कर्व',
+  'Light hands get a full line sooner with Soft. Heavy hands get more control with Firm.':
+      'हल्के हाथ को हल्का चुनने पर पूरी रेखा जल्दी मिलती है। भारी हाथ को सख़्त से ज़्यादा नियंत्रण मिलता है।',
+  'Draw on the pad to see your pressure': 'अपना दबाव देखने के लिए पैड पर ड्रॉ करें',
+  'brush': 'ब्रश',
+  'Clear the pad': 'पैड साफ़ करें',
+  'Fingers and mice have no pressure, so this only changes pens.':
+      'उंगलियों और माउस में दबाव नहीं होता, इसलिए यह सिर्फ़ पेन को बदलता है।',
+  'Pressure curve': 'दबाव का कर्व',
 };

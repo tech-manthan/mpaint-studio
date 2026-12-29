@@ -31,6 +31,7 @@ import 'view_check.dart';
 import 'layer_comps.dart';
 import 'comic_page.dart';
 import 'page_templates.dart';
+import 'pressure_tuner.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -1993,6 +1994,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       if (_check != ViewCheck.none)
         StudioCommand('Normal colours', viewS, () => setState(() => _check = ViewCheck.none)),
       StudioCommand(
+        'Pen pressure',
+        'Settings',
+        () => unawaited(
+          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PressureTunerPage(settings: _settings))),
+        ),
+        words: const ['pressure curve', 'stylus', 'apple pencil', 'soft', 'firm', 'sensitivity'],
+      ),
+      StudioCommand(
         'Clone from another spot',
         tools,
         () => _pickTool(Tool.clone),
@@ -2283,6 +2292,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       penOnly: _settings.penOnly,
       panWithMouse: _spaceHeld,
       panOnly: _hand,
+      penResponse: _settings.penResponse,
       symmetry: _symmetry,
       guides: _guides,
       eraser: _tool == Tool.eraser,

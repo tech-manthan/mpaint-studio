@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:mpaint/mpaint.dart';
+
+import 'pressure_tuner.dart';
 import 'settings.dart';
 import 'theme.dart';
 import 'ui.dart';
@@ -119,6 +122,39 @@ class SettingsPage extends StatelessWidget {
                   label: tr('Touch and hold to pick colour'),
                   value: settings.holdToPick,
                   onChanged: (v) => settings.holdToPick = v,
+                ),
+                InkWell(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => PressureTunerPage(settings: settings)),
+                  ),
+                  child: SizedBox(
+                    height: 58,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(tr('Pen pressure'), style: const TextStyle(fontSize: 15)),
+                              Text(
+                                tr(switch (settings.penResponse) {
+                                  PenResponse.soft => 'Soft',
+                                  PenResponse.firm => 'Firm',
+                                  PenResponse.linear => 'Normal',
+                                  _ => 'Your own curve',
+                                }),
+                                style: TextStyle(fontSize: 12, color: c.text2),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: c.text2),
+                      ],
+                    ),
+                  ),
                 ),
                 SwitchRow(
                   label: tr('Buttons to zoom and turn'),

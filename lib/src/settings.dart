@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mpaint/mpaint.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'l10n.dart';
@@ -23,6 +24,7 @@ class AppSettings extends ChangeNotifier {
   bool _showTiming = false;
   bool _holdToPick = true;
   bool _viewButtons = false;
+  PenResponse _penResponse = PenResponse.linear;
   bool _drawAhead = true;
   bool _quickShape = true;
   bool _timelapse = true;
@@ -44,6 +46,9 @@ class AppSettings extends ChangeNotifier {
   /// Buttons on the drawing screen to zoom, turn and move the drawing, for
   /// people who can't pinch or use two fingers.
   bool get viewButtons => _viewButtons;
+
+  /// How pen pressure feels.
+  PenResponse get penResponse => _penResponse;
 
   /// Draw a short guess ahead of the pen so the line keeps up with it.
   bool get drawAhead => _drawAhead;
@@ -86,6 +91,7 @@ class AppSettings extends ChangeNotifier {
   set showTiming(bool v) => _set(() => _showTiming = v);
   set holdToPick(bool v) => _set(() => _holdToPick = v);
   set viewButtons(bool v) => _set(() => _viewButtons = v);
+  set penResponse(PenResponse v) => _set(() => _penResponse = v);
   set drawAhead(bool v) => _set(() => _drawAhead = v);
   set quickShape(bool v) => _set(() => _quickShape = v);
   set timelapse(bool v) => _set(() => _timelapse = v);
@@ -130,6 +136,7 @@ class AppSettings extends ChangeNotifier {
     _showTiming = j['showTiming'] == true;
     _holdToPick = j['holdToPick'] != false;
     _viewButtons = j['viewButtons'] == true;
+    _penResponse = PenResponse.fromList(j['penResponse']) ?? PenResponse.linear;
     _drawAhead = j['drawAhead'] != false;
     _quickShape = j['quickShape'] != false;
     _timelapse = j['timelapse'] != false;
@@ -159,6 +166,7 @@ class AppSettings extends ChangeNotifier {
     'showTiming': _showTiming,
     'holdToPick': _holdToPick,
     'viewButtons': _viewButtons,
+    'penResponse': _penResponse.toList(),
     'drawAhead': _drawAhead,
     'quickShape': _quickShape,
     'timelapse': _timelapse,
