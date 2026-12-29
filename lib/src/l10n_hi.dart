@@ -855,4 +855,16 @@ const hindiStrings = <String, String>{
   'Flows, gathers at its edges and dries over a few seconds':
       'बहता है, किनारों पर जमा होता है और कुछ सेकंड में सूखता है',
   'Water': 'पानी',
+  'Add a sound': 'आवाज़ जोड़ें',
+  'Change the sound': 'आवाज़ बदलें',
+  'Sound': 'आवाज़',
+  'Start the sound a frame earlier': 'आवाज़ एक फ़्रेम पहले शुरू करें',
+  'Start the sound a frame later': 'आवाज़ एक फ़्रेम बाद शुरू करें',
+  'Take the sound away': 'आवाज़ हटाएँ',
+  'Can\'t show this sound here': 'यह आवाज़ यहाँ नहीं दिखा सकते',
+  'Sound plays on phones, tablets and Macs': 'आवाज़ फ़ोन, टैबलेट और Mac पर बजती है',
+  'Couldn\'t read that sound here; it still plays on phones, tablets and Macs':
+      'यह आवाज़ यहाँ नहीं पढ़ी जा सकी; यह फ़ोन, टैबलेट और Mac पर फिर भी बजती है',
+  'The sound plays with the frames and goes into the video. Drag along its strip to find a frame, and nudge the sound earlier or later to line up a beat.':
+      'आवाज़ फ़्रेम के साथ बजती है और वीडियो में जाती है। किसी फ़्रेम तक पहुँचने के लिए उसकी पट्टी पर खींचें, और ताल मिलाने के लिए आवाज़ को थोड़ा पहले या बाद करें।',
 };

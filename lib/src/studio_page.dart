@@ -22,6 +22,7 @@ import 'adjust_sheet.dart';
 import 'my_brushes.dart';
 import 'navigator_window.dart';
 import 'reference_window.dart';
+import 'sound_strip.dart';
 import 'search_sheet.dart';
 import 'startup.dart';
 import 'text_sheet.dart';
@@ -203,6 +204,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// The app's notes kept in the drawing (layer comps and the like).
   DrawingNotes _notes = DrawingNotes.parse('');
+
+  /// The sound under the animation, if one was added.
+  AnimationSound? _sound;
   int _notesRevision = 0;
 
   void _writeNotes() {
@@ -653,6 +657,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _cloneSource = null;
     _cloneOffset = null;
     _notes = DrawingNotes.parse(canvas.appNotes);
+    _sound = null;
+    unawaited(_loadSound());
     // Phones get less room for layers and undo than tablets and computers.
     final shortest = MediaQuery.maybeSizeOf(context)?.shortestSide ?? 400;
     canvas.memoryBudget = shortest < 600 ? 512 << 20 : 1024 << 20;
@@ -1783,7 +1789,104 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _stopPlaying() {
     _playTimer?.cancel();
     _playTimer = null;
-    if (_playing) setState(() => _playing = false);
+    if (_playing) {
+      setState(() => _playing = false);
+      if (_sound != null) unawaited(MPaintSound.stop());
+    }
+  }
+
+  Directory? get _soundsDir {
+    final store = _store;
+    return store == null ? null : Directory('${store.drawings.path}/.sounds');
+  }
+
+  /// The sound the drawing's notes name, if its file is still there.
+  Future<void> _loadSound() async {
+    final note = _notes['sound'], dir = _soundsDir;
+    if (note is! Map || dir == null) return;
+    final file = note['file'], name = note['name'], offset = note['offsetMs'];
+    if (file is! String || file.contains('/') || file.contains('\\')) return;
+    final path = '${dir.path}/$file';
+    if (!File(path).existsSync()) return;
+    final info = await MPaintSound.info(path);
+    if (!mounted) return;
+    setState(() {
+      _sound = AnimationSound(
+        path: path,
+        name: name is String ? name : file,
+        info: info,
+        offset: Duration(milliseconds: offset is int ? offset : 0),
+      );
+    });
+  }
+
+  void _saveSoundNote() {
+    final s = _sound;
+    _notes['sound'] = s == null
+        ? null
+        : {'file': s.path.split('/').last, 'name': s.name, 'offsetMs': s.offset.inMilliseconds};
+    _writeNotes();
+  }
+
+  /// Picks a sound to play under the animation; it is kept with the app's
+  /// drawings and named in the drawing's notes.
+  Future<void> _pickSound() async {
+    final dir = _soundsDir;
+    if (dir == null) return;
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(label: 'Sounds', extensions: ['mp3', 'm4a', 'aac', 'wav']),
+      ],
+    );
+    if (file == null) return;
+    final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : 'm4a';
+    await dir.create(recursive: true);
+    final kept = File('${dir.path}/${DateTime.now().microsecondsSinceEpoch}.$ext');
+    await kept.writeAsBytes(await file.readAsBytes(), flush: true);
+    final info = await MPaintSound.info(kept.path);
+    if (!mounted) return;
+    final old = _sound;
+    setState(() => _sound = AnimationSound(path: kept.path, name: file.name, info: info));
+    _saveSoundNote();
+    if (old != null) unawaited(File(old.path).delete().then((_) {}, onError: (_) {}));
+    if (info == null) _toast(tr('Couldn\'t read that sound here; it still plays on phones, tablets and Macs'));
+    _tipFor('sound');
+  }
+
+  /// The animation bar, with the sound's strip above it when there is one.
+  Widget _withSound(Widget bar, double maxWidth) {
+    final s = _sound;
+    if (s == null) return bar;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        SoundStrip(
+          sound: s,
+          frames: _frames.length,
+          fps: _fps,
+          current: _playing ? _playFrame : _frameIndex,
+          canPlay: MPaintSound.canPlay,
+          maxWidth: maxWidth,
+          onFrame: _pickFrame,
+          onOffset: (d) {
+            setState(() => _sound = s.withOffset(d));
+            _saveSoundNote();
+          },
+          onRemove: _removeSound,
+        ),
+        bar,
+      ],
+    );
+  }
+
+  void _removeSound() {
+    final s = _sound;
+    if (s == null) return;
+    _stopPlaying();
+    setState(() => _sound = null);
+    _saveSoundNote();
+    unawaited(File(s.path).delete().then((_) {}, onError: (_) {}));
   }
 
   void _togglePlay() {
@@ -1798,10 +1901,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _playFrame = _frameIndex;
     });
     _showFrames();
+    final sound = _sound;
+    if (sound != null) unawaited(MPaintSound.play(sound.path, from: sound.at(_playFrame, _fps)));
     _playTimer = Timer.periodic(Duration(milliseconds: (1000 / _fps).round()), (_) {
       if (!mounted || _frames.isEmpty) return;
       setState(() => _playFrame = (_playFrame + 1) % _frames.length);
       _showFrames();
+      // Each time round, the sound starts again with frame 1.
+      final s = _sound;
+      if (_playFrame == 0 && s != null) unawaited(MPaintSound.play(s.path, from: s.offset));
     });
   }
 
@@ -1876,6 +1984,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         output: out.path,
         fps: _fps,
         holdLast: 0,
+        audio: _sound?.path,
+        audioStart: _sound?.offset ?? Duration.zero,
       );
       if (!ok) {
         _toast(tr('Couldn\'t make the video on this device'));
@@ -2914,24 +3024,29 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             onDone: () => setState(() => _historyAt = null),
           )
         : _animating
-        ? AnimationBar(
-            count: _frames.length,
-            current: _playing ? _playFrame : _frameIndex,
-            playing: _playing,
-            onion: _onion,
-            fps: _fps,
-            onFrame: _pickFrame,
-            onAdd: _addFrame,
-            onCopy: () => _addFrame(copy: true),
-            onPlay: _togglePlay,
-            onOnion: () {
-              setState(() => _onion = !_onion);
-              _showFrames();
-            },
-            onFps: _cycleFps,
-            onClose: () => _setAnimating(false),
-            onTween: _frames.isNotEmpty ? _startTween : null,
-            maxWidth: size.width - 24,
+        ? _withSound(
+            AnimationBar(
+              count: _frames.length,
+              current: _playing ? _playFrame : _frameIndex,
+              playing: _playing,
+              onion: _onion,
+              fps: _fps,
+              onFrame: _pickFrame,
+              onAdd: _addFrame,
+              onCopy: () => _addFrame(copy: true),
+              onPlay: _togglePlay,
+              onOnion: () {
+                setState(() => _onion = !_onion);
+                _showFrames();
+              },
+              onFps: _cycleFps,
+              onClose: () => _setAnimating(false),
+              onTween: _frames.isNotEmpty ? _startTween : null,
+              onSound: () => unawaited(_pickSound()),
+              hasSound: _sound != null,
+              maxWidth: size.width - 24,
+            ),
+            size.width - 24,
           )
         : null;
     final filling = (_tool == Tool.fill || _tool == Tool.clone || _tool == Tool.lines) && !_picking;

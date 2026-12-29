@@ -466,9 +466,15 @@ class AnimationBar extends StatelessWidget {
     required this.onFps,
     required this.onClose,
     this.onTween,
+    this.onSound,
+    this.hasSound = false,
     this.maxWidth = 640,
   });
   final int count, current, fps;
+
+  /// Adds a sound to play under the frames.
+  final VoidCallback? onSound;
+  final bool hasSound;
   final bool playing, onion;
   final ValueChanged<int> onFrame;
   final VoidCallback onAdd, onCopy, onPlay, onOnion, onFps, onClose;
@@ -482,6 +488,17 @@ class AnimationBar extends StatelessWidget {
     final c = StudioColors.of(context);
     // Narrow phones get slightly smaller buttons so everything fits.
     final b = maxWidth < 400 ? 40.0 : 44.0;
+    final sound = onSound == null
+        ? null
+        : ToolButton(
+            icon: 'sound',
+            label: tr(hasSound ? 'Change the sound' : 'Add a sound'),
+            selected: hasSound,
+            onPressed: onSound,
+            size: b,
+          );
+    // On narrow phones the sound button scrolls with the frames.
+    final soundInRow = maxWidth < 400;
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: Pill(
@@ -528,6 +545,7 @@ class AnimationBar extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (sound != null && soundInRow) sound,
                 ],
               ),
             ),
@@ -536,6 +554,7 @@ class AnimationBar extends StatelessWidget {
           ToolButton(icon: 'copy', label: tr('Copy this frame'), onPressed: onCopy, size: b),
           if (onTween != null)
             ToolButton(icon: 'tween', label: tr('Make in-between frames'), onPressed: onTween, size: b),
+          if (sound != null && !soundInRow) sound,
           ToolButton(icon: 'layers', label: tr('Onion skin'), selected: onion, onPressed: onOnion, size: b),
           Semantics(
             button: true,

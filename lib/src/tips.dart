@@ -18,6 +18,8 @@ const Map<String, String> firstUseTips = {
   'comps': 'Tap a comp to show its layers again. The tick saves the layers as they are now into it.',
   'comic':
       'Draw on the Art layer under the panels. The gaps and margin stay clean, and you can move the borders like any layer.',
+  'sound':
+      'The sound plays with the frames and goes into the video. Drag along its strip to find a frame, and nudge the sound earlier or later to line up a beat.',
   'strokes':
       'Lines on a stroke layer stay editable. Pick Edit lines (A) to move, bend, recolour or delete any line. Fill and filters turn it into a plain layer.',
   'writing': 'Write on the layer above the lines. Hide the Writing lines layer before you share, or keep it.',
