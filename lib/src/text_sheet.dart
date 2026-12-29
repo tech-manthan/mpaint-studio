@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
@@ -32,6 +33,18 @@ const builtInFonts = [
   TextFont('Baloo 2', 'Baloo 2', hindi: true, bold: false),
 ];
 
+/// A comic balloon drawn around the text.
+enum Balloon {
+  none('No balloon'),
+  speech('Speech'),
+  thought('Thought'),
+  shout('Shout'),
+  caption('Caption box');
+
+  const Balloon(this.label);
+  final String label;
+}
+
 /// What the text tool puts on the drawing.
 class TextSpec {
   const TextSpec({
@@ -41,6 +54,8 @@ class TextSpec {
     required this.color,
     this.bold = false,
     this.align = TextAlign.left,
+    this.balloon = Balloon.none,
+    this.tailRight = false,
   });
   final String text;
   final String font;
@@ -50,6 +65,12 @@ class TextSpec {
   final Color color;
   final bool bold;
   final TextAlign align;
+
+  /// A balloon around the text, white with an outline in the text colour.
+  final Balloon balloon;
+
+  /// The balloon's tail points down to the right (else down to the left).
+  final bool tailRight;
 
   TextStyle get style => TextStyle(
     fontFamily: font,
@@ -68,17 +89,33 @@ typedef RenderedText = ({Uint8List rgba, int width, int height});
 /// pixels. Null when there is nothing to draw.
 Future<RenderedText?> renderText(TextSpec spec, {required double maxWidth}) async {
   if (spec.text.trim().isEmpty) return null;
+  final b = spec.balloon;
   final painter = TextPainter(
     text: TextSpan(text: spec.text, style: spec.style),
-    textAlign: spec.align,
+    textAlign: b == Balloon.none ? spec.align : TextAlign.center,
     textDirection: TextDirection.ltr,
-  )..layout(maxWidth: maxWidth.clamp(16, 16384));
+  )..layout(maxWidth: (b == Balloon.none ? maxWidth : maxWidth * 0.6).clamp(16, 16384));
   // A little room for letters that lean past their box.
   final pad = (spec.size * 0.15).ceil();
-  final w = (painter.width.ceil() + pad * 2).clamp(1, 16384);
-  final h = (painter.height.ceil() + pad * 2).clamp(1, 16384);
+  final text = Size(painter.width + pad * 2, painter.height + pad * 2);
+  final shape = b == Balloon.none ? null : balloonPath(b, text, spec.size, tailRight: spec.tailRight);
+  final bounds = shape == null ? Offset.zero & text : shape.path.getBounds().inflate(shape.line);
+  final w = bounds.width.ceil().clamp(1, 16384);
+  final h = bounds.height.ceil().clamp(1, 16384);
   final recorder = ui.PictureRecorder();
-  painter.paint(Canvas(recorder), Offset(pad.toDouble(), pad.toDouble()));
+  final canvas = Canvas(recorder)..translate(-bounds.left, -bounds.top);
+  if (shape != null) {
+    canvas.drawPath(shape.path, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawPath(
+      shape.path,
+      Paint()
+        ..color = spec.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = shape.line
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+  painter.paint(canvas, Offset(pad.toDouble(), pad.toDouble()));
   final picture = recorder.endRecording();
   final image = await picture.toImage(w, h);
   picture.dispose();
@@ -87,6 +124,69 @@ Future<RenderedText?> renderText(TextSpec spec, {required double maxWidth}) asyn
   image.dispose();
   if (data == null) return null;
   return (rgba: data.buffer.asUint8List(), width: w, height: h);
+}
+
+/// The outline of a balloon around text that fills (0, 0) to [text], and
+/// the width of its line. Letters are [size] pixels tall.
+({Path path, double line}) balloonPath(Balloon b, Size text, double size, {bool tailRight = false}) {
+  final line = (size * 0.07).clamp(2.0, 24.0);
+  final centre = text.center(Offset.zero);
+  // An ellipse through the text box's corners, with some room.
+  final rx = text.width / 2 * 1.42 + size * 0.35, ry = text.height / 2 * 1.42 + size * 0.35;
+  final oval = Rect.fromCenter(center: centre, width: rx * 2, height: ry * 2);
+  final dir = tailRight ? 1.0 : -1.0;
+  // Where the tail leaves the balloon and where its point is.
+  final tailBase = centre + Offset(dir * rx * 0.35, ry * 0.92);
+  final tailTip = centre + Offset(dir * rx * 0.85, ry + size * 1.3);
+  final halfBase = (rx * 0.12).clamp(size * 0.2, size * 0.8);
+  switch (b) {
+    case Balloon.none:
+      return (path: Path()..addRect(Offset.zero & text), line: line);
+    case Balloon.caption:
+      final box = (Offset.zero & text).inflate(size * 0.35);
+      return (path: Path()..addRect(box), line: line);
+    case Balloon.speech:
+      final tail = Path()
+        ..moveTo(tailBase.dx - halfBase, tailBase.dy - halfBase * 0.5)
+        ..lineTo(tailTip.dx, tailTip.dy)
+        ..lineTo(tailBase.dx + halfBase, tailBase.dy - halfBase * 0.5)
+        ..close();
+      return (path: Path.combine(PathOperation.union, Path()..addOval(oval), tail), line: line);
+    case Balloon.thought:
+      // Bumps round the ellipse, then smaller and smaller puffs to the tip.
+      var cloud = Path()..addOval(oval.deflate(size * 0.15));
+      const bumps = 14;
+      for (var i = 0; i < bumps; i++) {
+        final a = i / bumps * 2 * math.pi;
+        final p = centre + Offset(math.cos(a) * rx, math.sin(a) * ry);
+        final r = (rx + ry) / 2 * 0.28;
+        cloud = Path.combine(PathOperation.union, cloud, Path()..addOval(Rect.fromCircle(center: p, radius: r)));
+      }
+      final puffs = Path();
+      for (var i = 0; i < 3; i++) {
+        final t = (i + 1) / 3.5;
+        final p = Offset.lerp(centre + Offset(dir * rx * 0.5, ry * 1.15), tailTip, t)!;
+        puffs.addOval(Rect.fromCircle(center: p, radius: math.max(size * 0.5, ry * 0.22) * (1 - i * 0.28)));
+      }
+      return (path: Path.combine(PathOperation.union, cloud, puffs), line: line);
+    case Balloon.shout:
+      // A burst: points out from the ellipse, long and short in turn.
+      const points = 22;
+      final burst = Path();
+      for (var i = 0; i < points * 2; i++) {
+        final a = i / (points * 2) * 2 * math.pi;
+        final k = i.isEven ? 1.28 + (i % 4 == 0 ? 0.08 : 0) : 1.0;
+        final p = centre + Offset(math.cos(a) * rx * k, math.sin(a) * ry * k);
+        i == 0 ? burst.moveTo(p.dx, p.dy) : burst.lineTo(p.dx, p.dy);
+      }
+      burst.close();
+      final tail = Path()
+        ..moveTo(tailBase.dx - halfBase, tailBase.dy)
+        ..lineTo(tailTip.dx + dir * size * 0.4, tailTip.dy + size * 0.3)
+        ..lineTo(tailBase.dx + halfBase, tailBase.dy)
+        ..close();
+      return (path: Path.combine(PathOperation.union, burst, tail), line: line * 1.3);
+  }
 }
 
 /// A picture file turned into straight RGBA8, shrunk to fit within
@@ -189,6 +289,8 @@ class _TextSheetState extends State<TextSheet> {
   double _size = 96;
   bool _bold = false;
   TextAlign _align = TextAlign.left;
+  Balloon _balloon = Balloon.none;
+  bool _tailRight = false;
 
   @override
   void initState() {
@@ -215,6 +317,8 @@ class _TextSheetState extends State<TextSheet> {
     color: widget.color,
     bold: _bold && (_fonts.where((f) => f.family == _font).firstOrNull?.bold ?? false),
     align: _align,
+    balloon: _balloon,
+    tailRight: _tailRight,
   );
 
   @override
@@ -309,6 +413,27 @@ class _TextSheetState extends State<TextSheet> {
               ),
           ],
         ),
+        const SectionLabel('Comic balloon'),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final b in Balloon.values)
+              ChoiceChip(
+                label: Text(tr(b.label)),
+                selected: _balloon == b,
+                onSelected: (_) => setState(() => _balloon = b),
+              ),
+          ],
+        ),
+        if (_balloon != Balloon.none && _balloon != Balloon.caption) ...[
+          const SizedBox(height: 8),
+          Segmented<bool>(
+            items: const [(false, 'Tail to the left'), (true, 'Tail to the right')],
+            value: _tailRight,
+            onChanged: (v) => setState(() => _tailRight = v),
+          ),
+        ],
         const SizedBox(height: 8),
         Text(
           tr('The text goes on a new layer in the colour in use. Drag it into place after.'),

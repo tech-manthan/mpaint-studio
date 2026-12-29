@@ -1836,6 +1836,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       StudioCommand('Duplicate layer', layer, _duplicateLayer, words: const ['copy'], keys: 'Ctrl+J'),
       if (_layers.length > 1 && _layer != null) StudioCommand('Delete layer', layer, _deleteLayer),
       StudioCommand('Add text', layer, () => _openPanel(Panel.text), words: const ['type', 'font', 'words'], keys: 'T'),
+      StudioCommand(
+        'Speech balloon',
+        layer,
+        () => _openPanel(Panel.text),
+        words: const ['comic', 'bubble', 'thought', 'shout', 'caption', 'manga'],
+      ),
       StudioCommand('Import a picture', file, () => unawaited(_importPicture()), words: const ['photo', 'image']),
       StudioCommand('Adjust colours and filters', adjust, () => _openPanel(Panel.adjust), keys: 'Ctrl+U'),
       for (final a in Adjustment.values)

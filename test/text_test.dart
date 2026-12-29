@@ -50,6 +50,53 @@ void main() {
     });
   });
 
+  testWidgets('balloons go round the text, white with an outline, tails on either side', (tester) async {
+    await tester.runAsync(() async {
+      final plain = (await renderText(
+        const TextSpec(text: 'Hi!', font: 'Inter', size: 40, color: Color(0xFF000000)),
+        maxWidth: 2000,
+      ))!;
+      for (final b in Balloon.values.skip(1)) {
+        final px = (await renderText(
+          TextSpec(text: 'Hi!', font: 'Inter', size: 40, color: const Color(0xFF000000), balloon: b),
+          maxWidth: 2000,
+        ))!;
+        expect(px.width, greaterThan(plain.width), reason: b.name);
+        expect(px.height, greaterThan(plain.height), reason: b.name);
+        var white = 0, black = 0;
+        for (var i = 0; i < px.rgba.length; i += 4) {
+          if (px.rgba[i + 3] == 255 && px.rgba[i] > 250) white++;
+          if (px.rgba[i + 3] == 255 && px.rgba[i] < 10) black++;
+        }
+        expect(white, greaterThan(black), reason: '${b.name} is mostly white inside');
+        expect(black, greaterThan(0), reason: '${b.name} has an outline and text');
+      }
+      // The speech tail sticks out at the bottom on the side asked for.
+      Future<int> bottomLeftInk(bool right) async {
+        final px = (await renderText(
+          TextSpec(
+            text: 'Hello',
+            font: 'Inter',
+            size: 40,
+            color: const Color(0xFF000000),
+            balloon: Balloon.speech,
+            tailRight: right,
+          ),
+          maxWidth: 2000,
+        ))!;
+        var n = 0;
+        for (var y = px.height - 20; y < px.height; y++) {
+          for (var x = 0; x < px.width ~/ 2; x++) {
+            if (px.rgba[(y * px.width + x) * 4 + 3] > 0) n++;
+          }
+        }
+        return n;
+      }
+
+      expect(await bottomLeftInk(false), greaterThan(await bottomLeftInk(true)));
+    });
+  });
+
   testWidgets('pictures decode and shrink to fit', (tester) async {
     await tester.runAsync(() async {
       // A 400 x 200 picture, drawn and encoded as PNG.

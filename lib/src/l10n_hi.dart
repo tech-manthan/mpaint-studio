@@ -689,4 +689,13 @@ const hindiStrings = <String, String>{
   'Updated': 'अपडेट किया',
   'Tap a comp to show its layers again. The tick saves the layers as they are now into it.':
       'किसी कॉम्प पर टैप करके उसकी लेयर फिर दिखाएँ। टिक का निशान लेयर को अभी की हालत में उसमें सहेजता है।',
+  'Comic balloon': 'कॉमिक बुलबुला',
+  'No balloon': 'कोई बुलबुला नहीं',
+  'Speech': 'बोलना',
+  'Thought': 'सोचना',
+  'Shout': 'चिल्लाना',
+  'Caption box': 'कैप्शन बॉक्स',
+  'Tail to the left': 'पूँछ बाईं ओर',
+  'Tail to the right': 'पूँछ दाईं ओर',
+  'Speech balloon': 'बोलने का बुलबुला',
 };
