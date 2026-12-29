@@ -128,8 +128,9 @@ class SettingsPage extends StatelessWidget {
                     context,
                     MaterialPageRoute<void>(builder: (_) => PressureTunerPage(settings: settings)),
                   ),
-                  child: SizedBox(
-                    height: 58,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 58),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
                         Expanded(
