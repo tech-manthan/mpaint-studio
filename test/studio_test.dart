@@ -103,6 +103,9 @@ void main() {
             }
             final undo = find.byWidgetPredicate((w) => w is ToolButton && w.label == 'Undo');
             expect(tester.widget<ToolButton>(undo.first).onPressed, isNull, reason: 'nothing was painted');
+            // (Tests can't save drawings, and say so at the bottom.)
+            tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
+            await tester.pump(const Duration(milliseconds: 300));
             await tester.tap(find.byTooltip('Draw again'));
             await tester.pump();
             expect(tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).panOnly, isFalse);
