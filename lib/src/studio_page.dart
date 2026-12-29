@@ -33,6 +33,7 @@ import 'comic_page.dart';
 import 'page_templates.dart';
 import 'pressure_tuner.dart';
 import 'print_preview.dart';
+import 'tween.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -264,6 +265,67 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// How the screen shows the drawing: normal, greyscale or as a
   /// colour-blind person would see it.
   ViewCheck _check = ViewCheck.none;
+
+  /// While placing a tween's end frame: the frame it starts from, and how
+  /// many frames to make between.
+  int? _tweenFrom;
+  int _tweenCount = 4;
+
+  /// Copies the frame as an end frame to move, turn or resize; the frames
+  /// between are made when that is done.
+  void _startTween() {
+    final c = _canvas, from = _layer;
+    if (c == null || from == null || !_animating) return;
+    _stopPlaying();
+    if (_tool == Tool.move) _endTransform(apply: true);
+    final end = c.duplicateLayer(from);
+    setState(() {
+      _layer = end;
+      _tweenFrom = from;
+      _onion = true;
+    });
+    _startTransform();
+    _refreshLayers();
+    _tipFor('tween');
+  }
+
+  void _cancelTween() {
+    final c = _canvas, from = _tweenFrom, end = _layer;
+    _endTransform(apply: false);
+    if (c != null && end != null && end != from) c.removeLayer(end);
+    setState(() {
+      _tweenFrom = null;
+      _layer = from;
+    });
+    _refreshLayers();
+  }
+
+  /// Applies the end frame where it was put, then fills the frames between
+  /// with copies of the start frame moved, turned and sized part of the way.
+  void _makeTween() {
+    final c = _canvas, from = _tweenFrom, end = _layer;
+    if (c == null || from == null || end == null) return;
+    final xf = _moveXf;
+    final b = c.selectionBounds;
+    final centre = b?.center ?? Offset(c.width / 2, c.height / 2);
+    _endTransform(apply: true);
+    final n = _tweenCount;
+    final layers = c.layers;
+    final startAt = layers.indexWhere((l) => l.id == from);
+    for (var i = 1; i <= n; i++) {
+      final copy = c.duplicateLayer(from);
+      c.moveLayer(copy, startAt + i);
+      c.beginTransform(layer: copy);
+      c.layerTransform = tweenStep(xf, centre, i / (n + 1));
+      c.endTransform(apply: true);
+    }
+    setState(() {
+      _tweenFrom = null;
+      _layer = end;
+    });
+    _refreshLayers();
+    _toast('${tr('Made')} $n ${tr('in-between frames')}');
+  }
 
   /// While the history slider shows: how many steps are done, of how many.
   int? _historyAt;
@@ -2524,14 +2586,22 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             onDeselect: _deselect,
             onDone: () => _pickTool(_paintTool),
           );
-    final moveBar = MoveBar(
-      transform: _moveXf,
-      compact: size.width < 430,
-      onFlip: _flip,
-      onReset: () => _viewKey.currentState?.setLayerTransform(ViewTransform.identity),
-      onCancel: () => _endTransform(apply: false),
-      onApply: () => _endTransform(apply: true),
-    );
+    final moveBar = _tweenFrom != null
+        ? TweenBar(
+            count: _tweenCount,
+            onCount: (v) => setState(() => _tweenCount = v),
+            onReset: () => _viewKey.currentState?.setLayerTransform(ViewTransform.identity),
+            onCancel: _cancelTween,
+            onMake: _makeTween,
+          )
+        : MoveBar(
+            transform: _moveXf,
+            compact: size.width < 430,
+            onFlip: _flip,
+            onReset: () => _viewKey.currentState?.setLayerTransform(ViewTransform.identity),
+            onCancel: () => _endTransform(apply: false),
+            onApply: () => _endTransform(apply: true),
+          );
     final fillBar = _tool == Tool.clone
         ? CloneBar(picking: _cloneSource == null, onSource: _pickCloneSourceAgain, onDone: () => _pickTool(Tool.brush))
         : FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
@@ -2559,6 +2629,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             },
             onFps: _cycleFps,
             onClose: () => _setAnimating(false),
+            onTween: _frames.isNotEmpty ? _startTween : null,
             maxWidth: size.width - 24,
           )
         : null;

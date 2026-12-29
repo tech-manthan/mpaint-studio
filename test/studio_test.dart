@@ -713,6 +713,31 @@ void main() {
     await tester.tap(find.byTooltip('Done with history'));
     await tester.pump();
     expect(find.byType(HistoryBar), findsNothing);
+    // Animation: in-between frames from a moved end frame.
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Animation'));
+    await tester.pumpAndSettle();
+    final framesBefore = mc.layers.where((l) => !l.mask).length;
+    await tester.tap(find.byTooltip('Make in-between frames'));
+    await waitFor(() => mc.layers.where((l) => !l.mask).length == framesBefore + 1);
+    await tester.pump();
+    expect(find.byType(TweenBar), findsOneWidget);
+    tester
+        .state<MPaintCanvasViewState>(find.byType(MPaintCanvasView))
+        .setLayerTransform(ViewTransform.from(tx: 300, ty: 0));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Fewer in-between frames'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Make the in-betweens'));
+    await waitFor(() => mc.layers.where((l) => !l.mask).length == framesBefore + 4);
+    expect(mc.layers.where((l) => !l.mask).length, framesBefore + 4, reason: 'end frame and 3 in-betweens');
+    expect(find.byType(TweenBar), findsNothing);
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+      ..clearSnackBars()
+      ..removeCurrentSnackBar();
+    await tester.tap(find.byTooltip('Stop animating'));
+    await tester.pump();
     // C picks the clone tool: the first tap sets where to copy from, and
     // strokes after it copy from there.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);

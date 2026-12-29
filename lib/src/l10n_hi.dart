@@ -795,4 +795,14 @@ const hindiStrings = <String, String>{
   'Round shapes, wheels and eyes, at any size and turn': 'गोल आकार, पहिये और आँखें, किसी भी आकार और झुकाव में',
   'Drag the dots to shape the ellipse, and the ring in the middle to move it.':
       'दीर्घवृत्त का आकार बदलने के लिए बिंदु खींचें, और खिसकाने के लिए बीच का घेरा।',
+  'Make in-between frames': 'बीच के फ़्रेम बनाएँ',
+  'Cancel the in-betweens': 'बीच के फ़्रेम रद्द करें',
+  'Put the end frame back': 'आख़िरी फ़्रेम वापस रखें',
+  'Fewer in-between frames': 'बीच के कम फ़्रेम',
+  'More in-between frames': 'बीच के ज़्यादा फ़्रेम',
+  'in-between frames': 'बीच के फ़्रेम',
+  'Make the in-betweens': 'बीच के फ़्रेम बनाएँ',
+  'Made': 'बनाए',
+  'Move, turn or resize this end frame. The frames between are drawn for you when you tap the tick.':
+      'इस आख़िरी फ़्रेम को खिसकाएँ, घुमाएँ या आकार बदलें। टिक पर टैप करने पर बीच के फ़्रेम अपने आप बन जाते हैं।',
 };

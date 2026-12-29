@@ -464,12 +464,16 @@ class AnimationBar extends StatelessWidget {
     required this.onOnion,
     required this.onFps,
     required this.onClose,
+    this.onTween,
     this.maxWidth = 640,
   });
   final int count, current, fps;
   final bool playing, onion;
   final ValueChanged<int> onFrame;
   final VoidCallback onAdd, onCopy, onPlay, onOnion, onFps, onClose;
+
+  /// Starts making in-between frames from this one.
+  final VoidCallback? onTween;
   final double maxWidth;
 
   @override
@@ -526,6 +530,7 @@ class AnimationBar extends StatelessWidget {
           ),
           ToolButton(icon: 'plus', label: tr('Add a frame'), onPressed: onAdd),
           ToolButton(icon: 'copy', label: tr('Copy this frame'), onPressed: onCopy),
+          if (onTween != null) ToolButton(icon: 'tween', label: tr('Make in-between frames'), onPressed: onTween),
           ToolButton(icon: 'layers', label: tr('Onion skin'), selected: onion, onPressed: onOnion),
           Semantics(
             button: true,
@@ -547,6 +552,53 @@ class AnimationBar extends StatelessWidget {
           ToolButton(icon: 'close', label: tr('Stop animating'), onPressed: onClose),
         ],
       ),
+    );
+  }
+}
+
+/// While placing the end frame of a tween: how many frames go between,
+/// cancel, and make them.
+class TweenBar extends StatelessWidget {
+  const TweenBar({
+    super.key,
+    required this.count,
+    required this.onCount,
+    required this.onReset,
+    required this.onCancel,
+    required this.onMake,
+  });
+  final int count;
+  final ValueChanged<int> onCount;
+  final VoidCallback onReset, onCancel, onMake;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return Pill(
+      children: [
+        ToolButton(icon: 'close', label: tr('Cancel the in-betweens'), onPressed: onCancel),
+        ToolButton(icon: 'reset', label: tr('Put the end frame back'), onPressed: onReset),
+        ToolButton(
+          icon: 'minus',
+          label: tr('Fewer in-between frames'),
+          onPressed: count > 1 ? () => onCount(count - 1) : null,
+        ),
+        Semantics(
+          label: '$count ${tr('in-between frames')}',
+          child: ExcludeSemantics(
+            child: Text(
+              '$count',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.text),
+            ),
+          ),
+        ),
+        ToolButton(
+          icon: 'plus',
+          label: tr('More in-between frames'),
+          onPressed: count < 48 ? () => onCount(count + 1) : null,
+        ),
+        ToolButton(icon: 'check', label: tr('Make the in-betweens'), onPressed: onMake),
+      ],
     );
   }
 }
