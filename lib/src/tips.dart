@@ -18,7 +18,9 @@ const Map<String, String> firstUseTips = {
   'comps': 'Tap a comp to show its layers again. The tick saves the layers as they are now into it.',
   'comic':
       'Draw on the Art layer under the panels. The gaps and margin stay clean, and you can move the borders like any layer.',
-  'lines': 'Write on the layer above the lines. Hide the Writing lines layer before you share, or keep it.',
+  'strokes':
+      'Lines on a stroke layer stay editable. Pick Edit lines (A) to move, bend, recolour or delete any line. Fill and filters turn it into a plain layer.',
+  'writing': 'Write on the layer above the lines. Hide the Writing lines layer before you share, or keep it.',
   'rangoli': 'Draw near the middle: every stroke repeats round it. Your palette has rangoli colours if it was empty.',
   'history': 'Slide back to see any earlier step. Drawing from there starts a new path and drops the later steps.',
   'tween': 'Move, turn or resize this end frame. The frames between are drawn for you when you tap the tick.',

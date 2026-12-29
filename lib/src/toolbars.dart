@@ -8,7 +8,7 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// What the pen or finger does on the canvas.
-enum Tool { brush, smudge, eraser, fill, select, move, clone }
+enum Tool { brush, smudge, eraser, fill, select, move, clone, lines }
 
 String presetIcon(BrushPreset p) => switch (p) {
   BrushPreset.ink || BrushPreset.technicalPen || BrushPreset.fineliner || BrushPreset.calligraphy => 'ink',
@@ -58,6 +58,7 @@ class ToolDock extends StatelessWidget {
     Tool.select: 'L',
     Tool.move: 'V',
     Tool.clone: 'C',
+    Tool.lines: 'A',
   };
 
   String _label(Tool t, String name) => shortcuts ? '$name (${keys[t]})' : name;
@@ -855,6 +856,64 @@ class CloneBar extends StatelessWidget {
       ToolButton(icon: 'check', label: tr('Done'), onPressed: onDone),
     ],
   );
+}
+
+/// Editing a stroke layer's lines: pick or bend, then change the picked
+/// lines. Scrolls sideways when it doesn't fit.
+class LinesBar extends StatelessWidget {
+  const LinesBar({
+    super.key,
+    required this.bend,
+    required this.picked,
+    required this.onBend,
+    required this.onColour,
+    required this.onThicker,
+    required this.onThinner,
+    required this.onSmooth,
+    required this.onFront,
+    required this.onBack,
+    required this.onCopy,
+    required this.onDelete,
+    required this.onAll,
+    required this.onDone,
+    this.maxWidth = double.infinity,
+  });
+
+  /// Dragging bends a line instead of picking or moving.
+  final bool bend;
+
+  /// How many lines are picked.
+  final int picked;
+  final ValueChanged<bool> onBend;
+  final VoidCallback onColour, onThicker, onThinner, onSmooth, onFront, onBack, onCopy, onDelete, onAll, onDone;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final some = picked > 0;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Pill(
+          children: [
+            ToolButton(icon: 'move', label: tr('Pick and move lines'), selected: !bend, onPressed: () => onBend(false)),
+            ToolButton(icon: 'bend', label: tr('Bend a line'), selected: bend, onPressed: () => onBend(true)),
+            ToolButton(icon: 'selectall', label: tr('Pick every line'), onPressed: onAll),
+            ToolButton(icon: 'plus', label: tr('Give the picked lines your colour'), onPressed: some ? onColour : null),
+            ToolButton(icon: 'thicker', label: tr('Thicker'), onPressed: some ? onThicker : null),
+            ToolButton(icon: 'thinner', label: tr('Thinner'), onPressed: some ? onThinner : null),
+            ToolButton(icon: 'smooth', label: tr('Smooth out wobbles'), onPressed: some ? onSmooth : null),
+            ToolButton(icon: 'front', label: tr('Bring to the front'), onPressed: some ? onFront : null),
+            ToolButton(icon: 'toback', label: tr('Send to the back'), onPressed: some ? onBack : null),
+            ToolButton(icon: 'duplicate', label: tr('Copy the picked lines'), onPressed: some ? onCopy : null),
+            ToolButton(icon: 'trash', label: tr('Delete the picked lines'), onPressed: some ? onDelete : null),
+            ToolButton(icon: 'check', label: tr('Done'), onPressed: onDone),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Turn and size readout, flip, reset, cancel and apply.

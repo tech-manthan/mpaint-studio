@@ -557,9 +557,13 @@ class LayersSheet extends StatelessWidget {
     this.onClose,
     this.onGroupsChanged,
     this.onComps,
+    this.onEditLines,
   });
   final MPaintCanvas canvas;
   final List<MPaintLayer> layers;
+
+  /// Picks the tool that edits a stroke layer's lines.
+  final VoidCallback? onEditLines;
 
   /// Opens the layer comps.
   final VoidCallback? onComps;
@@ -720,20 +724,17 @@ class LayersSheet extends StatelessWidget {
           trailing: [
             if (onComps != null) ToolButton(icon: 'comps', label: tr('Layer comps'), size: 40, onPressed: onComps),
             ToolButton(
-              icon: 'plus',
-              label: tr('Add a layer'),
+              icon: 'vector',
+              label: tr('Add a stroke layer: lines stay editable'),
               size: 40,
               onPressed: () {
-                final at = current == null
-                    ? layers.length
-                    : layers.indexOf(current) + _unit(layers.indexOf(current)).length;
-                final id = canvas.addLayer(index: at);
-                if (current != null && current.group != 0) {
-                  canvas.setLayerMaskAndGroup(id, mask: false, group: current.group);
-                }
+                final id = _addAbove(current);
+                canvas.setStrokeLayer(id, true);
+                canvas.renameLayer(id, tr('Lines'));
                 onSelect(id);
               },
             ),
+            ToolButton(icon: 'plus', label: tr('Add a layer'), size: 40, onPressed: () => onSelect(_addAbove(current))),
           ],
         ),
         ...rows,
@@ -744,6 +745,16 @@ class LayersSheet extends StatelessWidget {
           _settings(context, c, current, groups[current.group]),
       ],
     );
+  }
+
+  /// Adds a layer above [current] (and its mask), in its group.
+  int _addAbove(MPaintLayer? current) {
+    final at = current == null ? layers.length : layers.indexOf(current) + _unit(layers.indexOf(current)).length;
+    final id = canvas.addLayer(index: at);
+    if (current != null && current.group != 0) {
+      canvas.setLayerMaskAndGroup(id, mask: false, group: current.group);
+    }
+    return id;
   }
 
   Widget _groupRow(BuildContext context, StudioColors c, MPaintGroup g) => Material(
@@ -860,6 +871,7 @@ class LayersSheet extends StatelessWidget {
                     [
                       '${(l.opacity * 100).round()}%',
                       tr(blendName(l.blend)),
+                      if (l.strokes) tr('Editable lines'),
                       if (l.clipped) tr('Clipped'),
                       if (l.alphaLocked) tr('Locked'),
                       if (mask != null) tr(mask.visible ? 'Mask' : 'Mask off'),
@@ -1048,6 +1060,18 @@ class LayersSheet extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             spacing: 2,
             children: [
+              if (current.strokes && onEditLines != null)
+                ToolButton(size: 40, icon: 'vector', label: tr('Edit the lines'), onPressed: onEditLines),
+              if (current.strokes)
+                ToolButton(
+                  size: 40,
+                  icon: 'flatten',
+                  label: tr('Make it a plain layer'),
+                  onPressed: () {
+                    canvas.setStrokeLayer(current.id, false);
+                    onSelect(current.id);
+                  },
+                ),
               ToolButton(
                 size: 40,
                 icon: 'rename',
@@ -1336,9 +1360,13 @@ class MoreMenu extends StatelessWidget {
     this.onTemplates,
     this.onHistory,
     this.onPose,
+    this.onLines,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn, wrapOn, checkOn;
   final VoidCallback? onSearch, onNavigator, onClone, onWrap, onCheck, onComic, onTemplates, onHistory, onPose;
+
+  /// Edit lines on a stroke layer (or start one).
+  final VoidCallback? onLines;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
   final VoidCallback? onSymmetry,
       onTimelapse,
@@ -1428,6 +1456,7 @@ class MoreMenu extends StatelessWidget {
               if (onHistory != null) row('history', 'Step through history', onHistory!),
               if (onAnimation != null) row('frames', animating ? 'Animation (on)' : 'Animation', onAnimation!),
               if (onLiquify != null) row('liquify', 'Liquify', onLiquify!),
+              if (onLines != null) row('vector', 'Edit lines', onLines!),
               if (onClone != null) row('clone', 'Clone from another spot', onClone!),
               if (onWrap != null) row('tile', wrapOn ? 'Wrap-around tiles (on)' : 'Wrap-around tiles', onWrap!),
               if (onCheck != null) row('eye', checkOn ? 'Check the colours (on)' : 'Check the colours', onCheck!),

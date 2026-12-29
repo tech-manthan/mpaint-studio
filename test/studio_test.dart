@@ -770,4 +770,67 @@ void main() {
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('a stroke layer keeps lines that can be picked, moved and deleted', skip: _skip != null, (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: AppSettings.memory()),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    void clearToasts() => tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+    clearToasts();
+    // Edit lines on a plain layer adds a stroke layer to draw on.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await settle();
+    expect(find.textContaining('Added a stroke layer'), findsOneWidget);
+    clearToasts();
+    await tester.pump(const Duration(seconds: 1));
+    final view = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView));
+    final layer = view.layer!;
+    expect(view.canvas.layers.firstWhere((l) => l.id == layer).strokes, isTrue);
+    final mid = tester.getCenter(find.byType(MPaintCanvasView));
+    await tester.dragFrom(mid - const Offset(80, 0), const Offset(160, 0));
+    await settle();
+    expect(view.canvas.strokeOutlines(layer).length, 1);
+    // Pick it with a tap, move it, then delete it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await settle();
+    expect(find.byType(LinesBar), findsOneWidget);
+    expect(find.text('Tap a line to pick it, or draw round several'), findsOneWidget);
+    await tester.tapAt(mid);
+    await settle();
+    expect(find.text('Drag a picked line to move it'), findsOneWidget);
+    final before = view.canvas.strokeOutlines(layer).single.bounds;
+    await tester.dragFrom(mid, const Offset(0, 60));
+    await settle();
+    final after = view.canvas.strokeOutlines(layer).single.bounds;
+    expect(after.center.dy, greaterThan(before.center.dy + 20));
+    await tester.tap(find.byTooltip('Delete the picked lines'));
+    await settle();
+    expect(view.canvas.strokeOutlines(layer), isEmpty);
+    // Undo brings it back.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await settle();
+    expect(view.canvas.strokeOutlines(layer).length, 1);
+    expect(tester.takeException(), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
 }

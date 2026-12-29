@@ -65,6 +65,16 @@ const studioIconPaths = <String, String>{
   'comps':
       '<rect x="4" y="4" width="11" height="11" rx="2"/><path d="M9 20h9a2 2 0 0 0 2-2V9"/><path d="M8 8l3 3 4-5"/>',
   'comic': '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 11h18M12 11v10"/><path d="M7 6.5h6"/>',
+  'selectall': '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2"/><path d="M8 15c2-5 5 1 8-5"/>',
+  'vector':
+      '<path d="M4 18c4-10 8 4 16-10"/><rect x="2.5" y="16.5" width="3" height="3"/><rect x="18.5" y="6.5" width="3" height="3"/><circle cx="11" cy="12" r="1.5"/>',
+  'flatten': '<path d="M4 16h16M4 20h16"/><path d="M7 12c3-6 6 2 10-6"/>',
+  'bend': '<path d="M4 18c3-12 13-12 16 0"/><circle cx="12" cy="9" r="2"/>',
+  'thicker': '<path d="M5 19L19 5" stroke-width="4"/>',
+  'thinner': '<path d="M5 19L19 5" stroke-width="1"/>',
+  'smooth': '<path d="M3 15c3-4 5 2 8-2s5-4 10 0"/>',
+  'front': '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M4 15V6a2 2 0 0 1 2-2h9"/>',
+  'toback': '<rect x="4" y="4" width="11" height="11" rx="2"/><path d="M20 9v9a2 2 0 0 1-2 2H9"/>',
   'lines': '<path d="M4 6h16M4 10h16" stroke-dasharray="2 2"/><path d="M4 14h16"/><path d="M4 18h16"/>',
   'history': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
   'print': '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',

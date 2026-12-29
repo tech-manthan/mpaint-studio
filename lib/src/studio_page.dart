@@ -135,6 +135,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   // Liquify.
   bool _liquifying = false;
+
+  // Editing a stroke layer's lines.
+  List<MPaintStrokeOutline> _lineOutlines = const [];
+  List<int> _pickedLines = const [];
+  bool _bendLines = false;
+  String _linesKey = '';
+  // A drag in progress: where it started and is now, what it does, and
+  // the line being bent.
+  Offset? _lineFrom, _lineTo;
+  _LineDrag _lineDrag = _LineDrag.none;
+  int? _bendLine;
+  List<Offset> _lineLasso = const [];
   MPaintLiquifyMode _liqMode = MPaintLiquifyMode.push;
   double _liqSize = 80;
   double _liqStrength = 0.5;
@@ -956,6 +968,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _layersRevision = s.layersRevision;
       _refreshLayers();
     }
+    if (_tool == Tool.lines) {
+      if (!_onStrokeLayer) {
+        _pickTool(Tool.brush);
+      } else {
+        _refreshLines();
+      }
+    }
     // Once per drawing, say so when it nears its memory limit.
     if (!_memoryWarned && s.undoSteps > 0 && c.memory.tight) {
       _memoryWarned = true;
@@ -1031,6 +1050,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       return;
     }
     if (_tool == Tool.move && t != Tool.move) _endTransform(apply: true);
+    if (t == Tool.lines && !_onStrokeLayer) {
+      _startStrokeLayer();
+      return;
+    }
     if (t == Tool.move) {
       _startTransform();
       return;
@@ -1038,13 +1061,179 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     setState(() {
       _tool = t;
       _hand = false;
-      if (t != Tool.select) _paintTool = t;
+      if (t != Tool.select && t != Tool.lines) _paintTool = t;
+      _pickedLines = const [];
+      _linesKey = '';
       _panel = Panel.none;
       _showMore = false;
       _picking = false;
     });
     _applyBrush();
     _tipFor(t.name);
+  }
+
+  bool get _onStrokeLayer => _layers.any((l) => l.id == _layer && l.strokes);
+
+  /// Edit lines on a plain layer: adds a stroke layer above it to draw on.
+  void _startStrokeLayer() {
+    final c = _canvas;
+    if (c == null) return;
+    _addLayer();
+    final id = _layer;
+    if (id == null) return;
+    c.setStrokeLayer(id, true);
+    c.renameLayer(id, tr('Lines'));
+    _refreshLayers();
+    _pickTool(Tool.brush);
+    _toast(tr('Added a stroke layer. Draw on it, then pick Edit lines to move, bend or recolour any line.'));
+    _tipFor('strokes');
+  }
+
+  /// Reads the stroke layer's lines again when the drawing has changed.
+  void _refreshLines({bool force = false}) {
+    final c = _canvas, l = _layer, s = _stats;
+    if (c == null || l == null || _tool != Tool.lines) return;
+    final key = '$l/${s?.undoSteps}/${s?.redoSteps}/${s?.dabs}';
+    if (!force && key == _linesKey) return;
+    _linesKey = key;
+    final lines = c.strokeOutlines(l);
+    setState(() {
+      _lineOutlines = lines;
+      _pickedLines = [
+        for (final i in _pickedLines)
+          if (i < lines.length) i,
+      ];
+    });
+  }
+
+  /// Canvas pixels for [px] screen pixels at the current zoom.
+  double _canvasPx(double px) {
+    final scale = _viewKey.currentState?.view.scale ?? 1;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return px * dpr / (scale <= 0 ? 1 : scale);
+  }
+
+  void _editLines(MPaintStrokeEdit Function(List<int> ids) make) {
+    final c = _canvas, l = _layer;
+    if (c == null || l == null || _pickedLines.isEmpty) return;
+    c.editStrokes(l, make(_pickedLines));
+    _refreshLines(force: true);
+  }
+
+  void _onLinesDrag(Offset at, Offset delta, MPaintDragPhase phase) {
+    final c = _canvas, l = _layer;
+    if (c == null || l == null) return;
+    switch (phase) {
+      case MPaintDragPhase.start:
+        final hit = c.strokeAt(l, at, tolerance: _canvasPx(12));
+        setState(() {
+          _lineFrom = at;
+          _lineTo = at;
+          if (_bendLines) {
+            _bendLine = hit;
+            _lineDrag = hit == null ? _LineDrag.none : _LineDrag.bend;
+          } else if (hit != null) {
+            if (!_pickedLines.contains(hit)) _pickedLines = [hit];
+            _lineDrag = _LineDrag.move;
+          } else {
+            _lineDrag = _LineDrag.lasso;
+            _lineLasso = [at];
+          }
+        });
+      case MPaintDragPhase.move:
+        setState(() {
+          _lineTo = at;
+          if (_lineDrag == _LineDrag.lasso) _lineLasso = [..._lineLasso, at];
+        });
+      case MPaintDragPhase.end:
+      case MPaintDragPhase.cancel:
+        final from = _lineFrom, to = _lineTo, drag = _lineDrag;
+        setState(() {
+          _lineFrom = null;
+          _lineTo = null;
+          _lineDrag = _LineDrag.none;
+        });
+        if (from == null || to == null || phase == MPaintDragPhase.cancel) return;
+        final moved = (to - from).distance > _canvasPx(4);
+        if (!moved) {
+          // A tap picks the line under it, or nothing.
+          if (!_bendLines) {
+            final hit = c.strokeAt(l, from, tolerance: _canvasPx(12));
+            setState(() => _pickedLines = hit == null ? const [] : [hit]);
+          }
+          return;
+        }
+        switch (drag) {
+          case _LineDrag.move:
+            c.editStrokes(l, MPaintStrokeEdit.move(_pickedLines, to - from));
+          case _LineDrag.bend:
+            if (_bendLine != null) c.editStrokes(l, MPaintStrokeEdit.reshape(_bendLine!, from, to, _canvasPx(70)));
+          case _LineDrag.lasso:
+            setState(() => _pickedLines = c.strokesInLasso(l, _lineLasso));
+          case _LineDrag.none:
+            break;
+        }
+        _lineLasso = const [];
+        _refreshLines(force: true);
+    }
+  }
+
+  /// Every line faintly, the picked ones strongly, and a drag in progress.
+  void _paintLines(Canvas canvas, Offset Function(Offset) toScreen) {
+    final faint = Paint()
+      ..color = const Color(0x661E6FD9)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    final under = Paint()
+      ..color = const Color(0xCCFFFFFF)
+      ..strokeWidth = 4
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final strong = Paint()
+      ..color = const Color(0xFF1E6FD9)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    Path path(List<Offset> pts, Offset Function(Offset) f) {
+      final p = Path();
+      for (final (i, q) in pts.indexed) {
+        final s = toScreen(f(q));
+        i == 0 ? p.moveTo(s.dx, s.dy) : p.lineTo(s.dx, s.dy);
+      }
+      return p;
+    }
+
+    final from = _lineFrom, to = _lineTo;
+    final shift = _lineDrag == _LineDrag.move && from != null && to != null ? to - from : Offset.zero;
+    final reach = _canvasPx(70);
+    for (final (i, o) in _lineOutlines.indexed) {
+      if (o.erase) continue;
+      final picked = _pickedLines.contains(i);
+      Offset f(Offset q) {
+        if (picked) return q + shift;
+        if (i == _bendLine && _lineDrag == _LineDrag.bend && from != null && to != null) {
+          final d = (q - from).distance;
+          if (d >= reach) return q;
+          final t = 1 - d / reach;
+          return q + (to - from) * (t * t * (3 - 2 * t));
+        }
+        return q;
+      }
+
+      final p = path(o.points, f);
+      if (picked || (i == _bendLine && _lineDrag == _LineDrag.bend)) {
+        canvas.drawPath(p, under);
+        canvas.drawPath(p, strong);
+      } else {
+        canvas.drawPath(p, faint);
+      }
+    }
+    if (_lineDrag == _LineDrag.lasso && _lineLasso.length > 1) {
+      canvas.drawPath(path(_lineLasso, (q) => q), under);
+      canvas.drawPath(path(_lineLasso, (q) => q), strong);
+    }
   }
 
   void _pickPreset(BrushPreset p) {
@@ -1846,7 +2035,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       'Writing lines',
       (canvas, page) => paintWritingLines(canvas, page, style, gap, const Color(0xFF4F7FD9)),
     );
-    if (ok) _tipFor('lines');
+    if (ok) _tipFor('writing');
   }
 
   Future<void> _startRangoli(RangoliStart start, int dots) async {
@@ -2202,6 +2391,29 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['pressure curve', 'stylus', 'apple pencil', 'soft', 'firm', 'sensitivity'],
       ),
       StudioCommand(
+        'Edit lines',
+        tools,
+        () => _pickTool(Tool.lines),
+        words: const [
+          'vector',
+          'stroke layer',
+          'edit stroke',
+          'bend',
+          'reshape',
+          'line',
+          'path',
+          'recolour',
+          'recolor',
+        ],
+        keys: 'A',
+      ),
+      StudioCommand(
+        'Add a stroke layer',
+        layer,
+        _startStrokeLayer,
+        words: const ['vector layer', 'editable lines', 'lineart', 'line art', 'inking'],
+      ),
+      StudioCommand(
         'Clone from another spot',
         tools,
         () => _pickTool(Tool.clone),
@@ -2408,6 +2620,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         },
         LogicalKeyboardKey.keyV => () => _pickTool(Tool.move),
         LogicalKeyboardKey.keyC => () => _pickTool(Tool.clone),
+        LogicalKeyboardKey.keyA => () => _pickTool(Tool.lines),
         LogicalKeyboardKey.keyI => () => setState(() {
           _picking = !_picking;
           _panel = Panel.none;
@@ -2500,7 +2713,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       smudge: _tool == Tool.smudge,
       onPick: _picking ? _setColor : null,
       onPickEnd: () => setState(() => _picking = false),
-      onHoldPick: _settings.holdToPick && !moving && !selecting && !_liquifying ? _setColor : null,
+      onHoldPick: _settings.holdToPick && !moving && !selecting && !_liquifying && _tool != Tool.lines
+          ? _setColor
+          : null,
       cloneFrom: _tool == Tool.clone && _cloneSource != null ? _cloneFrom : null,
       onTapCanvas: _tool == Tool.clone && _cloneSource == null && !_picking
           ? _setCloneSource
@@ -2526,7 +2741,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         _rememberColor();
         _refreshReferenceSoon();
       },
-      onCanvasDrag: _liquifying ? _onLiquifyDrag : null,
+      onCanvasDrag: _liquifying
+          ? _onLiquifyDrag
+          : _tool == Tool.lines
+          ? _onLinesDrag
+          : null,
+      overlay: _tool == Tool.lines ? _paintLines : null,
       ringRadius: _liquifying ? _liqSize : null,
       onGuidesChanged: _liquifying || moving ? null : _setGuides,
       guidesEditing: _panel == Panel.guides,
@@ -2631,7 +2851,44 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             onCancel: () => _endTransform(apply: false),
             onApply: () => _endTransform(apply: true),
           );
-    final fillBar = _tool == Tool.clone
+    final fillBar = _tool == Tool.lines
+        ? LinesBar(
+            bend: _bendLines,
+            picked: _pickedLines.length,
+            maxWidth: size.width - 24,
+            onBend: (v) => setState(() => _bendLines = v),
+            onAll: () => setState(() {
+              _pickedLines = [
+                for (final (i, o) in _lineOutlines.indexed)
+                  if (!o.erase) i,
+              ];
+            }),
+            onColour: () => _editLines((ids) => MPaintStrokeEdit.recolor(ids, _color)),
+            onThicker: () => _editLines((ids) => MPaintStrokeEdit.resize(ids, 1.25)),
+            onThinner: () => _editLines((ids) => MPaintStrokeEdit.resize(ids, 0.8)),
+            onSmooth: () => _editLines((ids) => MPaintStrokeEdit.smooth(ids, 0.5)),
+            onFront: () {
+              final n = _pickedLines.length;
+              _editLines((ids) => MPaintStrokeEdit.order(ids, toFront: true));
+              setState(() => _pickedLines = [for (var i = _lineOutlines.length - n; i < _lineOutlines.length; i++) i]);
+            },
+            onBack: () {
+              final n = _pickedLines.length;
+              _editLines((ids) => MPaintStrokeEdit.order(ids, toFront: false));
+              setState(() => _pickedLines = [for (var i = 0; i < n; i++) i]);
+            },
+            onCopy: () {
+              final n = _pickedLines.length, before = _lineOutlines.length;
+              _editLines((ids) => MPaintStrokeEdit.duplicate(ids, Offset(_canvasPx(16), _canvasPx(16))));
+              setState(() => _pickedLines = [for (var i = before; i < before + n; i++) i]);
+            },
+            onDelete: () {
+              _editLines(MPaintStrokeEdit.delete);
+              setState(() => _pickedLines = const []);
+            },
+            onDone: () => _pickTool(Tool.brush),
+          )
+        : _tool == Tool.clone
         ? CloneBar(picking: _cloneSource == null, onSource: _pickCloneSourceAgain, onDone: () => _pickTool(Tool.brush))
         : FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
     final animBar = _historyAt != null
@@ -2662,7 +2919,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             maxWidth: size.width - 24,
           )
         : null;
-    final filling = (_tool == Tool.fill || _tool == Tool.clone) && !_picking;
+    final filling = (_tool == Tool.fill || _tool == Tool.clone || _tool == Tool.lines) && !_picking;
     final hint = _hand
         ? 'Drag to move the drawing. Tap the hand again to draw.'
         : _liquifying
@@ -2673,6 +2930,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         ? (_wand ? 'Tap a colour to select the area around it' : 'Draw around what you want to select')
         : _tool == Tool.clone && !_picking
         ? (_cloneSource == null ? 'Tap where to copy from' : 'Paint to copy from the spot you picked')
+        : _tool == Tool.lines
+        ? (_bendLines
+              ? 'Drag a line to bend it'
+              : _pickedLines.isEmpty
+              ? 'Tap a line to pick it, or draw round several'
+              : 'Drag a picked line to move it')
         : filling && _fillMode != FillMode.bucket
         ? (_fillMode == FillMode.radial
               ? 'Drag from the middle outwards for a round gradient'
@@ -2886,6 +3149,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         },
         onGroupsChanged: () => setState(() {}),
         onComps: () => _openPanel(Panel.comps),
+        onEditLines: () => _pickTool(Tool.lines),
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),
@@ -3060,6 +3324,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onReference: _openReference,
               onNavigator: _openNavigator,
               onClone: () => _pickTool(Tool.clone),
+              onLines: () => _pickTool(Tool.lines),
               onWrap: () => _setWrap(!_wrap),
               wrapOn: _wrap,
               onCheck: () => _openPanel(Panel.check),
@@ -3158,6 +3423,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onNavigator: _openNavigator,
       navigatorOpen: _navOpen,
       onClone: () => _pickTool(Tool.clone),
+      onLines: () => _pickTool(Tool.lines),
       onWrap: _setWrap,
       wrapOn: _wrap,
       onCheck: () => _openPanel(Panel.check),
@@ -3267,6 +3533,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                 if (_animating) _showFrames();
               },
               onComps: () => _openPanel(Panel.comps),
+              onEditLines: () => _pickTool(Tool.lines),
               onGroupsChanged: () => setState(() {}),
             ),
           ],
@@ -3420,6 +3687,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                       Tool.select => _wand ? 'Magic wand · W' : 'Lasso · L',
                       Tool.move => 'Move · V',
                       Tool.clone => 'Clone · C',
+                      Tool.lines => 'Edit lines · A',
                     },
                     onFit: actions.onFit,
                   ),
@@ -3529,3 +3797,6 @@ class _SheetBox extends StatelessWidget {
     );
   }
 }
+
+/// What a drag with Edit lines is doing.
+enum _LineDrag { none, move, bend, lasso }

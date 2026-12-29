@@ -62,6 +62,7 @@ class LaptopMenuActions {
     this.onNavigator,
     this.navigatorOpen = false,
     this.onClone,
+    this.onLines,
     this.onWrap,
     this.wrapOn = false,
     this.onCheck,
@@ -93,6 +94,9 @@ class LaptopMenuActions {
 
   /// The clone tool, and wrap-around for seamless tiles.
   final VoidCallback? onClone;
+
+  /// Edit lines on a stroke layer (or start one).
+  final VoidCallback? onLines;
   final ValueChanged<bool>? onWrap;
   final bool wrapOn;
 
@@ -187,6 +191,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                   item('Liquify', a.onLiquify, shortcut: cmd(LogicalKeyboardKey.keyX, shift: true)),
                   item('Clone from another spot', a.onClone, shortcut: const SingleActivator(LogicalKeyboardKey.keyC)),
+                  item('Edit lines', a.onLines, shortcut: const SingleActivator(LogicalKeyboardKey.keyA)),
                 ],
                 child: Text(tr('Layer')),
               ),
