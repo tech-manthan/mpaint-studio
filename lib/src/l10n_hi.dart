@@ -676,4 +676,17 @@ const hindiStrings = <String, String>{
   'Only the screen changes. The drawing and what you share stay the same.':
       'सिर्फ़ स्क्रीन बदलती है। ड्रॉइंग और जो आप शेयर करते हैं, वह वैसा ही रहता है।',
   'only the screen changes': 'सिर्फ़ स्क्रीन बदलती है',
+  'Layer comps': 'लेयर कॉम्प',
+  'Save which layers show, then switch between versions of the drawing in one tap.':
+      'कौन-सी लेयर दिखें, यह सहेजें, फिर एक टैप में ड्रॉइंग के संस्करण बदलें।',
+  'Save the layers as they are now into this comp': 'लेयर अभी जैसी हैं, उन्हें इस कॉम्प में सहेजें',
+  'Delete this comp': 'यह कॉम्प मिटाएँ',
+  'Save the layers as a new comp': 'लेयर को नए कॉम्प के रूप में सहेजें',
+  'Name this comp': 'इस कॉम्प को नाम दें',
+  'Rename this comp': 'इस कॉम्प का नाम बदलें',
+  'Version': 'संस्करण',
+  'Showing': 'दिखा रहे हैं',
+  'Updated': 'अपडेट किया',
+  'Tap a comp to show its layers again. The tick saves the layers as they are now into it.':
+      'किसी कॉम्प पर टैप करके उसकी लेयर फिर दिखाएँ। टिक का निशान लेयर को अभी की हालत में उसमें सहेजता है।',
 };

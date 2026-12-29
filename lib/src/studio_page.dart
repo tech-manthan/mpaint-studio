@@ -28,6 +28,7 @@ import 'text_sheet.dart';
 import 'theme.dart';
 import 'tips.dart';
 import 'view_check.dart';
+import 'layer_comps.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -35,7 +36,7 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text, check }
+enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text, check, comps }
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -166,6 +167,80 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// How strokes repeat in this drawing.
   MPaintSymmetry _symmetry = MPaintSymmetry.off;
+
+  /// The app's notes kept in the drawing (layer comps and the like).
+  DrawingNotes _notes = DrawingNotes.parse('');
+  int _notesRevision = 0;
+
+  void _writeNotes() {
+    _canvas?.appNotes = _notes.encode();
+    setState(() => _notesRevision++);
+  }
+
+  Future<String?> _askText(String title, String start, {String action = 'Save'}) {
+    final controller = TextEditingController(text: start);
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr(title)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 60,
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(tr(action))),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addComp() async {
+    final comps = _notes.comps;
+    final name = (await _askText('Name this comp', '${tr('Version')} ${comps.length + 1}'))?.trim();
+    final c = _canvas;
+    if (name == null || name.isEmpty || c == null) return;
+    _notes.comps = [...comps, LayerComp.of(name, c.layers)];
+    _writeNotes();
+    _tipFor('comps');
+  }
+
+  void _applyComp(int i) {
+    final c = _canvas, comps = _notes.comps;
+    if (c == null || i >= comps.length) return;
+    comps[i].applyTo(c, c.layers);
+    _refreshLayers();
+    _toast('${tr('Showing')} ${comps[i].name}');
+  }
+
+  void _updateComp(int i) {
+    final c = _canvas, comps = [..._notes.comps];
+    if (c == null || i >= comps.length) return;
+    comps[i] = LayerComp.of(comps[i].name, c.layers);
+    _notes.comps = comps;
+    _writeNotes();
+    _toast('${tr('Updated')} ${comps[i].name}');
+  }
+
+  Future<void> _renameComp(int i) async {
+    final comps = [..._notes.comps];
+    if (i >= comps.length) return;
+    final name = (await _askText('Rename this comp', comps[i].name, action: 'Rename'))?.trim();
+    if (name == null || name.isEmpty) return;
+    comps[i] = LayerComp(name, comps[i].layers);
+    _notes.comps = comps;
+    _writeNotes();
+  }
+
+  void _deleteComp(int i) {
+    final comps = [..._notes.comps];
+    if (i >= comps.length) return;
+    comps.removeAt(i);
+    _notes.comps = comps;
+    _writeNotes();
+  }
 
   /// How the screen shows the drawing: normal, greyscale or as a
   /// colour-blind person would see it.
@@ -447,6 +522,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _wrap = false;
     _cloneSource = null;
     _cloneOffset = null;
+    _notes = DrawingNotes.parse(canvas.appNotes);
     // Phones get less room for layers and undo than tablets and computers.
     final shortest = MediaQuery.maybeSizeOf(context)?.shortestSide ?? 400;
     canvas.memoryBudget = shortest < 600 ? 512 << 20 : 1024 << 20;
@@ -464,7 +540,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Changes whenever there is something new to save.
   String _stateOf(MPaintCanvas c) {
     final s = c.stats;
-    return '${s.dabs}/${s.undoSteps}/${s.redoSteps}/${s.layersRevision}/${c.background.toARGB32()}';
+    return '${s.dabs}/${s.undoSteps}/${s.redoSteps}/${s.layersRevision}/${c.background.toARGB32()}/$_notesRevision';
   }
 
   /// Saves the open drawing if it changed. Runs one save at a time.
@@ -1778,6 +1854,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['one finger', 'pinch', 'accessibility', 'zoom', 'rotate', 'hand', 'pan'],
       ),
       StudioCommand(
+        'Layer comps',
+        layer,
+        () => _openPanel(Panel.comps),
+        words: const ['versions', 'variations', 'show hide', 'saved layers'],
+      ),
+      for (var i = 0; i < _notes.comps.length; i++)
+        StudioCommand(_notes.comps[i].name, 'Layer comps', () => _applyComp(i), words: const ['comp']),
+      StudioCommand(
         'Check the colours',
         viewS,
         () => _openPanel(Panel.check),
@@ -2451,6 +2535,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           if (_animating) _showFrames();
         },
         onGroupsChanged: () => setState(() {}),
+        onComps: () => _openPanel(Panel.comps),
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),
@@ -2486,6 +2571,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onClose: _closeAll,
       ),
       Panel.check => ViewCheckSheet(value: _check, onChanged: (v) => setState(() => _check = v), onClose: _closeAll),
+      Panel.comps => LayerCompsSheet(
+        comps: _notes.comps,
+        onApply: _applyComp,
+        onAdd: () => unawaited(_addComp()),
+        onUpdate: _updateComp,
+        onRename: (i) => unawaited(_renameComp(i)),
+        onDelete: _deleteComp,
+        onClose: _closeAll,
+      ),
     };
     if (panelBody != null) {
       final scroll = SingleChildScrollView(child: panelBody);
@@ -2798,6 +2892,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
                 setState(() => _layer = id);
                 if (_animating) _showFrames();
               },
+              onComps: () => _openPanel(Panel.comps),
               onGroupsChanged: () => setState(() {}),
             ),
           ],
@@ -2884,6 +2979,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onClose: _closeAll,
       ),
       Panel.check => ViewCheckSheet(value: _check, onChanged: (v) => setState(() => _check = v), onClose: _closeAll),
+      Panel.comps => LayerCompsSheet(
+        comps: _notes.comps,
+        onApply: _applyComp,
+        onAdd: () => unawaited(_addComp()),
+        onUpdate: _updateComp,
+        onRename: (i) => unawaited(_renameComp(i)),
+        onDelete: _deleteComp,
+        onClose: _closeAll,
+      ),
       _ => null,
     };
     final size = MediaQuery.sizeOf(context);

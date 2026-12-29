@@ -15,5 +15,6 @@ const Map<String, String> firstUseTips = {
   'animation': 'Each layer is one frame. The faint red and green show the frames before and after.',
   'clone': 'Tap the spot to copy from, then paint somewhere else. Pick a new spot with the target button.',
   'wrap': 'What leaves one edge comes back in at the other, so the drawing repeats without seams.',
+  'comps': 'Tap a comp to show its layers again. The tick saves the layers as they are now into it.',
   'search': 'Type part of a tool or setting name, like blur or grid, and pick it from the list.',
 };

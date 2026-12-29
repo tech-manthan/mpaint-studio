@@ -606,6 +606,42 @@ void main() {
     expect(find.byType(ColorFiltered), findsNothing);
     await tester.tap(find.byTooltip('Close').first);
     await tester.pump();
+    // A layer comp brings back which layers show.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(of: find.byType(ToolSearch), matching: find.byType(TextField)),
+      'layer comps',
+    );
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save the layers as a new comp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Version 1'), findsOneWidget);
+    final mc = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas;
+    final first = mc.layers.first;
+    Future<void> waitFor(bool Function() ok) async {
+      for (var i = 0; i < 20 && !ok(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await tester.pump();
+      }
+    }
+
+    mc.setLayerProps(first.id, opacity: first.opacity, visible: false, blend: first.blend);
+    await waitFor(() => !mc.layers.first.visible);
+    expect(mc.layers.first.visible, isFalse);
+    await tester.tap(find.text('Version 1'));
+    await waitFor(() => mc.layers.first.visible);
+    expect(mc.layers.first.visible, isTrue);
+    expect(mc.appNotes, contains('Version 1'));
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
+    await tester.tap(find.byTooltip('Close').first);
+    await tester.pump();
     // C picks the clone tool: the first tap sets where to copy from, and
     // strokes after it copy from there.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);

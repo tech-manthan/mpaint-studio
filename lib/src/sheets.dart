@@ -556,9 +556,13 @@ class LayersSheet extends StatelessWidget {
     required this.onSelect,
     this.onClose,
     this.onGroupsChanged,
+    this.onComps,
   });
   final MPaintCanvas canvas;
   final List<MPaintLayer> layers;
+
+  /// Opens the layer comps.
+  final VoidCallback? onComps;
   final int? selected;
   final ValueChanged<int> onSelect;
   final VoidCallback? onClose;
@@ -714,6 +718,7 @@ class LayersSheet extends StatelessWidget {
           tr('Layers'),
           onClose: onClose,
           trailing: [
+            if (onComps != null) ToolButton(icon: 'comps', label: tr('Layer comps'), size: 40, onPressed: onComps),
             ToolButton(
               icon: 'plus',
               label: tr('Add a layer'),
