@@ -32,6 +32,7 @@ import 'layer_comps.dart';
 import 'comic_page.dart';
 import 'page_templates.dart';
 import 'pressure_tuner.dart';
+import 'print_preview.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -1681,6 +1682,22 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     }
   }
 
+  /// Shows how the drawing may look printed in CMYK.
+  void _openPrintPreview() {
+    final c = _canvas;
+    if (c == null) return;
+    _closeAll();
+    final px = c.snapshot();
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PrintPreviewPage(rgba: px, width: c.width, height: c.height),
+        ),
+      ),
+    );
+  }
+
   /// Puts comic panel borders on a new layer at the top, filling the
   /// margin and gaps with the paper colour.
   Future<void> _addPanels(PanelLayout layout, double margin, double gutter, double line) async {
@@ -2069,6 +2086,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         StudioCommand(v.title, viewS, () => setState(() => _check = v), words: const ['colour blind', 'preview']),
       if (_check != ViewCheck.none)
         StudioCommand('Normal colours', viewS, () => setState(() => _check = ViewCheck.none)),
+      StudioCommand(
+        'Print preview (CMYK)',
+        viewS,
+        _openPrintPreview,
+        words: const ['print', 'cmyk', 'soft proof', 'gamut', 'printer', 'paper'],
+      ),
       StudioCommand(
         'Step through history',
         'Edit',
@@ -2793,7 +2816,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: _setGuides,
         onClose: _closeAll,
       ),
-      Panel.check => ViewCheckSheet(value: _check, onChanged: (v) => setState(() => _check = v), onClose: _closeAll),
+      Panel.check => ViewCheckSheet(
+        value: _check,
+        onChanged: (v) => setState(() => _check = v),
+        onClose: _closeAll,
+        onPrint: _openPrintPreview,
+      ),
       Panel.comps => LayerCompsSheet(
         comps: _notes.comps,
         onApply: _applyComp,
@@ -3218,7 +3246,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: _setGuides,
         onClose: _closeAll,
       ),
-      Panel.check => ViewCheckSheet(value: _check, onChanged: (v) => setState(() => _check = v), onClose: _closeAll),
+      Panel.check => ViewCheckSheet(
+        value: _check,
+        onChanged: (v) => setState(() => _check = v),
+        onClose: _closeAll,
+        onPrint: _openPrintPreview,
+      ),
       Panel.comps => LayerCompsSheet(
         comps: _notes.comps,
         onApply: _applyComp,

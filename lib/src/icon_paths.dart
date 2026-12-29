@@ -67,6 +67,7 @@ const studioIconPaths = <String, String>{
   'comic': '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 11h18M12 11v10"/><path d="M7 6.5h6"/>',
   'lines': '<path d="M4 6h16M4 10h16" stroke-dasharray="2 2"/><path d="M4 14h16"/><path d="M4 18h16"/>',
   'history': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+  'print': '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   'flip': '<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>',
   'duplicate':

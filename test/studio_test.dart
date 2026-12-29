@@ -1,7 +1,6 @@
 // The drawing screen with the real engine. Runs when MPAINT_FFI_LIB points
 // at a desktop build of the engine (see docs/TESTING.md); skipped otherwise.
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';

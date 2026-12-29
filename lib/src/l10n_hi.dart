@@ -780,4 +780,15 @@ const hindiStrings = <String, String>{
   'Nothing to step through yet': 'अभी आगे-पीछे जाने के लिए कुछ नहीं है',
   'Slide back to see any earlier step. Drawing from there starts a new path and drops the later steps.':
       'किसी भी पिछले चरण को देखने के लिए पीछे खिसकाएँ। वहाँ से ड्रॉ करने पर नया रास्ता शुरू होता है और बाद के चरण हट जाते हैं।',
+  'Print preview (CMYK)': 'छपाई का पूर्वावलोकन (CMYK)',
+  'Print preview': 'छपाई का पूर्वावलोकन',
+  'Screen': 'स्क्रीन',
+  'Printed': 'छपा हुआ',
+  'What changes': 'क्या बदलता है',
+  'Working out the print colours…': 'छपाई के रंग निकाल रहे हैं…',
+  'Nearly every colour should print close to how it looks here.': 'लगभग हर रंग यहाँ जैसा दिखता है, वैसा ही छपना चाहिए।',
+  'of the drawing is brighter than print can show, and will print duller.':
+      'ड्रॉइंग इतनी चटकीली है जितना छपाई नहीं दिखा सकती, और फीकी छपेगी।',
+  'An estimate for a typical printer on white paper. For exact colours, ask your print shop for their colour profile.':
+      'सफ़ेद कागज़ पर आम प्रिंटर का अनुमान। सही रंगों के लिए अपनी प्रिंट शॉप से उनकी कलर प्रोफ़ाइल माँगें।',
 };

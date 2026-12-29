@@ -67,8 +67,11 @@ enum ViewCheck {
 
 /// Picks a [ViewCheck].
 class ViewCheckSheet extends StatelessWidget {
-  const ViewCheckSheet({super.key, required this.value, required this.onChanged, this.onClose});
+  const ViewCheckSheet({super.key, required this.value, required this.onChanged, this.onClose, this.onPrint});
   final ViewCheck value;
+
+  /// Opens the print preview.
+  final VoidCallback? onPrint;
   final ValueChanged<ViewCheck> onChanged;
   final VoidCallback? onClose;
 
@@ -105,6 +108,10 @@ class ViewCheckSheet extends StatelessWidget {
             ],
           ),
         ),
+        if (onPrint != null) ...[
+          const SizedBox(height: 8),
+          StudioButton('Print preview (CMYK)', kind: StudioButtonKind.soft, icon: 'print', onPressed: onPrint),
+        ],
       ],
     );
   }
