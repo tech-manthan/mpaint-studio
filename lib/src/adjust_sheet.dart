@@ -16,6 +16,12 @@ enum Adjustment {
   motionBlur('Motion blur', 'Streak it in one direction'),
   sharpen('Sharpen', 'Crisper edges'),
   noise('Noise', 'Add film-like grain'),
+  pixelate('Pixelate', 'Big square pixels'),
+  halftone('Halftone', 'Printed comic dots'),
+  glitch('Glitch', 'Split colours and slipped rows'),
+  bloom('Glow', 'A soft glow around bright parts'),
+  posterize('Posterize', 'Fewer, flatter colours'),
+  pattern('Pattern', 'Stripes, dots, checks or hatching in your colour'),
   invert('Invert', 'Turn every colour into its opposite');
 
   const Adjustment(this.title, this.sub);
@@ -67,6 +73,14 @@ class _AdjustSheetState extends State<AdjustSheet> {
   double _motion = 20, _angle = 0;
   double _sharpAmount = 1, _sharpRadius = 2;
   double _noise = 0.2;
+  double _pixel = 12;
+  double _dots = 10, _dotAngle = 45;
+  double _glitch = 8;
+  int _glitchSeed = 3;
+  double _glow = 12, _glowStrength = 1;
+  double _levels = 5;
+  MPaintPattern _pattern = MPaintPattern.stripes;
+  double _patternSize = 24, _patternAngle = 0;
 
   MPaintFilter _filter(Adjustment a) => switch (a) {
     Adjustment.hueSaturation => MPaintFilter.hueSaturation(hue: _hue, saturation: _sat, lightness: _light),
@@ -85,6 +99,17 @@ class _AdjustSheetState extends State<AdjustSheet> {
     Adjustment.motionBlur => MPaintFilter.motionBlur(_motion, _angle * 3.141592653589793 / 180),
     Adjustment.sharpen => MPaintFilter.sharpen(amount: _sharpAmount, radius: _sharpRadius),
     Adjustment.noise => MPaintFilter.noise(_noise, seed: 7),
+    Adjustment.pixelate => MPaintFilter.pixelate(_pixel),
+    Adjustment.halftone => MPaintFilter.halftone(_dots, angle: _dotAngle * 3.141592653589793 / 180),
+    Adjustment.glitch => MPaintFilter.glitch(_glitch, seed: _glitchSeed),
+    Adjustment.bloom => MPaintFilter.bloom(_glow, strength: _glowStrength),
+    Adjustment.posterize => MPaintFilter.posterize(_levels),
+    Adjustment.pattern => MPaintFilter.pattern(
+      _pattern,
+      _patternSize,
+      widget.color,
+      angle: _patternAngle * 3.141592653589793 / 180,
+    ),
     Adjustment.invert => MPaintFilter.invert,
   };
 
@@ -106,6 +131,12 @@ class _AdjustSheetState extends State<AdjustSheet> {
         a == Adjustment.motionBlur ||
         a == Adjustment.sharpen ||
         a == Adjustment.noise ||
+        a == Adjustment.pixelate ||
+        a == Adjustment.halftone ||
+        a == Adjustment.glitch ||
+        a == Adjustment.bloom ||
+        a == Adjustment.posterize ||
+        a == Adjustment.pattern ||
         a == Adjustment.invert) {
       _preview();
     }
@@ -244,6 +275,55 @@ class _AdjustSheetState extends State<AdjustSheet> {
           _slider('Radius', _sharpRadius, 0.5, 10, (v) => _sharpRadius = v, text: (v) => v.toStringAsFixed(1)),
         ],
         Adjustment.noise => [_slider('Amount', _noise, 0.01, 1, (v) => _noise = v)],
+        Adjustment.pixelate => [
+          _slider('Square size', _pixel, 2, 128, (v) => _pixel = v, text: (v) => '${v.round()} px'),
+        ],
+        Adjustment.halftone => [
+          _slider('Dot spacing', _dots, 3, 64, (v) => _dots = v, text: (v) => '${v.round()} px'),
+          _slider('Angle', _dotAngle, 0, 90, (v) => _dotAngle = v, text: (v) => '${v.round()}°'),
+        ],
+        Adjustment.glitch => [
+          _slider('Amount', _glitch, 1, 64, (v) => _glitch = v, text: (v) => '${v.round()} px'),
+          const SizedBox(height: 4),
+          StudioButton(
+            'Shuffle',
+            kind: StudioButtonKind.soft,
+            onPressed: () {
+              setState(() => _glitchSeed++);
+              _preview();
+            },
+          ),
+        ],
+        Adjustment.bloom => [
+          _slider('Size', _glow, 1, 80, (v) => _glow = v, text: (v) => '${v.round()} px'),
+          _slider('Strength', _glowStrength, 0.1, 2, (v) => _glowStrength = v, text: (v) => v.toStringAsFixed(1)),
+        ],
+        Adjustment.posterize => [
+          _slider('Steps', _levels, 2, 16, (v) => _levels = v.roundToDouble(), text: (v) => '${v.round()}'),
+        ],
+        Adjustment.pattern => [
+          Segmented<MPaintPattern>(
+            items: const [
+              (MPaintPattern.stripes, 'Stripes'),
+              (MPaintPattern.dots, 'Dots'),
+              (MPaintPattern.checks, 'Checks'),
+              (MPaintPattern.grid, 'Grid'),
+              (MPaintPattern.crosshatch, 'Hatching'),
+            ],
+            value: _pattern,
+            onChanged: (v) {
+              setState(() => _pattern = v);
+              _preview();
+            },
+          ),
+          const SizedBox(height: 8),
+          _slider('Size', _patternSize, 4, 256, (v) => _patternSize = v, text: (v) => '${v.round()} px'),
+          _slider('Angle', _patternAngle, 0, 180, (v) => _patternAngle = v, text: (v) => '${v.round()}°'),
+          Text(
+            tr('Uses your current colour, inside the selection if there is one.'),
+            style: TextStyle(fontSize: 13, color: c.text2),
+          ),
+        ],
         Adjustment.invert => [
           Text(tr('Every colour on the layer is now its opposite.'), style: TextStyle(fontSize: 14, color: c.text2)),
         ],
