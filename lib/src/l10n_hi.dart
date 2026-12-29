@@ -846,7 +846,9 @@ const hindiStrings = <String, String>{
   'Drag a line to bend it': 'मोड़ने के लिए रेखा खींचें',
   'Tap a line to pick it, or draw round several': 'रेखा चुनने के लिए टैप करें, या कई के चारों ओर घेरा बनाएँ',
   'Drag a picked line to move it': 'चुनी रेखा को खिसकाने के लिए खींचें',
-  'Added a stroke layer. Draw on it, then pick Edit lines to move, bend or recolour any line.': 'स्ट्रोक लेयर जोड़ी गई। इस पर ड्रॉ करें, फिर किसी भी रेखा को खिसकाने, मोड़ने या रंग बदलने के लिए “रेखाएँ बदलें” चुनें।',
-  'Lines on a stroke layer stay editable. Pick Edit lines (A) to move, bend, recolour or delete any line. Fill and filters turn it into a plain layer.': 'स्ट्रोक लेयर की रेखाएँ बदली जा सकती हैं। किसी भी रेखा को खिसकाने, मोड़ने, रंग बदलने या मिटाने के लिए “रेखाएँ बदलें” (A) चुनें। फ़िल और फ़िल्टर इसे सादी लेयर बना देते हैं।',
+  'Added a stroke layer. Draw on it, then pick Edit lines to move, bend or recolour any line.':
+      'स्ट्रोक लेयर जोड़ी गई। इस पर ड्रॉ करें, फिर किसी भी रेखा को खिसकाने, मोड़ने या रंग बदलने के लिए “रेखाएँ बदलें” चुनें।',
+  'Lines on a stroke layer stay editable. Pick Edit lines (A) to move, bend, recolour or delete any line. Fill and filters turn it into a plain layer.':
+      'स्ट्रोक लेयर की रेखाएँ बदली जा सकती हैं। किसी भी रेखा को खिसकाने, मोड़ने, रंग बदलने या मिटाने के लिए “रेखाएँ बदलें” (A) चुनें। फ़िल और फ़िल्टर इसे सादी लेयर बना देते हैं।',
   'Edit lines · A': 'रेखाएँ बदलें · A',
 };

@@ -1113,6 +1113,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     return px * dpr / (scale <= 0 ? 1 : scale);
   }
 
+  /// How far along a line a bend reaches: further for a longer pull, so
+  /// the line curves instead of kinking.
+  double _bendReach(Offset from, Offset to) => math.max(_canvasPx(70), (to - from).distance * 1.6);
+
   void _editLines(MPaintStrokeEdit Function(List<int> ids) make) {
     final c = _canvas, l = _layer;
     if (c == null || l == null || _pickedLines.isEmpty) return;
@@ -1167,7 +1171,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           case _LineDrag.move:
             c.editStrokes(l, MPaintStrokeEdit.move(_pickedLines, to - from));
           case _LineDrag.bend:
-            if (_bendLine != null) c.editStrokes(l, MPaintStrokeEdit.reshape(_bendLine!, from, to, _canvasPx(70)));
+            final id = _bendLine;
+            if (id != null) c.editStrokes(l, MPaintStrokeEdit.reshape(id, from, to, _bendReach(from, to)));
           case _LineDrag.lasso:
             setState(() => _pickedLines = c.strokesInLasso(l, _lineLasso));
           case _LineDrag.none:
@@ -1181,8 +1186,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Every line faintly, the picked ones strongly, and a drag in progress.
   void _paintLines(Canvas canvas, Offset Function(Offset) toScreen) {
     final faint = Paint()
-      ..color = const Color(0x661E6FD9)
-      ..strokeWidth = 1
+      ..color = const Color(0x991E6FD9)
+      ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
     final under = Paint()
       ..color = const Color(0xCCFFFFFF)
@@ -1207,7 +1212,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
     final from = _lineFrom, to = _lineTo;
     final shift = _lineDrag == _LineDrag.move && from != null && to != null ? to - from : Offset.zero;
-    final reach = _canvasPx(70);
+    final reach = from != null && to != null ? _bendReach(from, to) : 1.0;
     for (final (i, o) in _lineOutlines.indexed) {
       if (o.erase) continue;
       final picked = _pickedLines.contains(i);
@@ -1222,8 +1227,17 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         return q;
       }
 
-      final p = path(o.points, f);
-      if (picked || (i == _bendLine && _lineDrag == _LineDrag.bend)) {
+      final bending = i == _bendLine && _lineDrag == _LineDrag.bend;
+      // A bend previews smoothly with extra points between the line's own.
+      final pts = bending
+          ? [
+              for (var k = 0; k + 1 < o.points.length; k++)
+                for (var j = 0; j < 6; j++) Offset.lerp(o.points[k], o.points[k + 1], j / 6)!,
+              if (o.points.isNotEmpty) o.points.last,
+            ]
+          : o.points;
+      final p = path(pts, f);
+      if (picked || bending) {
         canvas.drawPath(p, under);
         canvas.drawPath(p, strong);
       } else {
