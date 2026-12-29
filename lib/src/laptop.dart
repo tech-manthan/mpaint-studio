@@ -59,6 +59,8 @@ class LaptopMenuActions {
     this.onReference,
     this.referenceOpen = false,
     this.onSearch,
+    this.onNavigator,
+    this.navigatorOpen = false,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -78,6 +80,8 @@ class LaptopMenuActions {
 
   /// Opens the search over every tool and setting.
   final VoidCallback? onSearch;
+  final VoidCallback? onNavigator;
+  final bool navigatorOpen;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -186,6 +190,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Watch timelapse', a.onTimelapse),
                   if (a.onAnimation != null) check('Animation', a.animating, a.onAnimation!),
                   if (a.onReference != null) check('Reference window', a.referenceOpen, (_) => a.onReference!()),
+                  if (a.onNavigator != null) check('Navigator', a.navigatorOpen, (_) => a.onNavigator!()),
                   const Divider(),
                   check('Dark look', a.dark, a.onDark),
                   check('Show timing', a.timing, a.onTiming),

@@ -584,4 +584,10 @@ const hindiStrings = <String, String>{
   'Type, pick a font and size, then drag the text into place before you add it.':
       'लिखें, फ़ॉन्ट और आकार चुनें, फिर जोड़ने से पहले लिखावट को जगह पर खींचें।',
   'Setting': 'सेटिंग',
+  'Navigator': 'नेविगेटर',
+  'Lock the view': 'दृश्य रोकें',
+  'Unlock the view': 'दृश्य खोलें',
+  'Close the navigator': 'नेविगेटर बंद करें',
+  'Show only this layer': 'सिर्फ़ यह लेयर दिखाएँ',
+  'Show all layers again': 'सभी लेयर फिर दिखाएँ',
 };

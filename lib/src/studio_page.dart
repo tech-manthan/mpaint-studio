@@ -18,6 +18,7 @@ import 'sheets.dart';
 import 'package:file_selector/file_selector.dart';
 
 import 'adjust_sheet.dart';
+import 'navigator_window.dart';
 import 'reference_window.dart';
 import 'search_sheet.dart';
 import 'startup.dart';
@@ -118,6 +119,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   bool _refOpen = false;
   bool _refIsDrawing = true;
   ui.Image? _refImage;
+
+  // The navigator: a small picture of the whole drawing.
+  bool _navOpen = false, _viewLocked = false;
+  ui.Image? _navImage;
+  Timer? _navTimer;
   Timer? _refTimer;
 
   /// Outlines of what is selected, in canvas pixels, shown dashed.
@@ -621,6 +627,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _liqHold?.cancel();
     _refTimer?.cancel();
     _refImage?.dispose();
+    _navImage?.dispose();
+    _navTimer?.cancel();
     _canvas?.dispose();
     _engine?.dispose();
     super.dispose();
@@ -1072,6 +1080,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// Keeps a reference of the drawing itself up to date, a moment after a change.
   void _refreshReferenceSoon() {
+    if (_navOpen) {
+      _navTimer?.cancel();
+      _navTimer = Timer(const Duration(milliseconds: 500), () => unawaited(_refreshNavigator()));
+    }
     if (!_refOpen || !_refIsDrawing) return;
     _refTimer?.cancel();
     _refTimer = Timer(const Duration(milliseconds: 700), () => unawaited(_showDrawingAsReference()));
@@ -1101,6 +1113,66 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _refOpen = true;
     });
     old?.dispose();
+  }
+
+  void _openNavigator() {
+    setState(() {
+      _navOpen = !_navOpen;
+      _showMore = false;
+    });
+    if (_navOpen) unawaited(_refreshNavigator());
+  }
+
+  Future<void> _refreshNavigator() async {
+    final c = _canvas;
+    if (c == null || !_navOpen) return;
+    final img = await imageFromRgba(c.snapshot(), c.width, c.height, maxSide: 440);
+    if (!mounted || !_navOpen) {
+      img.dispose();
+      return;
+    }
+    final old = _navImage;
+    setState(() => _navImage = img);
+    old?.dispose();
+  }
+
+  /// Centres the view on [p], a point of the drawing in canvas pixels.
+  void _centreOn(Offset p) {
+    final st = _viewKey.currentState, box = _viewKey.currentContext?.size;
+    if (st == null || box == null) return;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final t = st.view, now = t.apply(p);
+    final mid = Offset(box.width, box.height) * dpr / 2;
+    st.view = t.then(ViewTransform(1, 0, 0, 1, mid.dx - now.dx, mid.dy - now.dy));
+    setState(() {});
+  }
+
+  /// The drawing area's size from its last layout.
+  Size get _viewportSize {
+    final box = _viewKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size : Size.zero;
+  }
+
+  Widget _navigatorWindow(Rect area) {
+    final c = _canvas;
+    final st = _viewKey.currentState;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final v = st?.view ?? ViewTransform.identity;
+    return NavigatorWindow(
+      image: _navImage,
+      canvasSize: Size((c?.width ?? 1).toDouble(), (c?.height ?? 1).toDouble()),
+      view: ViewTransform(v.a / dpr, v.b / dpr, v.c / dpr, v.d / dpr, v.tx / dpr, v.ty / dpr),
+      viewport: _viewportSize,
+      area: area,
+      locked: _viewLocked,
+      onMoveTo: _centreOn,
+      onLock: (v) => setState(() => _viewLocked = v),
+      onFit: () {
+        _viewKey.currentState?.fit();
+        setState(() {});
+      },
+      onClose: () => setState(() => _navOpen = false),
+    );
   }
 
   Widget _referenceWindow(Rect area) => ReferenceWindow(
@@ -1494,6 +1566,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['frames', 'onion skin', 'gif'],
       ),
       StudioCommand('Reference window', viewS, _openReference, words: const ['picture', 'photo', 'reference']),
+      StudioCommand(
+        _navOpen ? 'Close the navigator' : 'Navigator',
+        viewS,
+        _openNavigator,
+        words: const ['overview', 'map', 'whole drawing', 'minimap'],
+      ),
+      StudioCommand(
+        _viewLocked ? 'Unlock the view' : 'Lock the view',
+        viewS,
+        () => setState(() => _viewLocked = !_viewLocked),
+        words: const ['freeze', 'stop zoom', 'pin'],
+      ),
       StudioCommand('Watch timelapse', viewS, _watchTimelapse, words: const ['replay', 'video']),
       StudioCommand('Select all', select, _selectAll, keys: 'Ctrl+A'),
       if (selected) StudioCommand('Deselect', select, _deselect, keys: 'Ctrl+D'),
@@ -1776,8 +1860,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onGuidesChanged: _liquifying || moving ? null : _setGuides,
       guidesEditing: _panel == Panel.guides,
       onViewChanged: (t) {
-        if (form == Form.tablet || form == Form.laptop) setState(() => _view = t);
+        if (form == Form.tablet || form == Form.laptop || _navOpen) setState(() => _view = t);
       },
+      viewLocked: _viewLocked,
       deskColor: c.desk,
       fitPadding: fit,
     );
@@ -2206,6 +2291,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               animating: _animating,
               onLiquify: _startLiquify,
               onReference: _openReference,
+              onNavigator: _openNavigator,
               onSearch: () => unawaited(_openSearch()),
               onPenOnly: (v) => _settings.penOnly = v,
               onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
@@ -2215,18 +2301,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         ),
       ]);
     }
-    if (_refOpen) {
-      children.add(
-        _referenceWindow(
-          Rect.fromLTRB(
-            pad.left + 8,
-            pad.top + (form == Form.phoneLandscape ? 8 : 64),
-            size.width - pad.right - 8,
-            size.height - pad.bottom - (form == Form.phoneLandscape ? 8 : 150),
-          ),
-        ),
-      );
-    }
+    final floatArea = Rect.fromLTRB(
+      pad.left + 8,
+      pad.top + (form == Form.phoneLandscape ? 8 : 64),
+      size.width - pad.right - 8,
+      size.height - pad.bottom - (form == Form.phoneLandscape ? 8 : 150),
+    );
+    if (_refOpen) children.add(_referenceWindow(floatArea));
+    if (_navOpen) children.add(_navigatorWindow(floatArea));
     if (_picking) {
       children.add(centered(t: pad.top + 72, child: const HintChip('Touch the drawing to pick a colour')));
     } else if (_shapeNote != null) {
@@ -2297,6 +2379,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onLiquify: _startLiquify,
       onReference: _openReference,
       referenceOpen: _refOpen,
+      onNavigator: _openNavigator,
+      navigatorOpen: _navOpen,
       onSearch: () => unawaited(_openSearch()),
       onWand: () {
         _pickTool(Tool.select);
@@ -2408,10 +2492,15 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         if (_shapeNote != null && !_picking)
           Positioned(top: 14, left: 0, right: 0, child: Center(child: HintChip(_shapeNote!))),
         if (timing != null) Positioned(top: 14, right: 14, child: timing),
-        if (_refOpen)
+        if (_refOpen || _navOpen)
           Positioned.fill(
             child: LayoutBuilder(
-              builder: (context, box) => Stack(children: [_referenceWindow(Offset.zero & box.biggest)]),
+              builder: (context, box) => Stack(
+                children: [
+                  if (_refOpen) _referenceWindow(Offset.zero & box.biggest),
+                  if (_navOpen) _navigatorWindow(Offset.zero & box.biggest),
+                ],
+              ),
             ),
           ),
         if (moving) Positioned(bottom: 20, left: 0, right: 0, child: Center(child: moveBar)),

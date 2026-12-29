@@ -426,6 +426,31 @@ class LayersSheet extends StatelessWidget {
   /// Groups changed (they live on the canvas, not in [layers]).
   final VoidCallback? onGroupsChanged;
 
+  /// While one layer is shown alone, how every layer was shown before.
+  static final _soloSaved = Expando<Map<int, bool>>();
+
+  /// Shows only [only] (and its mask), or puts every layer back as it was.
+  void _toggleSolo(MPaintLayer only) {
+    final saved = _soloSaved[canvas];
+    if (saved != null) {
+      for (final l in layers) {
+        final was = saved[l.id];
+        if (was != null && was != l.visible) {
+          canvas.setLayerProps(l.id, opacity: l.opacity, visible: was, blend: l.blend);
+        }
+      }
+      _soloSaved[canvas] = null;
+      return;
+    }
+    _soloSaved[canvas] = {for (final l in layers) l.id: l.visible};
+    final i = layers.indexWhere((l) => l.id == only.id);
+    final keep = {only.id, if (i + 1 < layers.length && layers[i + 1].mask) layers[i + 1].id};
+    for (final l in layers) {
+      final show = keep.contains(l.id);
+      if (show != l.visible) canvas.setLayerProps(l.id, opacity: l.opacity, visible: show, blend: l.blend);
+    }
+  }
+
   static String blendName(MPaintBlendMode m) {
     final n = m.name.replaceAllMapped(RegExp('[A-Z]'), (x) => ' ${x[0]!.toLowerCase()}');
     return n[0].toUpperCase() + n.substring(1);
@@ -892,6 +917,13 @@ class LayersSheet extends StatelessWidget {
               ),
               ToolButton(
                 size: 40,
+                icon: 'solo',
+                label: tr(_soloSaved[canvas] != null ? 'Show all layers again' : 'Show only this layer'),
+                selected: _soloSaved[canvas] != null,
+                onPressed: () => _toggleSolo(current),
+              ),
+              ToolButton(
+                size: 40,
                 icon: 'mask',
                 label: tr(mask == null ? 'Add a mask' : 'Edit the mask'),
                 onPressed: () {
@@ -1125,9 +1157,10 @@ class MoreMenu extends StatelessWidget {
     this.onLiquify,
     this.onReference,
     this.onSearch,
+    this.onNavigator,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn;
-  final VoidCallback? onSearch;
+  final VoidCallback? onSearch, onNavigator;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
   final VoidCallback? onSymmetry,
       onTimelapse,
@@ -1217,6 +1250,7 @@ class MoreMenu extends StatelessWidget {
               if (onAnimation != null) row('frames', animating ? 'Animation (on)' : 'Animation', onAnimation!),
               if (onLiquify != null) row('liquify', 'Liquify', onLiquify!),
               if (onReference != null) row('reference', 'Reference', onReference!),
+              if (onNavigator != null) row('navigator', 'Navigator', onNavigator!),
               if (onText != null) row('text', 'Add text', onText!),
               if (onPicture != null) row('image', 'Import a picture', onPicture!),
               if (onAdjust != null) row('adjust', 'Adjust colours and filters', onAdjust!),

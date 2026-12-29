@@ -516,6 +516,30 @@ void main() {
     }
     expect(find.text('Dot spacing'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    // The navigator opens from search; its lock stops the view moving.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of: find.byType(ToolSearch), matching: find.byType(TextField)), 'navig');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byTooltip('Lock the view'), findsOneWidget);
+    await tester.tap(find.byTooltip('Lock the view'));
+    await tester.pump();
+    expect(tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).viewLocked, isTrue);
+    await tester.tap(find.byTooltip('Close the navigator'));
+    await tester.pump();
+    expect(find.byTooltip('Unlock the view'), findsNothing);
+    expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });
 }
