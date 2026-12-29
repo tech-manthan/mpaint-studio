@@ -532,6 +532,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         ),
       );
     }
+    if (Platform.environment['MPAINT_SMOKE_GUIDE'] == 'ellipse') {
+      final c = _canvas!;
+      _setGuides(MPaintGuides.forCanvas(MPaintGuideKind.ellipse, Size(c.width.toDouble(), c.height.toDouble())));
+    }
     _poll = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
     _autosave = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_save()));
   }

@@ -1470,13 +1470,15 @@ class GuidesSheet extends StatelessWidget {
     (MPaintGuideKind.twoPoint, 'Two-point perspective', 'Two points on the horizon, for corners of buildings'),
     (MPaintGuideKind.threePoint, 'Three-point perspective', 'Looking up at or down on tall things'),
     (MPaintGuideKind.ruler, 'Ruler', 'A straight edge to draw along'),
+    (MPaintGuideKind.ellipse, 'Ellipse ruler', 'Round shapes, wheels and eyes, at any size and turn'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
     final g = guides;
-    final perspective = g.isPerspective || g.kind == MPaintGuideKind.ruler;
+    final ruler = g.kind == MPaintGuideKind.ruler || g.kind == MPaintGuideKind.ellipse;
+    final perspective = g.isPerspective || ruler;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1516,14 +1518,16 @@ class GuidesSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
                 tr(
-                  g.kind == MPaintGuideKind.ruler
+                  g.kind == MPaintGuideKind.ellipse
+                      ? 'Drag the dots to shape the ellipse, and the ring in the middle to move it.'
+                      : g.kind == MPaintGuideKind.ruler
                       ? 'Drag the blue dots on the drawing to place the ruler.'
                       : 'Drag the blue dots on the drawing to move the points.',
                 ),
                 style: TextStyle(fontSize: 13, color: c.text2),
               ),
             ),
-            if (g.kind != MPaintGuideKind.ruler)
+            if (!ruler)
               LabeledSlider(
                 label: tr('Horizon'),
                 value: g.left.dy,

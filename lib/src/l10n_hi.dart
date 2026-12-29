@@ -791,4 +791,8 @@ const hindiStrings = <String, String>{
       'ड्रॉइंग इतनी चटकीली है जितना छपाई नहीं दिखा सकती, और फीकी छपेगी।',
   'An estimate for a typical printer on white paper. For exact colours, ask your print shop for their colour profile.':
       'सफ़ेद कागज़ पर आम प्रिंटर का अनुमान। सही रंगों के लिए अपनी प्रिंट शॉप से उनकी कलर प्रोफ़ाइल माँगें।',
+  'Ellipse ruler': 'दीर्घवृत्त रूलर',
+  'Round shapes, wheels and eyes, at any size and turn': 'गोल आकार, पहिये और आँखें, किसी भी आकार और झुकाव में',
+  'Drag the dots to shape the ellipse, and the ring in the middle to move it.':
+      'दीर्घवृत्त का आकार बदलने के लिए बिंदु खींचें, और खिसकाने के लिए बीच का घेरा।',
 };
