@@ -19,6 +19,7 @@ import 'sheets.dart';
 import 'package:file_selector/file_selector.dart';
 
 import 'adjust_sheet.dart';
+import 'my_brushes.dart';
 import 'navigator_window.dart';
 import 'reference_window.dart';
 import 'search_sheet.dart';
@@ -81,9 +82,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     // Scatter brushes throw dots many radii away, so their dots stay small.
     BrushPreset.spray || BrushPreset.stipple || BrushPreset.splatter || BrushPreset.sparkle => 30,
     BrushPreset.grass || BrushPreset.leaves || BrushPreset.sponge => 60,
-    BrushPreset.charcoal || BrushPreset.chalk || BrushPreset.pastel => 120,
-    _ when _preset.category == BrushCategory.airbrush => 300,
-    _ => 200,
+    BrushPreset.charcoal || BrushPreset.chalk || BrushPreset.pastel => 400,
+    _ when _preset.category == BrushCategory.airbrush => 3000,
+    _ when _preset.category == BrushCategory.painting => 1500,
+    _ => 500,
   };
 
   Color _color = const Color(0xFF1D1D21);
@@ -795,6 +797,80 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _panel = Panel.none;
     });
     _applyBrush();
+  }
+
+  void _pickMine(MyBrush b) {
+    setState(() {
+      _brushes[b.preset] = b.settings;
+      _preset = b.preset;
+      _tool = Tool.brush;
+      _paintTool = Tool.brush;
+      _panel = Panel.none;
+    });
+    _applyBrush();
+  }
+
+  void _deleteMine(MyBrush b) {
+    _settings.myBrushes = [..._settings.myBrushes]..remove(b);
+    _toast(tr('Removed ${b.name}'));
+  }
+
+  /// Saves the brush in the settings panel as one of My brushes.
+  Future<void> _saveMine() async {
+    final p = _settingsPreset;
+    final controller = TextEditingController(text: tr('My ${presetName(p).toLowerCase()}'));
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Name this brush')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(tr('Save'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    final n = name?.trim() ?? '';
+    if (n.isEmpty || !mounted) return;
+    final b = MyBrush(n, p, _brushes[p] ?? BrushSettings.preset(p));
+    _settings.myBrushes = [..._settings.myBrushes.where((x) => x.name != n), b];
+    _toast(tr('Saved $n in My brushes'));
+  }
+
+  Future<void> _importBrushes() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(label: 'Brushes', extensions: ['mpbrush', 'json']),
+      ],
+    );
+    if (file == null) return;
+    final got = MyBrushFile.decode(await file.readAsString());
+    if (got == null || got.isEmpty) {
+      _toast(tr('That file has no MPaint Studio brushes'));
+      return;
+    }
+    final names = got.map((b) => b.name).toSet();
+    _settings.myBrushes = [..._settings.myBrushes.where((b) => !names.contains(b.name)), ...got];
+    _toast(tr('Added ${got.length} brushes'));
+  }
+
+  Future<void> _exportBrushes() async {
+    final store = _store;
+    if (store == null || _settings.myBrushes.isEmpty) return;
+    await store.exports.create(recursive: true);
+    final f = File('${store.exports.path}/My brushes.mpbrush');
+    await f.writeAsString(MyBrushFile.encode(_settings.myBrushes));
+    try {
+      await SharePlus.instance.share(ShareParams(files: [XFile(f.path)]));
+    } on Object {
+      _toast(tr('Saved to ${f.path}'));
+    }
   }
 
   void _setBrush(BrushSettings b, [BrushPreset? p]) {
@@ -1591,6 +1667,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         _openPanel(Panel.brushSettings);
       }, words: const ['size', 'opacity', 'pressure', 'jitter', 'grain']),
       StudioCommand('All brushes', brushes, () => _openPanel(Panel.brushes)),
+      for (final b in _settings.myBrushes)
+        StudioCommand(b.name, 'My brushes', () => _pickMine(b), words: const ['brush']),
+      StudioCommand('Import brushes', brushes, () => unawaited(_importBrushes()), words: const ['mpbrush']),
+      if (_settings.myBrushes.isNotEmpty)
+        StudioCommand('Export my brushes', brushes, () => unawaited(_exportBrushes()), words: const ['share']),
       for (final p in BrushPreset.values)
         StudioCommand(presetName(p), brushes, () => _pickPreset(p), words: const ['brush']),
       StudioCommand('New layer', layer, _addLayer, keys: 'Ctrl+Shift+N'),
@@ -2166,6 +2247,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       Panel.brushes => BrushesSheet(
         preset: _preset,
         onPick: _pickPreset,
+        mine: _settings.myBrushes,
+        onPickMine: _pickMine,
+        onDeleteMine: _deleteMine,
+        onImport: () => unawaited(_importBrushes()),
+        onExport: () => unawaited(_exportBrushes()),
         onSettings: (p) => setState(() {
           _settingsPreset = p;
           _panel = Panel.brushSettings;
@@ -2178,6 +2264,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         maxSize: _maxSize,
         onChanged: (b) => _setBrush(b, _settingsPreset),
         advanced: _settings.showAdvanced,
+        onSave: () => unawaited(_saveMine()),
         onBack: () => setState(() => _panel = Panel.brushes),
         onClose: _closeAll,
       ),
@@ -2496,6 +2583,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               preset: _preset,
               compact: true,
               onPick: _pickPreset,
+              mine: _settings.myBrushes,
+              onPickMine: _pickMine,
+              onDeleteMine: _deleteMine,
+              onImport: () => unawaited(_importBrushes()),
+              onExport: () => unawaited(_exportBrushes()),
               onSettings: (p) => setState(() {
                 _settingsPreset = p;
                 _panel = Panel.brushSettings;
@@ -2588,6 +2680,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         maxSize: _maxSize,
         onChanged: (b) => _setBrush(b, _settingsPreset),
         advanced: _settings.showAdvanced,
+        onSave: () => unawaited(_saveMine()),
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),

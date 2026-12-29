@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'l10n.dart';
+import 'my_brushes.dart';
 
 /// The person's choices, kept in a small file in the app's own folder.
 class AppSettings extends ChangeNotifier {
@@ -30,6 +31,7 @@ class AppSettings extends ChangeNotifier {
   bool _showTips;
   final Set<String> _tipsSeen = {};
   List<Color> _myPalette = const [];
+  List<MyBrush> _myBrushes = const [];
   String _myPaletteName = '';
 
   ThemeMode get theme => _theme;
@@ -65,6 +67,10 @@ class AppSettings extends ChangeNotifier {
     _myPaletteName = name;
     _myPalette = List.unmodifiable(colors.take(256));
   });
+
+  /// Brushes the person saved or imported.
+  List<MyBrush> get myBrushes => _myBrushes;
+  set myBrushes(List<MyBrush> v) => _set(() => _myBrushes = List.unmodifiable(v.take(200)));
 
   /// Whether the tip called [id] has been shown.
   bool tipSeen(String id) => _tipsSeen.contains(id);
@@ -129,6 +135,8 @@ class AppSettings extends ChangeNotifier {
     if (seen is List) _tipsSeen.addAll(seen.whereType<String>());
     final pal = j['myPalette'];
     if (pal is List) _myPalette = List.unmodifiable([for (final v in pal.whereType<int>().take(256)) Color(v)]);
+    final mb = j['myBrushes'];
+    if (mb is List) _myBrushes = List.unmodifiable([for (final b in mb.take(200)) ?MyBrush.fromJson(b)]);
     final pn = j['myPaletteName'];
     if (pn is String) _myPaletteName = pn;
   }
@@ -153,6 +161,7 @@ class AppSettings extends ChangeNotifier {
     'tipsSeen': _tipsSeen.toList()..sort(),
     'myPalette': [for (final c in _myPalette) c.toARGB32()],
     'myPaletteName': _myPaletteName,
+    'myBrushes': [for (final b in _myBrushes) b.toJson()],
   };
 
   void _set(void Function() change) {

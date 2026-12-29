@@ -149,6 +149,8 @@ void main() {
             await tester.pump();
             expect(find.text('Scatter'), findsOneWidget);
             expect(tester.takeException(), isNull, reason: 'random tab');
+            await tester.ensureVisible(find.byTooltip('Close').first);
+            await tester.pump();
             await tester.tap(find.byTooltip('Close').first);
             await tester.pump();
             // Lasso and move modes swap the dock for their bars.

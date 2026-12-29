@@ -147,12 +147,18 @@ class ColorSheet extends StatelessWidget {
             if (onImportPalette != null)
               TextButton(
                 onPressed: onImportPalette,
-                child: Text(tr('Import'), style: TextStyle(color: c.text, fontWeight: FontWeight.w600)),
+                child: Text(
+                  tr('Import'),
+                  style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
+                ),
               ),
             if (onExportPalette != null)
               TextButton(
                 onPressed: onExportPalette,
-                child: Text(tr('Export'), style: TextStyle(color: c.text, fontWeight: FontWeight.w600)),
+                child: Text(
+                  tr('Export'),
+                  style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
+                ),
               ),
           ],
         ),

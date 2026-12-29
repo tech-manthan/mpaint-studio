@@ -7,9 +7,10 @@ import 'toolbars.dart';
 import 'gallery_page.dart';
 import 'ui.dart';
 import 'l10n.dart';
+import 'my_brushes.dart';
 
 /// The four brushes, each with a stroke preview and a settings button.
-class BrushesSheet extends StatelessWidget {
+class BrushesSheet extends StatefulWidget {
   const BrushesSheet({
     super.key,
     required this.preset,
@@ -17,6 +18,11 @@ class BrushesSheet extends StatelessWidget {
     required this.onSettings,
     this.onClose,
     this.compact = false,
+    this.mine = const [],
+    this.onPickMine,
+    this.onDeleteMine,
+    this.onImport,
+    this.onExport,
   });
   final BrushPreset preset;
   final ValueChanged<BrushPreset> onPick, onSettings;
@@ -24,6 +30,35 @@ class BrushesSheet extends StatelessWidget {
 
   /// One short row per brush with its icon, for the laptop's side dock.
   final bool compact;
+
+  /// The person's own brushes, shown first.
+  final List<MyBrush> mine;
+  final ValueChanged<MyBrush>? onPickMine, onDeleteMine;
+  final VoidCallback? onImport, onExport;
+
+  @override
+  State<BrushesSheet> createState() => _BrushesSheetState();
+}
+
+class _BrushesSheetState extends State<BrushesSheet> {
+  final _query = TextEditingController();
+
+  BrushPreset get preset => widget.preset;
+  ValueChanged<BrushPreset> get onPick => widget.onPick;
+  ValueChanged<BrushPreset> get onSettings => widget.onSettings;
+  bool get compact => widget.compact;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  bool _matches(String name, String extra) {
+    final q = _query.text.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return '${tr(name)} $name $extra'.toLowerCase().contains(q);
+  }
 
   Widget _row(BuildContext context, BrushPreset p) {
     final c = StudioColors.of(context);
@@ -118,13 +153,20 @@ class BrushesSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
+    final mine = widget.mine.where((b) => _matches(b.name, presetName(b.preset))).toList();
+    final shown = {
+      for (final cat in BrushCategory.values)
+        cat: BrushPreset.values
+            .where((p) => p.category == cat && _matches(presetName(p), '${cat.label} ${presetDescriptions[p.name]}'))
+            .toList(),
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHead(
           tr('Brushes'),
-          onClose: onClose,
+          onClose: widget.onClose,
           trailing: [
             if (compact)
               ToolButton(
@@ -134,23 +176,88 @@ class BrushesSheet extends StatelessWidget {
               ),
           ],
         ),
-        for (final cat in BrushCategory.values) ...[
+        SizedBox(
+          height: 44,
+          child: TextField(
+            controller: _query,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: tr('Find a brush'),
+              isDense: true,
+              prefixIcon: Padding(
+                padding: const EdgeInsets.all(12),
+                child: StudioIcon('search', size: 18, color: c.text2),
+              ),
+              filled: true,
+              fillColor: c.raise,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (mine.isNotEmpty) ...[
           Padding(
-            padding: EdgeInsets.only(top: compact ? 4 : 6, bottom: 6, left: 2),
+            padding: const EdgeInsets.only(top: 6, bottom: 6, left: 2),
             child: Text(
-              tr(cat.label.toUpperCase()),
+              tr('MY BRUSHES'),
               style: TextStyle(fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: c.text2),
             ),
           ),
-          if (compact)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [for (final p in BrushPreset.values.where((p) => p.category == cat)) _chip(context, p)],
-            )
-          else
-            for (final p in BrushPreset.values.where((p) => p.category == cat)) _row(context, p),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final b in mine)
+                InputChip(
+                  avatar: StudioIcon(presetIcon(b.preset), size: 16),
+                  label: Text(b.name),
+                  onPressed: () => widget.onPickMine?.call(b),
+                  onDeleted: widget.onDeleteMine == null ? null : () => widget.onDeleteMine!(b),
+                  deleteButtonTooltipMessage: tr('Remove ${b.name}'),
+                ),
+            ],
+          ),
         ],
+        for (final cat in BrushCategory.values)
+          if (shown[cat]!.isNotEmpty) ...[
+            Padding(
+              padding: EdgeInsets.only(top: compact ? 4 : 6, bottom: 6, left: 2),
+              child: Text(
+                tr(cat.label.toUpperCase()),
+                style: TextStyle(fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w600, color: c.text2),
+              ),
+            ),
+            if (compact)
+              Wrap(spacing: 6, runSpacing: 6, children: [for (final p in shown[cat]!) _chip(context, p)])
+            else
+              for (final p in shown[cat]!) _row(context, p),
+          ],
+        if (mine.isEmpty && shown.values.every((l) => l.isEmpty))
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(tr('No brush by that name'), style: TextStyle(color: c.text2)),
+          ),
+        if (widget.onImport != null || widget.onExport != null)
+          Row(
+            children: [
+              if (widget.onImport != null)
+                TextButton(
+                  onPressed: widget.onImport,
+                  child: Text(
+                    tr('Import brushes'),
+                    style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (widget.onExport != null && widget.mine.isNotEmpty)
+                TextButton(
+                  onPressed: widget.onExport,
+                  child: Text(
+                    tr('Export my brushes'),
+                    style: TextStyle(color: c.text, fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
@@ -174,9 +281,13 @@ class BrushSettingsSheet extends StatefulWidget {
     this.onBack,
     this.onClose,
     this.advanced = false,
+    this.onSave,
   });
   final BrushPreset preset;
   final BrushSettings brush;
+
+  /// Saves these settings as one of My brushes.
+  final VoidCallback? onSave;
   final double maxSize;
 
   /// Open with every setting showing, not just the main ones.
@@ -321,6 +432,19 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
             text: pct(b.flowMin),
             onChanged: (v) => set(b.copyWith(flowMin: v)),
           ),
+        const Divider(),
+        LabeledSlider(
+          label: tr('Speed thins the line'),
+          value: b.speedSize,
+          text: pct(b.speedSize),
+          onChanged: (v) => set(b.copyWith(speedSize: v)),
+        ),
+        LabeledSlider(
+          label: tr('Speed lightens the line'),
+          value: b.speedFlow,
+          text: pct(b.speedFlow),
+          onChanged: (v) => set(b.copyWith(speedFlow: v)),
+        ),
       ],
       [
         LabeledSlider(
@@ -362,6 +486,18 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           text: pct(b.lightnessJitter),
           onChanged: (v) => set(b.copyWith(lightnessJitter: v)),
         ),
+        LabeledSlider(
+          label: tr('Hue changes'),
+          value: b.hueJitter,
+          text: pct(b.hueJitter),
+          onChanged: (v) => set(b.copyWith(hueJitter: v)),
+        ),
+        LabeledSlider(
+          label: tr('Strength changes'),
+          value: b.saturationJitter,
+          text: pct(b.saturationJitter),
+          onChanged: (v) => set(b.copyWith(saturationJitter: v)),
+        ),
       ],
     ];
     final c = StudioColors.of(context);
@@ -391,6 +527,10 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
           ),
           const SizedBox(height: 8),
           ...tabs[_tab],
+          if (widget.onSave != null) ...[
+            const SizedBox(height: 6),
+            StudioButton('Save as my brush', kind: StudioButtonKind.soft, onPressed: widget.onSave),
+          ],
         ] else ...[
           // The main settings; the rest are one tap away.
           tabs[0][0],
