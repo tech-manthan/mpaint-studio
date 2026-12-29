@@ -7,19 +7,38 @@ Flutter on the [MPaint](https://github.com/tech-manthan/mpaint) engine
 > MPaint Studio and MPaint are separate projects from MyPaint and are not
 > affiliated with it.
 
-**Status: early test build.** A canvas with pencil, ink, airbrush and
-charcoal (with paper grain), pen pressure and tilt, eraser, smudge, fill, a
-colour picker with touch-and-hold colour picking, lasso selection, moving,
-turning, resizing and flipping a layer or selection, undo and redo, layers
-with blend modes, and two-finger zoom and rotate. New drawings come in four
-sizes and four paper colours. Drawings save by themselves and can be shared
-as PNG, JPEG, OpenRaster (`.ora`, which Krita and MyPaint open with
-layers) or Photoshop (`.psd`, with layers). The look is "Paper and ink", in light and dark, with layouts for
-phones, phones on their side, tablets and computers (a menu bar, keyboard
-shortcuts, and brush, colour and layers always open on the side), and a
-left-hand setting. It builds for Android, iPhone and iPad, and Mac (see
-[docs/TESTING.md](docs/TESTING.md)); Windows and Linux come later. It has not
-yet been tested on a real phone or tablet, only on an Android emulator.
+**Status: feature-complete test build, not yet tried on a real phone or
+tablet** (only an Android emulator so far).
+
+What's in it, simple options first and everything else one tap away under
+More (or always open, with a switch in Settings):
+
+- **Drawing:** 40 brushes in groups, brush search and your own brushes,
+  pen pressure with a curve you can tune, smudge, clone, fill, eraser,
+  stroke prediction, symmetry, QuickShape, liquify.
+- **Guides:** grid, isometric, 1, 2 and 3-point perspective, ruler and
+  ellipse ruler, all with snapping; tile mode for seamless patterns.
+- **Layers:** blend modes, groups, masks, clipping, alpha lock, layer comps
+  (saved sets of which layers show), lasso selection, move, turn, flip.
+- **Colour:** wheel, RGB/HSB/Lab/CMYK, colour names, harmonies, palettes
+  in and out, colour-blind and greyscale preview, print preview.
+- **Looks:** hue, levels, curves, colour balance, gradient map, blurs,
+  sharpen, noise, pixelate, halftone, glitch, glow, posterize, patterns,
+  watercolour edges, thick paint.
+- **Comics and lettering:** panel layouts, speech, thought and shout
+  balloons, Devanagari and ruled writing lines, rangoli and kolam starts,
+  a pose figure to draw over.
+- **Animation:** frames, onion skin, in-between frames, GIF, MP4, APNG,
+  PNG frames, flipbook PDF; timelapse of every drawing.
+- **Files:** autosave, version history, a history slider, Recently
+  deleted; PNG, JPEG, TIFF, PDF, OpenRaster and Photoshop (with layers, and
+  PSD opening); export every drawing at once.
+- **Friendly:** find any tool or setting by typing, first-use tips, Hindi
+  and English, light and dark, left-hand layout, large-text and
+  screen-reader support, buttons to zoom and turn with one finger.
+
+It builds for Android, iPhone and iPad, Mac, Windows and Linux (see
+[docs/TESTING.md](docs/TESTING.md)).
 
 Fonts: [Inter](https://github.com/rsms/inter) and
 [Space Grotesk](https://github.com/floriankarsten/space-grotesk), both under
