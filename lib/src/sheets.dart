@@ -1332,9 +1332,10 @@ class MoreMenu extends StatelessWidget {
     this.wrapOn = false,
     this.onCheck,
     this.checkOn = false,
+    this.onComic,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn, wrapOn, checkOn;
-  final VoidCallback? onSearch, onNavigator, onClone, onWrap, onCheck;
+  final VoidCallback? onSearch, onNavigator, onClone, onWrap, onCheck, onComic;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
   final VoidCallback? onSymmetry,
       onTimelapse,
@@ -1428,7 +1429,8 @@ class MoreMenu extends StatelessWidget {
               if (onCheck != null) row('eye', checkOn ? 'Check the colours (on)' : 'Check the colours', onCheck!),
               if (onReference != null) row('reference', 'Reference', onReference!),
               if (onNavigator != null) row('navigator', 'Navigator', onNavigator!),
-              if (onText != null) row('text', 'Add text', onText!),
+              if (onText != null) row('text', 'Add text or a balloon', onText!),
+              if (onComic != null) row('comic', 'Comic page', onComic!),
               if (onPicture != null) row('image', 'Import a picture', onPicture!),
               if (onAdjust != null) row('adjust', 'Adjust colours and filters', onAdjust!),
               if (onSymmetry != null) row('flip', symmetryOn ? 'Symmetry (on)' : 'Symmetry', onSymmetry!),

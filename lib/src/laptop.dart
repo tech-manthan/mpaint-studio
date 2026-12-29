@@ -65,6 +65,7 @@ class LaptopMenuActions {
     this.onWrap,
     this.wrapOn = false,
     this.onCheck,
+    this.onComic,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -94,6 +95,9 @@ class LaptopMenuActions {
 
   /// Greyscale and colour-blind views.
   final VoidCallback? onCheck;
+
+  /// Comic page panels.
+  final VoidCallback? onComic;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -163,6 +167,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Duplicate layer', a.onDuplicateLayer, shortcut: cmd(LogicalKeyboardKey.keyJ)),
                   item('Delete layer', a.onDeleteLayer),
                   item('Add text…', a.onText, shortcut: const SingleActivator(LogicalKeyboardKey.keyT)),
+                  item('Comic page…', a.onComic),
                   const Divider(),
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                   item('Liquify', a.onLiquify, shortcut: cmd(LogicalKeyboardKey.keyX, shift: true)),

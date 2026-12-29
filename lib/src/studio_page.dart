@@ -29,6 +29,7 @@ import 'theme.dart';
 import 'tips.dart';
 import 'view_check.dart';
 import 'layer_comps.dart';
+import 'comic_page.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -36,7 +37,7 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text, check, comps }
+enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text, check, comps, comic }
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -1587,6 +1588,36 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _startTransform();
   }
 
+  /// Puts comic panel borders on a new layer at the top, filling the
+  /// margin and gaps with the paper colour.
+  Future<void> _addPanels(PanelLayout layout, double margin, double gutter, double line) async {
+    final c = _canvas;
+    if (c == null) return;
+    final px = await renderPanels(
+      layout,
+      Size(c.width.toDouble(), c.height.toDouble()),
+      margin: margin,
+      gutter: gutter,
+      line: line,
+      ink: const Color(0xFF111111),
+      paper: c.background.withValues(alpha: 1),
+    );
+    if (px == null || !mounted || !identical(_canvas, c)) return;
+    if (_tool == Tool.move) _endTransform(apply: true);
+    final id = c.addLayer(index: _layers.length);
+    c.renameLayer(id, tr('Panels'));
+    c.pasteRgba(px.rgba, px.width, px.height, layer: id);
+    // Drawing goes on a layer under the panels.
+    final under = c.addLayer(index: _layers.length);
+    c.renameLayer(under, tr('Art'));
+    setState(() {
+      _layer = under;
+      _panel = Panel.none;
+    });
+    _refreshLayers();
+    _tipFor('comic');
+  }
+
   Future<void> _addText(TextSpec spec) async {
     final c = _canvas;
     if (c == null) return;
@@ -1836,6 +1867,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       StudioCommand('Duplicate layer', layer, _duplicateLayer, words: const ['copy'], keys: 'Ctrl+J'),
       if (_layers.length > 1 && _layer != null) StudioCommand('Delete layer', layer, _deleteLayer),
       StudioCommand('Add text', layer, () => _openPanel(Panel.text), words: const ['type', 'font', 'words'], keys: 'T'),
+      StudioCommand(
+        'Comic page',
+        layer,
+        () => _openPanel(Panel.comic),
+        words: const ['panels', 'manga', 'strip', 'frames', 'storyboard', 'gutter'],
+      ),
       StudioCommand(
         'Speech balloon',
         layer,
@@ -2586,6 +2623,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onDelete: _deleteComp,
         onClose: _closeAll,
       ),
+      Panel.comic => ComicPageSheet(
+        page: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onAdd: (l, m, g, w) => unawaited(_addPanels(l, m, g, w)),
+        onClose: _closeAll,
+      ),
     };
     if (panelBody != null) {
       final scroll = SingleChildScrollView(child: panelBody);
@@ -2703,6 +2745,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onWrap: () => _setWrap(!_wrap),
               wrapOn: _wrap,
               onCheck: () => _openPanel(Panel.check),
+              onComic: () => _openPanel(Panel.comic),
               checkOn: _check != ViewCheck.none,
               onSearch: () => unawaited(_openSearch()),
               onPenOnly: (v) => _settings.penOnly = v,
@@ -2797,6 +2840,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onWrap: _setWrap,
       wrapOn: _wrap,
       onCheck: () => _openPanel(Panel.check),
+      onComic: () => _openPanel(Panel.comic),
       onSearch: () => unawaited(_openSearch()),
       onWand: () {
         _pickTool(Tool.select);
@@ -2992,6 +3036,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onUpdate: _updateComp,
         onRename: (i) => unawaited(_renameComp(i)),
         onDelete: _deleteComp,
+        onClose: _closeAll,
+      ),
+      Panel.comic => ComicPageSheet(
+        page: Size(canvas.width.toDouble(), canvas.height.toDouble()),
+        onAdd: (l, m, g, w) => unawaited(_addPanels(l, m, g, w)),
         onClose: _closeAll,
       ),
       _ => null,

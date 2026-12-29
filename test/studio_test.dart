@@ -642,6 +642,24 @@ void main() {
     tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
     await tester.tap(find.byTooltip('Close').first);
     await tester.pump();
+    // A comic page adds panels on top and an art layer under them.
+    final layersBefore = mc.layers.length;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of: find.byType(ToolSearch), matching: find.byType(TextField)), 'manga');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+    expect(find.text('Add the panels'), findsOneWidget);
+    await tester.tap(find.byTooltip('Six'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Add the panels'));
+    await tester.tap(find.text('Add the panels'));
+    await waitFor(() => mc.layers.length == layersBefore + 2);
+    expect(mc.layers.last.name, 'Panels');
+    expect(mc.layers[mc.layers.length - 2].name, 'Art');
     // C picks the clone tool: the first tap sets where to copy from, and
     // strokes after it copy from there.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);

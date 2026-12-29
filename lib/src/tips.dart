@@ -16,5 +16,7 @@ const Map<String, String> firstUseTips = {
   'clone': 'Tap the spot to copy from, then paint somewhere else. Pick a new spot with the target button.',
   'wrap': 'What leaves one edge comes back in at the other, so the drawing repeats without seams.',
   'comps': 'Tap a comp to show its layers again. The tick saves the layers as they are now into it.',
+  'comic':
+      'Draw on the Art layer under the panels. The gaps and margin stay clean, and you can move the borders like any layer.',
   'search': 'Type part of a tool or setting name, like blur or grid, and pick it from the list.',
 };
