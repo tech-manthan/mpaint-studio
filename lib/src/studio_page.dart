@@ -335,6 +335,19 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     } else {
       _useCanvas(_newCanvas(const NewDrawingSpec(2048, 2048, StudioColors.paper)), _store?.newDrawing());
     }
+    // For automated checks: MPAINT_SMOKE_GUIDE=ruler starts with a ruler
+    // laid diagonally across the drawing, so it can be drawn along.
+    if (Platform.environment['MPAINT_SMOKE_GUIDE'] == 'ruler') {
+      final c = _canvas!;
+      _setGuides(
+        MPaintGuides(
+          MPaintGuideKind.ruler,
+          left: Offset(c.width * 0.2, c.height * 0.25),
+          right: Offset(c.width * 0.8, c.height * 0.65),
+          assist: true,
+        ),
+      );
+    }
     _poll = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
     _autosave = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_save()));
   }
