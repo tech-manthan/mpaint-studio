@@ -14,25 +14,31 @@ What's in it, simple options first and everything else one tap away under
 More (or always open, with a switch in Settings):
 
 - **Drawing:** 40 brushes in groups, brush search and your own brushes,
-  pen pressure with a curve you can tune, smudge, clone, fill, eraser,
-  stroke prediction, symmetry, QuickShape, liquify.
+  pen pressure with a curve you can tune, smudge, clone, fill that closes
+  small gaps in line art, eraser, stroke prediction, symmetry, QuickShape,
+  liquify, and real wet watercolour that flows and dries with dark edges.
+- **Editable lines:** stroke layers keep every line, so you can pick one
+  later and move, bend, recolour, thicken, smooth or delete it.
 - **Guides:** grid, isometric, 1, 2 and 3-point perspective, ruler and
   ellipse ruler, all with snapping; tile mode for seamless patterns.
 - **Layers:** blend modes, groups, masks, clipping, alpha lock, layer comps
-  (saved sets of which layers show), lasso selection, move, turn, flip.
+  (saved sets of which layers show), lasso, magic wand and same-colour
+  selection, move, turn, flip; a mirrored view to check the drawing.
 - **Colour:** wheel, RGB/HSB/Lab/CMYK, colour names, harmonies, palettes
-  in and out, colour-blind and greyscale preview, print preview.
+  in and out or made from a photo or the drawing, colour-blind and greyscale
+  preview, print preview.
 - **Looks:** hue, levels, colour balance, gradient map, blurs,
   sharpen, noise, pixelate, halftone, glitch, glow, posterize, patterns,
   watercolour edges, thick paint.
 - **Comics and lettering:** panel layouts, speech, thought and shout
   balloons, Devanagari and ruled writing lines, rangoli and kolam starts,
   a pose figure to draw over.
-- **Animation:** frames, onion skin, in-between frames, GIF, MP4, APNG,
-  PNG frames, flipbook PDF; timelapse of every drawing.
+- **Animation:** frames, onion skin, in-between frames, a sound track with
+  its wave, GIF, MP4 with sound, APNG, PNG frames, flipbook PDF; timelapse
+  of every drawing.
 - **Files:** autosave, version history, a history slider, Recently
   deleted; PNG, JPEG, TIFF, PDF, OpenRaster and Photoshop (with layers, and
-  PSD opening); export every drawing at once.
+  PSD opening); each layer as its own PNG; export every drawing at once.
 - **Friendly:** find any tool or setting by typing, first-use tips, Hindi
   and English, light and dark, left-hand layout, large-text and
   screen-reader support, buttons to zoom and turn with one finger.
