@@ -40,9 +40,13 @@ class AdjustSheet extends StatefulWidget {
     required this.onApply,
     required this.onCancel,
     this.onClose,
+    this.initial,
   });
 
   final String layerName;
+
+  /// The adjustment to open straight away, if any.
+  final Adjustment? initial;
 
   /// The colour in use, offered by the gradient map.
   final Color color;
@@ -112,6 +116,13 @@ class _AdjustSheetState extends State<AdjustSheet> {
     ),
     Adjustment.invert => MPaintFilter.invert,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    final a = widget.initial;
+    if (a != null) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _openAdjustment(a) : null);
+  }
 
   void _preview() {
     final a = _open;

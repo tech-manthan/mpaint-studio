@@ -1,0 +1,17 @@
+/// A short tip shown the first time each tool or panel is used, keyed by
+/// the tool's or panel's name.
+const Map<String, String> firstUseTips = {
+  'smudge': 'Drag over paint to blend it. The brush you pick sets the smudge tip.',
+  'eraser': 'The eraser uses the tip of the brush you pick, so a soft brush erases softly.',
+  'fill': 'Tap an area to fill it. Choose a gradient in the bar at the top to drag one instead.',
+  'select': 'Draw around a part to select it. Painting and filters then stay inside it.',
+  'move': 'Drag to move the layer, pinch or use the corners to turn and resize it, then tap Done.',
+  'symmetry': 'Pick a mirror and draw on one side: the other side follows.',
+  'guides': 'Turn on Snap to keep lines along the guide. Drag the round handles on the drawing to move it.',
+  'adjust': 'Each change shows on the drawing when you let go of a slider. Apply keeps it, Cancel takes it away.',
+  'text': 'Type, pick a font and size, then drag the text into place before you add it.',
+  'layers': 'Tap a layer to paint on it. The menu on a layer has masks, groups and more.',
+  'liquify': 'Drag to push the drawing. Twirl, pinch and expand work while you hold still.',
+  'animation': 'Each layer is one frame. The faint red and green show the frames before and after.',
+  'search': 'Type part of a tool or setting name, like blur or grid, and pick it from the list.',
+};

@@ -8,10 +8,11 @@ import 'l10n.dart';
 
 /// The person's choices, kept in a small file in the app's own folder.
 class AppSettings extends ChangeNotifier {
-  AppSettings._(this._file);
+  AppSettings._(this._file) : _showTips = true;
 
   /// Settings that are not saved, for tests and when the folder can't be used.
-  AppSettings.memory() : _file = null;
+  /// Tips are off here unless [tips] is set, so tests see the bare screens.
+  AppSettings.memory({bool tips = false}) : _file = null, _showTips = tips;
 
   final File? _file;
 
@@ -25,6 +26,9 @@ class AppSettings extends ChangeNotifier {
   bool _timelapse = true;
   AppLanguage _language = AppLanguage.system;
   bool _onboarded = false;
+  bool _showAdvanced = false;
+  bool _showTips;
+  final Set<String> _tipsSeen = {};
 
   ThemeMode get theme => _theme;
   bool get leftHanded => _leftHanded;
@@ -46,6 +50,15 @@ class AppSettings extends ChangeNotifier {
   AppLanguage get language => _language;
   bool get onboarded => _onboarded;
 
+  /// Show every setting straight away, not only the main ones.
+  bool get showAdvanced => _showAdvanced;
+
+  /// A short tip the first time each tool is used.
+  bool get showTips => _showTips;
+
+  /// Whether the tip called [id] has been shown.
+  bool tipSeen(String id) => _tipsSeen.contains(id);
+
   set theme(ThemeMode v) => _set(() => _theme = v);
   set leftHanded(bool v) => _set(() => _leftHanded = v);
   set penOnly(bool v) => _set(() => _penOnly = v);
@@ -59,6 +72,17 @@ class AppSettings extends ChangeNotifier {
     L10n.use(v);
   });
   set onboarded(bool v) => _set(() => _onboarded = v);
+  set showAdvanced(bool v) => _set(() => _showAdvanced = v);
+  set showTips(bool v) => _set(() => _showTips = v);
+  void markTip(String id) {
+    if (_tipsSeen.add(id)) _set(() {});
+  }
+
+  /// Shows every tip again, once each.
+  void resetTips() => _set(() {
+    _tipsSeen.clear();
+    _showTips = true;
+  });
 
   static Future<AppSettings> load() async {
     final dir = await getApplicationSupportDirectory();
@@ -89,6 +113,10 @@ class AppSettings extends ChangeNotifier {
     _language = AppLanguage.values.where((l) => l.name == j['language']).firstOrNull ?? AppLanguage.system;
     L10n.use(_language);
     _onboarded = j['onboarded'] == true;
+    _showAdvanced = j['showAdvanced'] == true;
+    _showTips = j['showTips'] != false;
+    final seen = j['tipsSeen'];
+    if (seen is List) _tipsSeen.addAll(seen.whereType<String>());
   }
 
   Map<String, Object> toJson() => {
@@ -106,6 +134,9 @@ class AppSettings extends ChangeNotifier {
     'timelapse': _timelapse,
     'language': _language.name,
     'onboarded': _onboarded,
+    'showAdvanced': _showAdvanced,
+    'showTips': _showTips,
+    'tipsSeen': _tipsSeen.toList()..sort(),
   };
 
   void _set(void Function() change) {

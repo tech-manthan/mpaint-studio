@@ -534,4 +534,54 @@ const hindiStrings = <String, String>{
   'Join the group next to it': 'पास वाले समूह में जोड़ें',
   'Put in a new group': 'नए समूह में रखें',
   'Take out of the group': 'समूह से बाहर निकालें',
+  'Setting: on': 'सेटिंग: चालू',
+  'Setting: off': 'सेटिंग: बंद',
+  'A short tip the first time you use each tool': 'हर टूल पहली बार इस्तेमाल करने पर एक छोटा सुझाव',
+  'All brushes': 'सभी ब्रश',
+  'Brush': 'ब्रश',
+  'Brush settings': 'ब्रश सेटिंग',
+  'Colours': 'रंग',
+  'Drag over paint to blend it. The brush you pick sets the smudge tip.':
+      'रंग पर खींचकर उसे मिलाएँ। चुना हुआ ब्रश स्मज की नोक तय करता है।',
+  'Drag to move the layer, pinch or use the corners to turn and resize it, then tap Done.':
+      'लेयर हिलाने के लिए खींचें, घुमाने और आकार बदलने के लिए चुटकी लें या कोने खींचें, फिर हो गया दबाएँ।',
+  'Drag to push the drawing. Twirl, pinch and expand work while you hold still.':
+      'ड्रॉइंग को धकेलने के लिए खींचें। घुमाना, सिकोड़ना और फैलाना रुककर दबाए रखने पर चलते हैं।',
+  'Draw around a part to select it. Painting and filters then stay inside it.':
+      'किसी हिस्से के चारों ओर बनाकर उसे चुनें। फिर रंग और फ़िल्टर उसी के अंदर रहते हैं।',
+  'Each change shows on the drawing when you let go of a slider. Apply keeps it, Cancel takes it away.':
+      'स्लाइडर छोड़ते ही बदलाव ड्रॉइंग पर दिखता है। लागू करें उसे रखता है, रद्द करें हटा देता है।',
+  'Each layer is one frame. The faint red and green show the frames before and after.':
+      'हर लेयर एक फ़्रेम है। हल्का लाल और हरा पिछला और अगला फ़्रेम दिखाते हैं।',
+  'Find a tool or setting': 'टूल या सेटिंग खोजें',
+  'Find a tool or setting…': 'टूल या सेटिंग खोजें…',
+  'Find a tool, brush or setting': 'टूल, ब्रश या सेटिंग खोजें',
+  'Got it': 'समझ गया',
+  'Gradient': 'ग्रेडिएंट',
+  'Left-handed': 'बाएँ हाथ से',
+  'More settings': 'और सेटिंग',
+  'Move, turn and resize': 'हिलाएँ, घुमाएँ और आकार बदलें',
+  'Nothing by that name. Try another word, like blur, grid or layer.':
+      'इस नाम का कुछ नहीं मिला। कोई और शब्द आज़माएँ, जैसे धुंधला, ग्रिड या लेयर।',
+  'Open brush and tool settings in full, not just the main ones': 'ब्रश और टूल की सारी सेटिंग खोलें, सिर्फ़ मुख्य नहीं',
+  'Pick a mirror and draw on one side: the other side follows.':
+      'एक दर्पण चुनें और एक तरफ़ बनाएँ: दूसरी तरफ़ अपने आप बनेगा।',
+  'Round gradient': 'गोल ग्रेडिएंट',
+  'Show all tips again': 'सारे सुझाव फिर से दिखाएँ',
+  'Show every setting': 'हर सेटिंग दिखाएँ',
+  'Tap a layer to paint on it. The menu on a layer has masks, groups and more.':
+      'जिस लेयर पर बनाना है उसे दबाएँ। लेयर के मेन्यू में मास्क, समूह और बहुत कुछ है।',
+  'Tap an area to fill it. Choose a gradient in the bar at the top to drag one instead.':
+      'किसी हिस्से को भरने के लिए दबाएँ। ऊपर की पट्टी में ग्रेडिएंट चुनकर खींच भी सकते हैं।',
+  'The eraser uses the tip of the brush you pick, so a soft brush erases softly.':
+      'रबर चुने हुए ब्रश की नोक लेता है, इसलिए नरम ब्रश हल्का मिटाता है।',
+  'Tips for new tools': 'नए टूल के सुझाव',
+  'Tools': 'टूल',
+  'Turn on Snap to keep lines along the guide. Drag the round handles on the drawing to move it.':
+      'रेखाएँ गाइड के साथ रखने के लिए स्नैप चालू करें। गाइड हिलाने के लिए ड्रॉइंग पर गोल हैंडल खींचें।',
+  'Type part of a tool or setting name, like blur or grid, and pick it from the list.':
+      'टूल या सेटिंग का नाम लिखें, जैसे धुंधला या ग्रिड, और सूची से चुनें।',
+  'Type, pick a font and size, then drag the text into place before you add it.':
+      'लिखें, फ़ॉन्ट और आकार चुनें, फिर जोड़ने से पहले लिखावट को जगह पर खींचें।',
+  'Setting': 'सेटिंग',
 };

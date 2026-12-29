@@ -19,8 +19,10 @@ import 'package:file_selector/file_selector.dart';
 
 import 'adjust_sheet.dart';
 import 'reference_window.dart';
+import 'search_sheet.dart';
 import 'text_sheet.dart';
 import 'theme.dart';
+import 'tips.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -442,6 +444,22 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr(message))));
   }
 
+  /// The first time a tool or panel is used, a short tip about it.
+  void _tipFor(String id) {
+    final text = firstUseTips[id];
+    if (text == null || !mounted || !_settings.showTips || _settings.tipSeen(id)) return;
+    _settings.markTip(id);
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(tr(text)),
+          duration: const Duration(seconds: 7),
+          action: SnackBarAction(label: tr('Got it'), onPressed: () {}),
+        ),
+      );
+  }
+
   Future<void> _startNew(NewDrawingSpec spec) async {
     if (_engine == null) return;
     await _save();
@@ -712,7 +730,17 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     });
   }
 
+  /// The adjustment that search asked the Adjust panel to open.
+  Adjustment? _adjustInitial;
+
+  void _openAdjustment(Adjustment a) {
+    _openPanel(Panel.none);
+    _openPanel(Panel.adjust);
+    setState(() => _adjustInitial = a);
+  }
+
   void _openPanel(Panel p) {
+    _adjustInitial = null;
     _adjustPreviewed = false;
     _endLiquify(keep: true);
     setState(() {
@@ -720,6 +748,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _showMore = false;
       _picking = false;
     });
+    if (_panel == p) _tipFor(p.name);
   }
 
   void _pickTool(Tool t) {
@@ -742,6 +771,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _picking = false;
     });
     _applyBrush();
+    _tipFor(t.name);
   }
 
   void _pickPreset(BrushPreset p) {
@@ -794,6 +824,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _showMore = false;
       _picking = false;
     });
+    _tipFor('move');
   }
 
   void _endTransform({required bool apply}) {
@@ -951,6 +982,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   Widget _adjustSheet() => AdjustSheet(
+    key: ValueKey(_adjustInitial),
+    initial: _adjustInitial,
     layerName: _layerName,
     color: _color,
     onPreview: _previewAdjust,
@@ -975,6 +1008,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _picking = false;
       _liqSize = _liqSize.clamp(8, _liqMaxSize);
     });
+    _tipFor('liquify');
   }
 
   double get _liqMaxSize => ((_canvas?.width ?? 1000) / 3).clamp(40, 600).toDouble();
@@ -1129,6 +1163,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _showMore = false;
     });
     _showFrames();
+    if (on) _tipFor('animation');
   }
 
   void _stopPlaying() {
@@ -1352,6 +1387,212 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _showShortcuts() => unawaited(showDialog<void>(context: context, builder: (_) => const ShortcutsDialog()));
 
+  /// Every tool, panel, brush and setting, for search.
+  List<StudioCommand> _commands() {
+    final c = _canvas;
+    final view = _viewKey.currentState;
+    final selected = _outlines.isNotEmpty;
+    const tools = 'Tools', layer = 'Layer', select = 'Select', viewS = 'View', file = 'File';
+    const edit = 'Edit', brushes = 'Brushes', adjust = 'Adjust', settings = 'Settings';
+    StudioCommand toggle(String label, bool on, ValueChanged<bool> set, {List<String> words = const []}) =>
+        StudioCommand(label, on ? 'Setting: on' : 'Setting: off', () => set(!on), words: words);
+    return [
+      StudioCommand('Brush', tools, () => _pickTool(Tool.brush), words: const ['paint', 'pencil', 'pen'], keys: 'B'),
+      StudioCommand('Smudge', tools, () => _pickTool(Tool.smudge), words: const ['blend', 'mix'], keys: 'S'),
+      StudioCommand('Eraser', tools, () => _pickTool(Tool.eraser), words: const ['rubber', 'delete'], keys: 'E'),
+      StudioCommand(
+        'Fill',
+        tools,
+        () {
+          setState(() => _fillMode = FillMode.bucket);
+          _pickTool(Tool.fill);
+        },
+        words: const ['bucket', 'paint bucket'],
+        keys: 'G',
+      ),
+      StudioCommand('Gradient', tools, () {
+        setState(() => _fillMode = FillMode.linear);
+        _pickTool(Tool.fill);
+      }, words: const ['fade', 'blend fill']),
+      StudioCommand('Round gradient', tools, () {
+        setState(() => _fillMode = FillMode.radial);
+        _pickTool(Tool.fill);
+      }, words: const ['radial']),
+      StudioCommand(
+        'Lasso',
+        select,
+        () {
+          _pickTool(Tool.select);
+          setState(() => _wand = false);
+        },
+        words: const ['selection', 'cut out'],
+        keys: 'L',
+      ),
+      StudioCommand(
+        'Magic wand',
+        select,
+        () {
+          _pickTool(Tool.select);
+          setState(() => _wand = true);
+        },
+        words: const ['selection', 'same colour'],
+        keys: 'W',
+      ),
+      StudioCommand(
+        'Move, turn and resize',
+        tools,
+        () => _pickTool(Tool.move),
+        words: const ['transform', 'scale', 'rotate', 'flip'],
+        keys: 'V',
+      ),
+      StudioCommand(
+        'Pick a colour from the drawing',
+        edit,
+        () => setState(() => _picking = true),
+        words: const ['eyedropper', 'colour picker'],
+        keys: 'I',
+      ),
+      StudioCommand('Colours', tools, () => _openPanel(Panel.color), words: const ['palette', 'hex', 'color']),
+      StudioCommand('Layers', layer, () => _openPanel(Panel.layers), words: const ['opacity', 'blend mode']),
+      StudioCommand('Brush settings', brushes, () {
+        setState(() => _settingsPreset = _preset);
+        _openPanel(Panel.brushSettings);
+      }, words: const ['size', 'opacity', 'pressure', 'jitter', 'grain']),
+      StudioCommand('All brushes', brushes, () => _openPanel(Panel.brushes)),
+      for (final p in BrushPreset.values)
+        StudioCommand(presetName(p), brushes, () => _pickPreset(p), words: const ['brush']),
+      StudioCommand('New layer', layer, _addLayer, keys: 'Ctrl+Shift+N'),
+      StudioCommand('Duplicate layer', layer, _duplicateLayer, words: const ['copy'], keys: 'Ctrl+J'),
+      if (_layers.length > 1 && _layer != null) StudioCommand('Delete layer', layer, _deleteLayer),
+      StudioCommand('Add text', layer, () => _openPanel(Panel.text), words: const ['type', 'font', 'words'], keys: 'T'),
+      StudioCommand('Import a picture', file, () => unawaited(_importPicture()), words: const ['photo', 'image']),
+      StudioCommand('Adjust colours and filters', adjust, () => _openPanel(Panel.adjust), keys: 'Ctrl+U'),
+      for (final a in Adjustment.values)
+        StudioCommand(a.title, adjust, () => _openAdjustment(a), words: [a.sub, 'filter', 'effect']),
+      StudioCommand(
+        'Liquify',
+        layer,
+        _startLiquify,
+        words: const ['warp', 'push', 'twirl', 'pinch'],
+        keys: 'Ctrl+Shift+X',
+      ),
+      StudioCommand('Symmetry', viewS, () => _openPanel(Panel.symmetry), words: const ['mirror', 'mandala', 'radial']),
+      StudioCommand(
+        'Drawing guides',
+        viewS,
+        () => _openPanel(Panel.guides),
+        words: const ['grid', 'perspective', 'ruler', 'isometric', 'vanishing point'],
+      ),
+      StudioCommand(
+        _animating ? 'Stop animating' : 'Animation',
+        viewS,
+        () => _setAnimating(!_animating),
+        words: const ['frames', 'onion skin', 'gif'],
+      ),
+      StudioCommand('Reference window', viewS, _openReference, words: const ['picture', 'photo', 'reference']),
+      StudioCommand('Watch timelapse', viewS, _watchTimelapse, words: const ['replay', 'video']),
+      StudioCommand('Select all', select, _selectAll, keys: 'Ctrl+A'),
+      if (selected) StudioCommand('Deselect', select, _deselect, keys: 'Ctrl+D'),
+      if (selected) StudioCommand('Invert selection', select, _invertSelection, keys: 'Ctrl+Shift+I'),
+      if (selected) StudioCommand('Soften the edge', select, () => unawaited(_feather()), words: const ['feather']),
+      if (selected && c != null)
+        StudioCommand(
+          'Clear what is selected',
+          select,
+          () => c.clearSelected(layer: _layer),
+          words: const ['delete', 'cut'],
+        ),
+      StudioCommand('Undo', edit, _undo, keys: 'Ctrl+Z'),
+      if (c != null) StudioCommand('Redo', edit, c.redo, keys: 'Ctrl+Shift+Z'),
+      StudioCommand('Fit to screen', viewS, () => view?.fit(), words: const ['zoom', 'reset view'], keys: 'Ctrl+0'),
+      StudioCommand('Zoom in', viewS, () => view?.zoomBy(1.25), keys: 'Ctrl+='),
+      StudioCommand('Zoom out', viewS, () => view?.zoomBy(0.8), keys: 'Ctrl+-'),
+      StudioCommand('Turn left', viewS, () => view?.rotateBy(-math.pi / 12), words: const ['rotate'], keys: 'Shift+R'),
+      StudioCommand('Turn right', viewS, () => view?.rotateBy(math.pi / 12), words: const ['rotate'], keys: 'R'),
+      StudioCommand(
+        'Hide the bars',
+        viewS,
+        () => setState(() => _barsHidden = !_barsHidden),
+        words: const ['full screen', 'clean'],
+        keys: 'Tab',
+      ),
+      StudioCommand(
+        'Share or export',
+        file,
+        () => _openPanel(Panel.share),
+        words: const ['save', 'png', 'jpeg', 'psd', 'gif', 'mp4', 'ora'],
+        keys: 'Ctrl+E',
+      ),
+      StudioCommand(
+        'New drawing',
+        file,
+        () => unawaited(_newDrawing()),
+        words: const ['canvas', 'size'],
+        keys: 'Ctrl+N',
+      ),
+      StudioCommand(
+        'My drawings',
+        file,
+        () => unawaited(_showGallery()),
+        words: const ['gallery', 'open', 'version history', 'recently deleted'],
+      ),
+      StudioCommand('Settings', settings, _showSettings, keys: 'Ctrl+,'),
+      StudioCommand('Keyboard shortcuts', 'Help', _showShortcuts, keys: '?'),
+      toggle(
+        'Dark look',
+        Theme.of(context).brightness == Brightness.dark,
+        (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
+        words: const ['night', 'theme'],
+      ),
+      toggle('Left-handed', _settings.leftHanded, (v) => _settings.leftHanded = v),
+      toggle('Pen only', _settings.penOnly, (v) => _settings.penOnly = v, words: const ['stylus', 'palm']),
+      toggle('Show timing', _settings.showTiming, (v) => _settings.showTiming = v, words: const ['speed', 'lag']),
+      toggle(
+        'Keep the line up with the pen',
+        _settings.drawAhead,
+        (v) => _settings.drawAhead = v,
+        words: const ['prediction', 'lag'],
+      ),
+      toggle(
+        'Hold at the end to make shapes',
+        _settings.quickShape,
+        (v) => _settings.quickShape = v,
+        words: const ['quickshape', 'line', 'circle'],
+      ),
+      toggle('Record a timelapse', _settings.timelapse, (v) => _settings.timelapse = v),
+      toggle(
+        'Show every setting',
+        _settings.showAdvanced,
+        (v) => _settings.showAdvanced = v,
+        words: const ['advanced', 'pro'],
+      ),
+      toggle('Tips for new tools', _settings.showTips, (v) => _settings.showTips = v, words: const ['help']),
+    ];
+  }
+
+  Future<void> _openSearch() async {
+    _closeAll();
+    _tipFor('search');
+    final cmds = _commands();
+    final c = StudioColors.of(context);
+    final picked = await showDialog<StudioCommand>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: c.sheet,
+        insetPadding: const EdgeInsets.all(20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 560),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: ToolSearch(commands: cmds),
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) picked.run();
+  }
+
   void _showAbout() => showAboutDialog(
     context: context,
     applicationName: 'MPaint Studio',
@@ -1389,6 +1630,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         LogicalKeyboardKey.keyD when !repeat => _deselect,
         LogicalKeyboardKey.keyI when shift && !repeat => _invertSelection,
         LogicalKeyboardKey.keyU when !repeat => () => _openPanel(Panel.adjust),
+        LogicalKeyboardKey.keyK || LogicalKeyboardKey.keyF when !repeat => () => unawaited(_openSearch()),
         LogicalKeyboardKey.keyX when shift && !repeat => _startLiquify,
         _ => null,
       };
@@ -1790,6 +2032,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         brush: _brushes[_settingsPreset] ?? BrushSettings.preset(_settingsPreset),
         maxSize: _maxSize,
         onChanged: (b) => _setBrush(b, _settingsPreset),
+        advanced: _settings.showAdvanced,
         onBack: () => setState(() => _panel = Panel.brushes),
         onClose: _closeAll,
       ),
@@ -1959,6 +2202,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               animating: _animating,
               onLiquify: _startLiquify,
               onReference: _openReference,
+              onSearch: () => unawaited(_openSearch()),
               onPenOnly: (v) => _settings.penOnly = v,
               onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
               onTiming: (v) => _settings.showTiming = v,
@@ -2049,6 +2293,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onLiquify: _startLiquify,
       onReference: _openReference,
       referenceOpen: _refOpen,
+      onSearch: () => unawaited(_openSearch()),
       onWand: () {
         _pickTool(Tool.select);
         setState(() => _wand = true);
@@ -2183,6 +2428,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         brush: _brushes[_settingsPreset] ?? BrushSettings.preset(_settingsPreset),
         maxSize: _maxSize,
         onChanged: (b) => _setBrush(b, _settingsPreset),
+        advanced: _settings.showAdvanced,
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),

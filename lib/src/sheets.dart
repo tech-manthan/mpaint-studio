@@ -173,10 +173,14 @@ class BrushSettingsSheet extends StatefulWidget {
     required this.onChanged,
     this.onBack,
     this.onClose,
+    this.advanced = false,
   });
   final BrushPreset preset;
   final BrushSettings brush;
   final double maxSize;
+
+  /// Open with every setting showing, not just the main ones.
+  final bool advanced;
   final ValueChanged<BrushSettings> onChanged;
   final VoidCallback? onBack, onClose;
 
@@ -186,6 +190,7 @@ class BrushSettingsSheet extends StatefulWidget {
 
 class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
   var _tab = 0;
+  late bool _more = widget.advanced;
 
   static double _pressureMin(double shipped) => shipped < 1 ? shipped : 0.3;
 
@@ -378,13 +383,23 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
             ),
           ],
         ),
-        Segmented<int>(
-          items: const [(0, 'Stroke'), (1, 'Tip'), (2, 'Pen'), (3, 'Random')],
-          value: _tab,
-          onChanged: (v) => setState(() => _tab = v),
-        ),
-        const SizedBox(height: 8),
-        ...tabs[_tab],
+        if (_more) ...[
+          Segmented<int>(
+            items: const [(0, 'Stroke'), (1, 'Tip'), (2, 'Pen'), (3, 'Random')],
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+          ),
+          const SizedBox(height: 8),
+          ...tabs[_tab],
+        ] else ...[
+          // The main settings; the rest are one tap away.
+          tabs[0][0],
+          tabs[0][1],
+          tabs[0][4],
+          tabs[2][0],
+          const SizedBox(height: 4),
+          StudioButton('More settings', kind: StudioButtonKind.soft, onPressed: () => setState(() => _more = true)),
+        ],
       ],
     );
   }
@@ -1109,8 +1124,10 @@ class MoreMenu extends StatelessWidget {
     this.animating = false,
     this.onLiquify,
     this.onReference,
+    this.onSearch,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn;
+  final VoidCallback? onSearch;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
   final VoidCallback? onSymmetry,
       onTimelapse,
@@ -1192,6 +1209,7 @@ class MoreMenu extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (onSearch != null) row('search', 'Find a tool or setting', onSearch!),
               row('share', 'Share or export', onShare),
               row('plus', 'New drawing', onNew),
               row('grid', 'My drawings', onDrawings),

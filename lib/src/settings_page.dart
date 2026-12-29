@@ -120,6 +120,25 @@ class SettingsPage extends StatelessWidget {
                   value: settings.holdToPick,
                   onChanged: (v) => settings.holdToPick = v,
                 ),
+                SwitchRow(
+                  label: tr('Show every setting'),
+                  sub: tr('Open brush and tool settings in full, not just the main ones'),
+                  value: settings.showAdvanced,
+                  onChanged: (v) => settings.showAdvanced = v,
+                ),
+                SwitchRow(
+                  label: tr('Tips for new tools'),
+                  sub: tr('A short tip the first time you use each tool'),
+                  value: settings.showTips,
+                  onChanged: (v) => settings.showTips = v,
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: settings.resetTips,
+                    child: Text(tr('Show all tips again'), style: TextStyle(color: c.accent)),
+                  ),
+                ),
               ]),
               group('GESTURES', [
                 info('Two-finger tap', 'Undo'),

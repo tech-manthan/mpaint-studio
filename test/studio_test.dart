@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/timelapse_page.dart';
+import 'package:mpaint_studio/src/search_sheet.dart';
 import 'package:mpaint_studio/src/settings.dart';
 import 'package:mpaint_studio/src/studio_page.dart';
 import 'package:mpaint_studio/src/theme.dart';
@@ -138,6 +139,12 @@ void main() {
             await tester.tap(find.byTooltip('Ink pen settings'));
             await tester.pump();
             expect(tester.takeException(), isNull, reason: 'brush settings');
+            await tester.ensureVisible(find.text('More settings'));
+            await tester.pump();
+            await tester.tap(find.text('More settings'));
+            await tester.pump();
+            await tester.ensureVisible(find.text('Random'));
+            await tester.pump();
             await tester.tap(find.text('Random'));
             await tester.pump();
             expect(find.text('Scatter'), findsOneWidget);
@@ -462,4 +469,53 @@ void main() {
       );
     }
   }
+
+  testWidgets('search finds a filter and opens it; a tip shows the first time a tool is used', skip: _skip != null, (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final s = AppSettings.memory(tips: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: s),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+    await tester.pump(const Duration(seconds: 1));
+    // The eraser's tip shows once.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    expect(find.textContaining('The eraser uses the tip'), findsOneWidget);
+    expect(s.tipSeen('eraser'), isTrue);
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    expect(find.textContaining('The eraser uses the tip'), findsNothing);
+    // Command K opens search; typing and Enter open the filter.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Find a tool, brush or setting'), findsOneWidget);
+    await tester.enterText(find.descendant(of: find.byType(ToolSearch), matching: find.byType(TextField)), 'halfto');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Dot spacing'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    debugDefaultTargetPlatformOverride = null;
+  });
 }

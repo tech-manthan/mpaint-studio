@@ -111,7 +111,7 @@ void main() {
     }
   }
 
-  testWidgets('brush settings has three tabs and pressure switches', (tester) async {
+  testWidgets('brush settings shows the main ones, then four tabs under More', (tester) async {
     await _screen(tester, const Size(390, 844));
     var brush = BrushSettings.preset(BrushPreset.charcoal).copyWith(radius: 30);
     await tester.pumpWidget(
@@ -132,6 +132,11 @@ void main() {
     );
     expect(find.text('Charcoal'), findsOneWidget);
     expect(find.text('30 px'), findsOneWidget);
+    // The main settings first; the rest under More settings.
+    expect(find.text('Tip'), findsNothing);
+    expect(find.text('Pressure changes size'), findsOneWidget);
+    await tester.tap(find.text('More settings'));
+    await tester.pump();
     await tester.tap(find.text('Tip'));
     await tester.pump();
     expect(find.text('Grain size'), findsOneWidget, reason: 'charcoal has grain');

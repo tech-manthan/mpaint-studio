@@ -58,6 +58,7 @@ class LaptopMenuActions {
     this.onLiquify,
     this.onReference,
     this.referenceOpen = false,
+    this.onSearch,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -74,6 +75,9 @@ class LaptopMenuActions {
   final bool animating;
   final VoidCallback? onLiquify, onReference;
   final bool referenceOpen;
+
+  /// Opens the search over every tool and setting.
+  final VoidCallback? onSearch;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -190,6 +194,7 @@ class LaptopMenuBar extends StatelessWidget {
               ),
               SubmenuButton(
                 menuChildren: [
+                  item('Find a tool or setting…', a.onSearch, shortcut: cmd(LogicalKeyboardKey.keyK)),
                   item(
                     'Keyboard shortcuts',
                     a.onShortcuts,
@@ -297,6 +302,7 @@ const keyboardShortcuts = [
   ('Ctrl U', 'Adjust colours and filters'),
   ('Ctrl Shift X', 'Liquify'),
   ('Enter, Esc', 'Keep or cancel a liquify'),
+  ('Ctrl K', 'Find a tool or setting'),
 ];
 
 /// A small window listing the keys.
