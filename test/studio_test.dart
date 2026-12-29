@@ -69,6 +69,45 @@ void main() {
               final r = tester.getRect(find.byTooltip(t).first);
               expect(screen.contains(r.center), isTrue, reason: '$t at $r');
             }
+            // Buttons to zoom and turn without pinching fit beside the bars.
+            s.viewButtons = true;
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: 'view buttons fit');
+            final pad = [
+              'Move the drawing with one finger',
+              'Zoom in',
+              'Zoom out',
+              'Turn left',
+              'Turn right',
+              'Fit to screen',
+            ];
+            final others = [
+              for (final t in ['Undo', 'Redo', 'Smudge', 'Eraser', 'Layers', 'More', 'Colour'])
+                tester.getRect(find.byTooltip(t).first),
+            ];
+            for (final t in pad) {
+              final r = tester.getRect(find.byTooltip(t).first);
+              expect(screen.contains(r.topLeft) && screen.contains(r.bottomRight), isTrue, reason: '$t at $r');
+              for (final o in others) {
+                expect(r.overlaps(o.deflate(2)), isFalse, reason: '$t at $r covers a button at $o');
+              }
+            }
+            await tester.tap(find.byTooltip('Move the drawing with one finger'));
+            await tester.pump();
+            expect(tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).panOnly, isTrue);
+            // With the hand on, a one-finger drag moves the drawing and paints nothing.
+            await tester.dragFrom(tester.getCenter(find.byType(MPaintCanvasView)), const Offset(40, 30));
+            for (var i = 0; i < 4; i++) {
+              await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+              await tester.pump(const Duration(milliseconds: 100));
+            }
+            final undo = find.byWidgetPredicate((w) => w is ToolButton && w.label == 'Undo');
+            expect(tester.widget<ToolButton>(undo.first).onPressed, isNull, reason: 'nothing was painted');
+            await tester.tap(find.byTooltip('Draw again'));
+            await tester.pump();
+            expect(tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).panOnly, isFalse);
+            s.viewButtons = false;
+            await tester.pump();
             // Every panel opens without overflowing, then closes.
             for (final open in ['Layers', 'Colour']) {
               await tester.tap(find.byTooltip(open));

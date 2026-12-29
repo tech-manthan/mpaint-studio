@@ -653,4 +653,11 @@ const hindiStrings = <String, String>{
       'जिस जगह से कॉपी करना है उसे टैप करें, फिर कहीं और पेंट करें। निशाने वाले बटन से नई जगह चुनें।',
   'What leaves one edge comes back in at the other, so the drawing repeats without seams.':
       'जो एक किनारे से निकलता है वह दूसरे किनारे से वापस आता है, ताकि ड्रॉइंग बिना जोड़ के दोहराई जा सके।',
+  'Draw again': 'फिर से ड्रॉ करें',
+  'Move the drawing with one finger': 'एक उंगली से ड्रॉइंग खिसकाएँ',
+  'Buttons to zoom and turn': 'ज़ूम करने और घुमाने के बटन',
+  'Move around the drawing with one finger, without pinching': 'बिना चुटकी के, एक उंगली से ड्रॉइंग में घूमें',
+  'Hide the zoom and turn buttons': 'ज़ूम और घुमाने वाले बटन छिपाएँ',
+  'Drag to move the drawing. Tap the hand again to draw.':
+      'ड्रॉइंग खिसकाने के लिए खींचें। ड्रॉ करने के लिए हाथ पर फिर टैप करें।',
 };

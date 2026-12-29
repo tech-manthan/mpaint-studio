@@ -121,6 +121,12 @@ class SettingsPage extends StatelessWidget {
                   onChanged: (v) => settings.holdToPick = v,
                 ),
                 SwitchRow(
+                  label: tr('Buttons to zoom and turn'),
+                  sub: tr('Move around the drawing with one finger, without pinching'),
+                  value: settings.viewButtons,
+                  onChanged: (v) => settings.viewButtons = v,
+                ),
+                SwitchRow(
                   label: tr('Show every setting'),
                   sub: tr('Open brush and tool settings in full, not just the main ones'),
                   value: settings.showAdvanced,

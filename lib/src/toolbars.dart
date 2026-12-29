@@ -709,6 +709,44 @@ class FillBar extends StatelessWidget {
   );
 }
 
+/// Buttons to move around the drawing without pinching: a hand that makes
+/// one finger move the drawing, zoom, turn and fit.
+class ViewPad extends StatelessWidget {
+  const ViewPad({
+    super.key,
+    required this.hand,
+    required this.onHand,
+    required this.onZoomIn,
+    required this.onZoomOut,
+    required this.onTurnLeft,
+    required this.onTurnRight,
+    required this.onFit,
+    this.vertical = true,
+  });
+  final bool hand, vertical;
+  final VoidCallback onHand, onZoomIn, onZoomOut, onTurnLeft, onTurnRight, onFit;
+
+  @override
+  Widget build(BuildContext context) => Pill(
+    vertical: vertical,
+    padding: const EdgeInsets.all(4),
+    gap: 2,
+    children: [
+      ToolButton(
+        icon: 'hand',
+        label: tr(hand ? 'Draw again' : 'Move the drawing with one finger'),
+        selected: hand,
+        onPressed: onHand,
+      ),
+      ToolButton(icon: 'zoomin', label: tr('Zoom in'), onPressed: onZoomIn),
+      ToolButton(icon: 'zoomout', label: tr('Zoom out'), onPressed: onZoomOut),
+      ToolButton(icon: 'turnleft', label: tr('Turn left'), onPressed: onTurnLeft),
+      ToolButton(icon: 'turnright', label: tr('Turn right'), onPressed: onTurnRight),
+      ToolButton(icon: 'fit', label: tr('Fit to screen'), onPressed: onFit),
+    ],
+  );
+}
+
 /// The clone tool's bar: pick a new source, or finish.
 class CloneBar extends StatelessWidget {
   const CloneBar({super.key, required this.picking, required this.onSource, required this.onDone});

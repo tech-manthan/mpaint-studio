@@ -166,6 +166,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// How strokes repeat in this drawing.
   MPaintSymmetry _symmetry = MPaintSymmetry.off;
 
+  /// The hand: one finger moves the drawing instead of painting.
+  bool _hand = false;
+
   /// Wrap-around: strokes come back in at the far edge, for seamless tiles.
   bool _wrap = false;
 
@@ -830,6 +833,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     }
     setState(() {
       _tool = t;
+      _hand = false;
       if (t != Tool.select) _paintTool = t;
       _panel = Panel.none;
       _showMore = false;
@@ -1763,6 +1767,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         keys: 'Ctrl+Shift+X',
       ),
       StudioCommand(
+        _settings.viewButtons ? 'Hide the zoom and turn buttons' : 'Buttons to zoom and turn',
+        viewS,
+        () => _settings.viewButtons = !_settings.viewButtons,
+        words: const ['one finger', 'pinch', 'accessibility', 'zoom', 'rotate', 'hand', 'pan'],
+      ),
+      StudioCommand(
         'Clone from another spot',
         tools,
         () => _pickTool(Tool.clone),
@@ -2052,6 +2062,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       layer: _layer,
       penOnly: _settings.penOnly,
       panWithMouse: _spaceHeld,
+      panOnly: _hand,
       symmetry: _symmetry,
       guides: _guides,
       eraser: _tool == Tool.eraser,
@@ -2199,7 +2210,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           )
         : null;
     final filling = (_tool == Tool.fill || _tool == Tool.clone) && !_picking;
-    final hint = _liquifying
+    final hint = _hand
+        ? 'Drag to move the drawing. Tap the hand again to draw.'
+        : _liquifying
         ? 'Drag over the drawing to liquify it'
         : moving
         ? 'Drag to move · pinch to turn and resize'
@@ -2238,6 +2251,17 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     }
     final top = pad.top + 12;
     final children = <Widget>[Positioned.fill(child: view)];
+    final showPad = bars && _settings.viewButtons && !_liquifying;
+    ViewPad viewPad({bool vertical = true}) => ViewPad(
+      vertical: vertical,
+      hand: _hand,
+      onHand: () => setState(() => _hand = !_hand),
+      onZoomIn: () => _viewKey.currentState?.zoomBy(1.25),
+      onZoomOut: () => _viewKey.currentState?.zoomBy(0.8),
+      onTurnLeft: () => _viewKey.currentState?.rotateBy(-math.pi / 12),
+      onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
+      onFit: () => _viewKey.currentState?.fit(),
+    );
     if (bars) {
       switch (form) {
         case Form.phone:
@@ -2253,6 +2277,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             ),
             if (hint != null) centered(t: pad.top + 72, child: HintChip(hint)),
             if (timing != null && hint == null) at(r: pad.right + 14, t: pad.top + 72, child: timing),
+            if (showPad)
+              Positioned(
+                left: left ? pad.left + 12 : null,
+                right: left ? null : pad.right + 12,
+                top: pad.top + 120,
+                bottom: pad.bottom + 140,
+                child: Center(child: viewPad()),
+              ),
             if (animBar != null) centered(b: pad.bottom + (moving || selecting ? 150 : 140), child: animBar),
             if (moving)
               centered(b: pad.bottom + 22, child: moveBar)
@@ -2296,6 +2328,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               at(l: left ? pad.left + 12 : null, r: left ? null : pad.right + 12, b: pad.bottom + 12, child: undo),
             ],
             if (timing != null) at(l: pad.left + 80, b: pad.bottom + 12, child: timing),
+            if (showPad && !moving && !selecting && !filling && animBar == null)
+              centered(b: pad.bottom + 12, child: viewPad(vertical: false)),
             if (moving) centered(b: pad.bottom + 12, child: moveBar),
             if (selecting) centered(b: pad.bottom + 12, child: selBar),
             if (filling) centered(b: pad.bottom + 12, child: fillBar),
@@ -2325,6 +2359,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               ),
             ),
             if (timing != null) at(l: pad.left + 16, t: pad.top + 84, child: timing),
+            if (showPad)
+              Positioned(
+                left: left ? pad.left + 16 : null,
+                right: left ? null : pad.right + 16,
+                top: 0,
+                bottom: 0,
+                child: Center(child: viewPad()),
+              ),
             if (moving) centered(b: pad.bottom + 20, child: moveBar),
             if (selecting) centered(b: pad.bottom + 20, child: selBar),
             if (filling) centered(b: pad.bottom + 20, child: fillBar),

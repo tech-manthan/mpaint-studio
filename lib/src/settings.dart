@@ -22,6 +22,7 @@ class AppSettings extends ChangeNotifier {
   bool _penOnly = false;
   bool _showTiming = false;
   bool _holdToPick = true;
+  bool _viewButtons = false;
   bool _drawAhead = true;
   bool _quickShape = true;
   bool _timelapse = true;
@@ -39,6 +40,10 @@ class AppSettings extends ChangeNotifier {
   bool get penOnly => _penOnly;
   bool get showTiming => _showTiming;
   bool get holdToPick => _holdToPick;
+
+  /// Buttons on the drawing screen to zoom, turn and move the drawing, for
+  /// people who can't pinch or use two fingers.
+  bool get viewButtons => _viewButtons;
 
   /// Draw a short guess ahead of the pen so the line keeps up with it.
   bool get drawAhead => _drawAhead;
@@ -80,6 +85,7 @@ class AppSettings extends ChangeNotifier {
   set penOnly(bool v) => _set(() => _penOnly = v);
   set showTiming(bool v) => _set(() => _showTiming = v);
   set holdToPick(bool v) => _set(() => _holdToPick = v);
+  set viewButtons(bool v) => _set(() => _viewButtons = v);
   set drawAhead(bool v) => _set(() => _drawAhead = v);
   set quickShape(bool v) => _set(() => _quickShape = v);
   set timelapse(bool v) => _set(() => _timelapse = v);
@@ -123,6 +129,7 @@ class AppSettings extends ChangeNotifier {
     _penOnly = j['penOnly'] == true;
     _showTiming = j['showTiming'] == true;
     _holdToPick = j['holdToPick'] != false;
+    _viewButtons = j['viewButtons'] == true;
     _drawAhead = j['drawAhead'] != false;
     _quickShape = j['quickShape'] != false;
     _timelapse = j['timelapse'] != false;
@@ -151,6 +158,7 @@ class AppSettings extends ChangeNotifier {
     'penOnly': _penOnly,
     'showTiming': _showTiming,
     'holdToPick': _holdToPick,
+    'viewButtons': _viewButtons,
     'drawAhead': _drawAhead,
     'quickShape': _quickShape,
     'timelapse': _timelapse,
