@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint_studio/src/color_models.dart';
+import 'package:mpaint_studio/src/view_check.dart';
 
 void main() {
   const colors = [Color(0xFFC8102E), Color(0xFF1E90FF), Color(0xFF2E8B57), Color(0xFFFFFFFF), Color(0xFF000000)];
@@ -65,5 +66,23 @@ void main() {
     final pal = PaletteFile.read(b.buffer.asUint8List(), fallbackName: 'swatches')!;
     expect(pal.colors.map((c) => c.toARGB32()), [0xFFFF0000, 0xFF0000FF]);
     expect(pal.name, 'swatches');
+  });
+
+  test('colour checks: grey keeps lightness, colour-blind views merge red and green', () {
+    expect(ViewCheck.none.apply(const Color(0xFFFF0000)), const Color(0xFFFF0000));
+    final g = ViewCheck.grey.apply(const Color(0xFF00FF00));
+    expect(g.r, closeTo(0.7152, 1e-3));
+    expect(g.r, g.g);
+    final red = ViewCheck.deutan.apply(const Color(0xFFCC3333));
+    final green = ViewCheck.deutan.apply(const Color(0xFF55AA22));
+    // Strong red and green get much closer to each other.
+    double gap(Color a, Color b) => (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+    expect(gap(red, green), lessThan(gap(const Color(0xFFCC3333), const Color(0xFF55AA22)) / 2));
+    for (final v in ViewCheck.values.skip(1)) {
+      expect(v.matrix, hasLength(20));
+      // White stays about white.
+      final w = v.apply(const Color(0xFFFFFFFF));
+      expect(w.r + w.g + w.b, greaterThan(2.9));
+    }
   });
 }

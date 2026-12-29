@@ -1325,9 +1325,11 @@ class MoreMenu extends StatelessWidget {
     this.onClone,
     this.onWrap,
     this.wrapOn = false,
+    this.onCheck,
+    this.checkOn = false,
   });
-  final bool penOnly, dark, timing, symmetryOn, guidesOn, wrapOn;
-  final VoidCallback? onSearch, onNavigator, onClone, onWrap;
+  final bool penOnly, dark, timing, symmetryOn, guidesOn, wrapOn, checkOn;
+  final VoidCallback? onSearch, onNavigator, onClone, onWrap, onCheck;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
   final VoidCallback? onSymmetry,
       onTimelapse,
@@ -1418,6 +1420,7 @@ class MoreMenu extends StatelessWidget {
               if (onLiquify != null) row('liquify', 'Liquify', onLiquify!),
               if (onClone != null) row('clone', 'Clone from another spot', onClone!),
               if (onWrap != null) row('tile', wrapOn ? 'Wrap-around tiles (on)' : 'Wrap-around tiles', onWrap!),
+              if (onCheck != null) row('eye', checkOn ? 'Check the colours (on)' : 'Check the colours', onCheck!),
               if (onReference != null) row('reference', 'Reference', onReference!),
               if (onNavigator != null) row('navigator', 'Navigator', onNavigator!),
               if (onText != null) row('text', 'Add text', onText!),

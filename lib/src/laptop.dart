@@ -64,6 +64,7 @@ class LaptopMenuActions {
     this.onClone,
     this.onWrap,
     this.wrapOn = false,
+    this.onCheck,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -90,6 +91,9 @@ class LaptopMenuActions {
   final VoidCallback? onClone;
   final ValueChanged<bool>? onWrap;
   final bool wrapOn;
+
+  /// Greyscale and colour-blind views.
+  final VoidCallback? onCheck;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -201,6 +205,7 @@ class LaptopMenuBar extends StatelessWidget {
                   if (a.onReference != null) check('Reference window', a.referenceOpen, (_) => a.onReference!()),
                   if (a.onNavigator != null) check('Navigator', a.navigatorOpen, (_) => a.onNavigator!()),
                   if (a.onWrap != null) check('Wrap-around tiles', a.wrapOn, a.onWrap!),
+                  item('Check the colours…', a.onCheck),
                   const Divider(),
                   check('Dark look', a.dark, a.onDark),
                   check('Show timing', a.timing, a.onTiming),

@@ -660,4 +660,20 @@ const hindiStrings = <String, String>{
   'Hide the zoom and turn buttons': 'ज़ूम और घुमाने वाले बटन छिपाएँ',
   'Drag to move the drawing. Tap the hand again to draw.':
       'ड्रॉइंग खिसकाने के लिए खींचें। ड्रॉ करने के लिए हाथ पर फिर टैप करें।',
+  'Normal colours': 'सामान्य रंग',
+  'As you see it now': 'जैसा आप अभी देख रहे हैं',
+  'Greyscale': 'ग्रेस्केल',
+  'Light and dark only, to check values': 'सिर्फ़ हल्का और गहरा, टोन जाँचने के लिए',
+  'Red-blind (protanopia)': 'लाल रंग-अंधता (प्रोटानोपिया)',
+  'About 1 in 100 men see reds dark and dull': 'लगभग 100 में से 1 पुरुष को लाल गहरा और फीका दिखता है',
+  'Green-blind (deuteranopia)': 'हरा रंग-अंधता (ड्यूटेरानोपिया)',
+  'The most common: reds and greens look alike': 'सबसे आम: लाल और हरा एक जैसे दिखते हैं',
+  'Blue-blind (tritanopia)': 'नीला रंग-अंधता (ट्राइटानोपिया)',
+  'Rare: blues and greens, yellows and pinks mix up': 'दुर्लभ: नीला-हरा और पीला-गुलाबी आपस में मिल जाते हैं',
+  'Check the colours': 'रंग जाँचें',
+  'Check the colours (on)': 'रंग जाँचें (चालू)',
+  'Check the colours…': 'रंग जाँचें…',
+  'Only the screen changes. The drawing and what you share stay the same.':
+      'सिर्फ़ स्क्रीन बदलती है। ड्रॉइंग और जो आप शेयर करते हैं, वह वैसा ही रहता है।',
+  'only the screen changes': 'सिर्फ़ स्क्रीन बदलती है',
 };

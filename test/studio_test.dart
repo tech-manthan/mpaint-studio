@@ -583,6 +583,29 @@ void main() {
     await tester.tap(find.byTooltip('Close the navigator'));
     await tester.pump();
     expect(find.byTooltip('Unlock the view'), findsNothing);
+    // Greyscale and colour-blind views change only the screen.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of: find.byType(ToolSearch), matching: find.byType(TextField)), 'deuter');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.ancestor(of: find.byType(MPaintCanvasView), matching: find.byType(ColorFiltered)), findsOneWidget);
+    expect(find.textContaining('only the screen changes'), findsOneWidget);
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check the colours…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Normal colours'));
+    await tester.pump();
+    expect(find.byType(ColorFiltered), findsNothing);
+    await tester.tap(find.byTooltip('Close').first);
+    await tester.pump();
     // C picks the clone tool: the first tap sets where to copy from, and
     // strokes after it copy from there.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);

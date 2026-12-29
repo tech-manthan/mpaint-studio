@@ -27,6 +27,7 @@ import 'startup.dart';
 import 'text_sheet.dart';
 import 'theme.dart';
 import 'tips.dart';
+import 'view_check.dart';
 import 'timelapse_page.dart';
 import 'laptop.dart';
 import 'toolbars.dart';
@@ -34,7 +35,7 @@ import 'ui.dart';
 import 'l10n.dart';
 
 /// Which panel is open over the canvas.
-enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text }
+enum Panel { none, brushes, brushSettings, color, layers, share, symmetry, guides, adjust, text, check }
 
 /// How the drawing screen is laid out.
 enum Form { phone, phoneLandscape, tablet, laptop }
@@ -165,6 +166,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// How strokes repeat in this drawing.
   MPaintSymmetry _symmetry = MPaintSymmetry.off;
+
+  /// How the screen shows the drawing: normal, greyscale or as a
+  /// colour-blind person would see it.
+  ViewCheck _check = ViewCheck.none;
 
   /// The hand: one finger moves the drawing instead of painting.
   bool _hand = false;
@@ -1773,6 +1778,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['one finger', 'pinch', 'accessibility', 'zoom', 'rotate', 'hand', 'pan'],
       ),
       StudioCommand(
+        'Check the colours',
+        viewS,
+        () => _openPanel(Panel.check),
+        words: const ['colour blind', 'color blind', 'greyscale', 'grayscale', 'values', 'accessibility'],
+      ),
+      for (final v in ViewCheck.values.skip(1))
+        StudioCommand(v.title, viewS, () => setState(() => _check = v), words: const ['colour blind', 'preview']),
+      if (_check != ViewCheck.none)
+        StudioCommand('Normal colours', viewS, () => setState(() => _check = ViewCheck.none)),
+      StudioCommand(
         'Clone from another spot',
         tools,
         () => _pickTool(Tool.clone),
@@ -2056,7 +2071,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       Form.laptop => const EdgeInsets.all(24),
     };
 
-    final view = MPaintCanvasView(
+    final canvasView = MPaintCanvasView(
       key: _viewKey,
       canvas: canvas,
       layer: _layer,
@@ -2104,6 +2119,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       deskColor: c.desk,
       fitPadding: fit,
     );
+    final checkMatrix = _check.matrix;
+    final Widget view = checkMatrix == null
+        ? canvasView
+        : ColorFiltered(colorFilter: ColorFilter.matrix(checkMatrix), child: canvasView);
 
     final dock = ToolDock(tool: _tool, preset: _preset, onTool: _pickTool);
     final rightPill = TopRightPill(
@@ -2224,6 +2243,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         ? (_fillMode == FillMode.radial
               ? 'Drag from the middle outwards for a round gradient'
               : 'Drag across the drawing for a gradient')
+        : _check != ViewCheck.none
+        ? '${tr(_check.title)} · ${tr('only the screen changes')}'
         : null;
     final timing = _settings.showTiming && _stats != null ? TimingChip(stats: _stats!) : null;
 
@@ -2464,6 +2485,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: _setGuides,
         onClose: _closeAll,
       ),
+      Panel.check => ViewCheckSheet(value: _check, onChanged: (v) => setState(() => _check = v), onClose: _closeAll),
     };
     if (panelBody != null) {
       final scroll = SingleChildScrollView(child: panelBody);
@@ -2580,6 +2602,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onClone: () => _pickTool(Tool.clone),
               onWrap: () => _setWrap(!_wrap),
               wrapOn: _wrap,
+              onCheck: () => _openPanel(Panel.check),
+              checkOn: _check != ViewCheck.none,
               onSearch: () => unawaited(_openSearch()),
               onPenOnly: (v) => _settings.penOnly = v,
               onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
@@ -2672,6 +2696,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onClone: () => _pickTool(Tool.clone),
       onWrap: _setWrap,
       wrapOn: _wrap,
+      onCheck: () => _openPanel(Panel.check),
       onSearch: () => unawaited(_openSearch()),
       onWand: () {
         _pickTool(Tool.select);
@@ -2858,6 +2883,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: _setGuides,
         onClose: _closeAll,
       ),
+      Panel.check => ViewCheckSheet(value: _check, onChanged: (v) => setState(() => _check = v), onClose: _closeAll),
       _ => null,
     };
     final size = MediaQuery.sizeOf(context);
