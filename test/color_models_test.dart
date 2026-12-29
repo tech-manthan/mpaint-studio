@@ -1,0 +1,69 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mpaint_studio/src/color_models.dart';
+
+void main() {
+  const colors = [Color(0xFFC8102E), Color(0xFF1E90FF), Color(0xFF2E8B57), Color(0xFFFFFFFF), Color(0xFF000000)];
+
+  test('Lab and CMYK round trip', () {
+    for (final c in colors) {
+      final back = fromLab(toLab(c));
+      expect((back.r - c.r).abs(), lessThan(0.01), reason: '$c lab');
+      expect((back.g - c.g).abs(), lessThan(0.01));
+      expect((back.b - c.b).abs(), lessThan(0.01));
+      final k = fromCmyk(toCmyk(c));
+      expect((k.r - c.r).abs(), lessThan(0.01), reason: '$c cmyk');
+    }
+    expect(toLab(const Color(0xFFFFFFFF)).l, closeTo(100, 0.5));
+    expect(valueOf(const Color(0xFF000000)), 0);
+  });
+
+  test('harmonies turn the hue', () {
+    final red = const Color(0xFFFF0000);
+    final opp = Harmony.complementary.of(red);
+    expect(opp, hasLength(2));
+    expect(HSVColor.fromColor(opp[1]).hue, closeTo(180, 1));
+    expect(Harmony.triad.of(red), hasLength(3));
+    expect(Harmony.square.of(red), hasLength(4));
+    expect(Harmony.shades.of(red), hasLength(5));
+  });
+
+  test('colour names', () {
+    expect(colorName(const Color(0xFFFF0000)), 'red');
+    expect(colorName(const Color(0xFF010101)), 'black');
+    expect(colorName(const Color(0xFF1E8FFE)), 'dodger blue');
+  });
+
+  test('palettes write and read back as ASE and GPL', () {
+    final pal = PaletteFile('Sunset', colors);
+    final ase = PaletteFile.read(pal.toAse())!;
+    expect(ase.name, 'Sunset');
+    expect(ase.colors.map((c) => c.toARGB32()), colors.map((c) => c.toARGB32()));
+    final gpl = PaletteFile.read(Uint8List.fromList(pal.toGpl().codeUnits))!;
+    expect(gpl.name, 'Sunset');
+    expect(gpl.colors.map((c) => c.toARGB32()), colors.map((c) => c.toARGB32()));
+    expect(PaletteFile.read(Uint8List.fromList([1, 2, 3])), isNull);
+  });
+
+  test('reads a Photoshop ACO palette', () {
+    // Version 1, two RGB colours: red and blue.
+    final b = ByteData(4 + 20);
+    b.setUint16(0, 1);
+    b.setUint16(2, 2);
+    for (final (i, rgb) in [
+      [65535, 0, 0],
+      [0, 0, 65535],
+    ].indexed) {
+      final p = 4 + i * 10;
+      b.setUint16(p, 0);
+      for (var k = 0; k < 3; k++) {
+        b.setUint16(p + 2 + k * 2, rgb[k]);
+      }
+    }
+    final pal = PaletteFile.read(b.buffer.asUint8List(), fallbackName: 'swatches')!;
+    expect(pal.colors.map((c) => c.toARGB32()), [0xFFFF0000, 0xFF0000FF]);
+    expect(pal.name, 'swatches');
+  });
+}

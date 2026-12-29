@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'color_models.dart';
 import 'theme.dart';
 import 'ui.dart';
 import 'l10n.dart';
@@ -16,10 +17,23 @@ class ColorSheet extends StatelessWidget {
     required this.onEyedropper,
     this.onClose,
     this.picking = false,
+    this.myPalette = const [],
+    this.myPaletteName = '',
+    this.onImportPalette,
+    this.onExportPalette,
+    this.advanced = false,
   });
 
   final Color color;
   final List<Color> recent, palette;
+
+  /// A palette the person imported or made, shown above the built-in one.
+  final List<Color> myPalette;
+  final String myPaletteName;
+  final VoidCallback? onImportPalette, onExportPalette;
+
+  /// Open the sliders and harmonies straight away.
+  final bool advanced;
   final ValueChanged<Color> onChanged;
 
   /// Starts or stops picking a colour from the canvas.
@@ -121,8 +135,27 @@ class ColorSheet extends StatelessWidget {
             ),
           ],
         ),
+        _ColorExtras(color: color, onChanged: onChanged, advanced: advanced),
         if (recent.isNotEmpty) ...[const SectionLabel('Recent'), swatches(recent)],
-        const SectionLabel('Palette'),
+        if (myPalette.isNotEmpty) ...[
+          SectionLabel(myPaletteName.isEmpty ? tr('My palette') : myPaletteName),
+          swatches(myPalette),
+        ],
+        Row(
+          children: [
+            const Expanded(child: SectionLabel('Palette')),
+            if (onImportPalette != null)
+              TextButton(
+                onPressed: onImportPalette,
+                child: Text(tr('Import'), style: TextStyle(color: c.text, fontWeight: FontWeight.w600)),
+              ),
+            if (onExportPalette != null)
+              TextButton(
+                onPressed: onExportPalette,
+                child: Text(tr('Export'), style: TextStyle(color: c.text, fontWeight: FontWeight.w600)),
+              ),
+          ],
+        ),
         swatches(palette),
         Padding(
           padding: const EdgeInsets.only(top: 14),
@@ -292,4 +325,186 @@ class _HuePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HuePainter old) => old.hue != hue;
+}
+
+/// The colour's name and lightness, and, under More, sliders for RGB, HSB,
+/// Lab and CMYK and colour harmonies.
+class _ColorExtras extends StatefulWidget {
+  const _ColorExtras({required this.color, required this.onChanged, required this.advanced});
+  final Color color;
+  final ValueChanged<Color> onChanged;
+  final bool advanced;
+
+  @override
+  State<_ColorExtras> createState() => _ColorExtrasState();
+}
+
+enum _Model { rgb, hsb, lab, cmyk }
+
+class _ColorExtrasState extends State<_ColorExtras> {
+  late bool _more = widget.advanced;
+  var _tab = 0;
+  var _model = _Model.hsb;
+  var _harmony = Harmony.complementary;
+
+  List<Widget> _sliders(Color col) {
+    Widget s(
+      String label,
+      double v,
+      double min,
+      double max,
+      Color Function(double) make, {
+      String Function(double)? text,
+    }) => LabeledSlider(
+      label: label,
+      value: v.clamp(min, max),
+      min: min,
+      max: max,
+      text: (text ?? (x) => x.round().toString())(v),
+      onChanged: (x) => widget.onChanged(make(x)),
+    );
+    switch (_model) {
+      case _Model.rgb:
+        int b(double v) => (v * 255).round();
+        return [
+          s('Red', col.r * 255, 0, 255, (x) => col.withValues(red: x / 255)),
+          s('Green', col.g * 255, 0, 255, (x) => col.withValues(green: x / 255)),
+          s('Blue', col.b * 255, 0, 255, (x) => col.withValues(blue: x / 255)),
+          Text('${b(col.r)}, ${b(col.g)}, ${b(col.b)}', textAlign: TextAlign.end),
+        ];
+      case _Model.hsb:
+        final h = HSVColor.fromColor(col);
+        return [
+          s('Hue', h.hue, 0, 360, (x) => h.withHue(x).toColor(), text: (x) => '${x.round()}°'),
+          s(
+            'Saturation',
+            h.saturation * 100,
+            0,
+            100,
+            (x) => h.withSaturation(x / 100).toColor(),
+            text: (x) => '${x.round()}%',
+          ),
+          s('Brightness', h.value * 100, 0, 100, (x) => h.withValue(x / 100).toColor(), text: (x) => '${x.round()}%'),
+        ];
+      case _Model.lab:
+        final l = toLab(col);
+        return [
+          s('Lightness', l.l, 0, 100, (x) => fromLab((l: x, a: l.a, b: l.b))),
+          s('Green to red', l.a, -128, 127, (x) => fromLab((l: l.l, a: x, b: l.b))),
+          s('Blue to yellow', l.b, -128, 127, (x) => fromLab((l: l.l, a: l.a, b: x))),
+        ];
+      case _Model.cmyk:
+        final k = toCmyk(col);
+        String pc(double x) => '${x.round()}%';
+        return [
+          s('Cyan', k.c * 100, 0, 100, (x) => fromCmyk((c: x / 100, m: k.m, y: k.y, k: k.k)), text: pc),
+          s('Magenta', k.m * 100, 0, 100, (x) => fromCmyk((c: k.c, m: x / 100, y: k.y, k: k.k)), text: pc),
+          s('Yellow', k.y * 100, 0, 100, (x) => fromCmyk((c: k.c, m: k.m, y: x / 100, k: k.k)), text: pc),
+          s('Black', k.k * 100, 0, 100, (x) => fromCmyk((c: k.c, m: k.m, y: k.y, k: x / 100)), text: pc),
+        ];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    final col = widget.color;
+    final name = colorName(col);
+    final value = valueOf(col);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 10),
+        Semantics(
+          liveRegion: true,
+          label: '${tr('Colour')}: $name',
+          excludeSemantics: true,
+          child: Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: Text(
+                  name[0].toUpperCase() + name.substring(1),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Text('${tr('Value')} ${(value * 100).round()}%', style: TextStyle(fontSize: 13, color: c.text2)),
+              Container(
+                width: 46,
+                height: 14,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: c.line),
+                  color: Color.from(alpha: 1, red: value, green: value, blue: value),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!_more)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: StudioButton(
+              'Sliders and harmonies',
+              kind: StudioButtonKind.soft,
+              onPressed: () => setState(() => _more = true),
+            ),
+          )
+        else ...[
+          const SizedBox(height: 8),
+          Segmented<int>(
+            items: const [(0, 'Sliders'), (1, 'Harmony')],
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+          ),
+          const SizedBox(height: 8),
+          if (_tab == 0) ...[
+            Segmented<_Model>(
+              items: const [(_Model.rgb, 'RGB'), (_Model.hsb, 'HSB'), (_Model.lab, 'Lab'), (_Model.cmyk, 'CMYK')],
+              value: _model,
+              onChanged: (v) => setState(() => _model = v),
+            ),
+            ..._sliders(col),
+          ] else ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final h in Harmony.values)
+                  ChoiceChip(
+                    label: Text(tr(h.label)),
+                    selected: h == _harmony,
+                    onSelected: (_) => setState(() => _harmony = h),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              spacing: 8,
+              children: [
+                for (final h in _harmony.of(col))
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      label: colorName(h),
+                      child: GestureDetector(
+                        onTap: () => widget.onChanged(h),
+                        child: Container(
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: h,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: c.line),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ],
+    );
+  }
 }

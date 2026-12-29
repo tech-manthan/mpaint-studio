@@ -29,6 +29,8 @@ class AppSettings extends ChangeNotifier {
   bool _showAdvanced = false;
   bool _showTips;
   final Set<String> _tipsSeen = {};
+  List<Color> _myPalette = const [];
+  String _myPaletteName = '';
 
   ThemeMode get theme => _theme;
   bool get leftHanded => _leftHanded;
@@ -55,6 +57,14 @@ class AppSettings extends ChangeNotifier {
 
   /// A short tip the first time each tool is used.
   bool get showTips => _showTips;
+
+  /// The person's own palette, imported or saved colour by colour.
+  List<Color> get myPalette => _myPalette;
+  String get myPaletteName => _myPaletteName;
+  void setMyPalette(String name, List<Color> colors) => _set(() {
+    _myPaletteName = name;
+    _myPalette = List.unmodifiable(colors.take(256));
+  });
 
   /// Whether the tip called [id] has been shown.
   bool tipSeen(String id) => _tipsSeen.contains(id);
@@ -117,6 +127,10 @@ class AppSettings extends ChangeNotifier {
     _showTips = j['showTips'] != false;
     final seen = j['tipsSeen'];
     if (seen is List) _tipsSeen.addAll(seen.whereType<String>());
+    final pal = j['myPalette'];
+    if (pal is List) _myPalette = List.unmodifiable([for (final v in pal.whereType<int>().take(256)) Color(v)]);
+    final pn = j['myPaletteName'];
+    if (pn is String) _myPaletteName = pn;
   }
 
   Map<String, Object> toJson() => {
@@ -137,6 +151,8 @@ class AppSettings extends ChangeNotifier {
     'showAdvanced': _showAdvanced,
     'showTips': _showTips,
     'tipsSeen': _tipsSeen.toList()..sort(),
+    'myPalette': [for (final c in _myPalette) c.toARGB32()],
+    'myPaletteName': _myPaletteName,
   };
 
   void _set(void Function() change) {

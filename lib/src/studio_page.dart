@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'color_models.dart';
 import 'color_panel.dart';
 import 'drawing_store.dart';
 import 'gallery_page.dart';
@@ -1463,6 +1464,44 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _showShortcuts() => unawaited(showDialog<void>(context: context, builder: (_) => const ShortcutsDialog()));
 
+  /// Opens a .gpl, .ase or .aco palette as My palette.
+  Future<void> _importPalette() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(label: 'Palettes', extensions: ['gpl', 'ase', 'aco']),
+      ],
+    );
+    if (file == null) return;
+    final name = file.name.replaceAll(RegExp(r'\.[^.]*$'), '');
+    final pal = PaletteFile.read(await file.readAsBytes(), fallbackName: name);
+    if (pal == null) {
+      _toast(tr('That file has no colours MPaint Studio can read'));
+      return;
+    }
+    _settings.setMyPalette(pal.name, pal.colors);
+    _toast(tr('Added ${pal.colors.length} colours as ${pal.name}'));
+  }
+
+  /// Shares My palette (or the built-in one and recent colours) as .ase
+  /// and .gpl files.
+  Future<void> _exportPalette() async {
+    final store = _store;
+    if (store == null) return;
+    final colors = _settings.myPalette.isNotEmpty ? _settings.myPalette : [..._recent, ...palette];
+    final name = _settings.myPaletteName.isNotEmpty ? _settings.myPaletteName : 'MPaint Studio';
+    final pal = PaletteFile(name, colors);
+    await store.exports.create(recursive: true);
+    final base = '${store.exports.path}/${name.replaceAll(RegExp(r'[^\w\- ]'), '_')}';
+    final ase = File('$base.ase'), gpl = File('$base.gpl');
+    await ase.writeAsBytes(pal.toAse());
+    await gpl.writeAsString(pal.toGpl());
+    try {
+      await SharePlus.instance.share(ShareParams(files: [XFile(ase.path), XFile(gpl.path)]));
+    } on Object {
+      _toast(tr('Saved to ${ase.path}'));
+    }
+  }
+
   /// Every tool, panel, brush and setting, for search.
   List<StudioCommand> _commands() {
     final c = _canvas;
@@ -1528,7 +1567,24 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['eyedropper', 'colour picker'],
         keys: 'I',
       ),
-      StudioCommand('Colours', tools, () => _openPanel(Panel.color), words: const ['palette', 'hex', 'color']),
+      StudioCommand(
+        'Colours',
+        tools,
+        () => _openPanel(Panel.color),
+        words: const ['palette', 'hex', 'color', 'rgb', 'hsb', 'lab', 'cmyk', 'harmony'],
+      ),
+      StudioCommand(
+        'Import a palette',
+        'Colour',
+        () => unawaited(_importPalette()),
+        words: const ['ase', 'aco', 'gpl', 'swatches'],
+      ),
+      StudioCommand(
+        'Export the palette',
+        'Colour',
+        () => unawaited(_exportPalette()),
+        words: const ['ase', 'gpl', 'swatches', 'share'],
+      ),
       StudioCommand('Layers', layer, () => _openPanel(Panel.layers), words: const ['opacity', 'blend mode']),
       StudioCommand('Brush settings', brushes, () {
         setState(() => _settingsPreset = _preset);
@@ -2131,6 +2187,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         palette: palette,
         picking: _picking,
         onChanged: _setColor,
+        myPalette: _settings.myPalette,
+        myPaletteName: _settings.myPaletteName,
+        onImportPalette: () => unawaited(_importPalette()),
+        onExportPalette: () => unawaited(_exportPalette()),
+        advanced: _settings.showAdvanced,
         onEyedropper: () => setState(() {
           _picking = true;
           _panel = Panel.none;
@@ -2461,6 +2522,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               palette: palette,
               picking: _picking,
               onChanged: _setColor,
+              myPalette: _settings.myPalette,
+              myPaletteName: _settings.myPaletteName,
+              onImportPalette: () => unawaited(_importPalette()),
+              onExportPalette: () => unawaited(_exportPalette()),
+              advanced: _settings.showAdvanced,
               onEyedropper: () => setState(() => _picking = true),
             ),
             const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider()),
