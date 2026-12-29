@@ -20,6 +20,7 @@ import 'package:file_selector/file_selector.dart';
 import 'adjust_sheet.dart';
 import 'reference_window.dart';
 import 'search_sheet.dart';
+import 'startup.dart';
 import 'text_sheet.dart';
 import 'theme.dart';
 import 'tips.dart';
@@ -629,6 +630,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// it started to that file once it has drawn, then closes.
   static final _smokeFile = Platform.environment['MPAINT_SMOKE_FILE'];
   int _smokeStage = 0;
+  int _smokeStartupMs = 0;
 
   void _smokeReport(String line, {int code = 0}) {
     final path = _smokeFile;
@@ -645,6 +647,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _smokeStep(MPaintCanvas c, MPaintStats s) {
     if (_smokeFile == null || _smokeStage >= 2) return;
     if (_smokeStage == 0 && s.frames > 0) {
+      // The first frame of the drawing is on screen: that is startup.
+      _smokeStartupMs = appClock.elapsedMilliseconds;
       // Draw a test stroke across the drawing.
       _smokeStage = 1;
       c.beginStroke(layer: _layer);
@@ -667,7 +671,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       _smokeStage = 2;
       _smokeReport(
         'ok adapter="${_engine?.adapterName}" frames=${s.frames} dabs=${s.dabs} '
-        'frame_ms=${s.frameMs.toStringAsFixed(1)} layers=${c.layers.length}',
+        'frame_ms=${s.frameMs.toStringAsFixed(1)} layers=${c.layers.length} startup_ms=$_smokeStartupMs',
       );
     }
   }

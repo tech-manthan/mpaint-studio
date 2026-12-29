@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'src/l10n.dart';
 import 'src/onboarding_page.dart';
 import 'src/settings.dart';
+import 'src/startup.dart';
 import 'src/studio_page.dart';
 import 'src/theme.dart';
 
 void main() {
+  appClock.start();
   LicenseRegistry.addLicense(() async* {
     for (final (name, file) in [
       ('Inter', 'Inter-OFL.txt'),
