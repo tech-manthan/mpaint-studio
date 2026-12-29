@@ -264,6 +264,38 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// colour-blind person would see it.
   ViewCheck _check = ViewCheck.none;
 
+  /// While the history slider shows: how many steps are done, of how many.
+  int? _historyAt;
+  int _historyTotal = 0;
+
+  void _openHistory() {
+    final s = _canvas?.stats;
+    if (s == null) return;
+    _closeAll();
+    setState(() {
+      _panel = Panel.none;
+      _historyTotal = s.undoSteps + s.redoSteps;
+      _historyAt = s.undoSteps;
+    });
+    if (_historyTotal == 0) _toast(tr('Nothing to step through yet'));
+    _tipFor('history');
+  }
+
+  /// Undoes or redoes until [target] steps are done.
+  void _historyTo(int target) {
+    final c = _canvas, at = _historyAt;
+    if (c == null || at == null) return;
+    final t = target.clamp(0, _historyTotal);
+    for (var i = at; i > t; i--) {
+      c.undo();
+    }
+    for (var i = at; i < t; i++) {
+      c.redo();
+    }
+    setState(() => _historyAt = t);
+    _refreshReferenceSoon();
+  }
+
   /// The hand: one finger moves the drawing instead of painting.
   bool _hand = false;
 
@@ -2038,6 +2070,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       if (_check != ViewCheck.none)
         StudioCommand('Normal colours', viewS, () => setState(() => _check = ViewCheck.none)),
       StudioCommand(
+        'Step through history',
+        'Edit',
+        _openHistory,
+        words: const ['undo', 'redo', 'history', 'timeline', 'scrub', 'go back'],
+      ),
+      StudioCommand(
         'Pen pressure',
         'Settings',
         () => unawaited(
@@ -2226,6 +2264,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         LogicalKeyboardKey.keyU when !repeat => () => _openPanel(Panel.adjust),
         LogicalKeyboardKey.keyK || LogicalKeyboardKey.keyF when !repeat => () => unawaited(_openSearch()),
         LogicalKeyboardKey.keyX when shift && !repeat => _startLiquify,
+        LogicalKeyboardKey.keyH when shift && !repeat => _openHistory,
         _ => null,
       };
     } else if (repeat) {
@@ -2363,6 +2402,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onFourFingerTap: () => setState(() => _barsHidden = !_barsHidden),
       onShapeSnapped: _settings.quickShape && !moving && !selecting ? _showShape : null,
       onStrokeEnd: () {
+        // A new stroke drops the steps after it, so the slider starts over.
+        if (_historyAt != null) setState(() => _historyAt = null);
         _adjustPreviewed = false;
         _rememberColor();
         _refreshReferenceSoon();
@@ -2467,7 +2508,14 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final fillBar = _tool == Tool.clone
         ? CloneBar(picking: _cloneSource == null, onSource: _pickCloneSourceAgain, onDone: () => _pickTool(Tool.brush))
         : FillBar(mode: _fillMode, onMode: (m) => setState(() => _fillMode = m));
-    final animBar = _animating
+    final animBar = _historyAt != null
+        ? HistoryBar(
+            at: _historyAt!,
+            total: _historyTotal,
+            onChanged: _historyTo,
+            onDone: () => setState(() => _historyAt = null),
+          )
+        : _animating
         ? AnimationBar(
             count: _frames.length,
             current: _playing ? _playFrame : _frameIndex,
@@ -2885,6 +2933,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onCheck: () => _openPanel(Panel.check),
               onComic: () => _openPanel(Panel.comic),
               onTemplates: () => _openPanel(Panel.templates),
+              onHistory: _openHistory,
               checkOn: _check != ViewCheck.none,
               onSearch: () => unawaited(_openSearch()),
               onPenOnly: (v) => _settings.penOnly = v,
@@ -2981,6 +3030,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onCheck: () => _openPanel(Panel.check),
       onComic: () => _openPanel(Panel.comic),
       onTemplates: () => _openPanel(Panel.templates),
+      onHistory: _openHistory,
       onSearch: () => unawaited(_openSearch()),
       onWand: () {
         _pickTool(Tool.select);

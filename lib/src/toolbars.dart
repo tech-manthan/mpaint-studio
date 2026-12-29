@@ -747,6 +747,43 @@ class ViewPad extends StatelessWidget {
   );
 }
 
+/// Steps back and forward through the drawing's history with a slider.
+class HistoryBar extends StatelessWidget {
+  const HistoryBar({super.key, required this.at, required this.total, required this.onChanged, required this.onDone});
+
+  /// Steps done now, out of [total].
+  final int at, total;
+  final ValueChanged<int> onChanged;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudioColors.of(context);
+    return Pill(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Text(
+            '${tr('Step')} $at / $total',
+            style: TextStyle(fontSize: 13, color: c.text2, fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ),
+        SizedBox(
+          width: 200,
+          child: Slider(
+            value: at.toDouble(),
+            max: total.toDouble().clamp(1, double.infinity),
+            divisions: total > 0 ? total : null,
+            semanticFormatterCallback: (v) => '${tr('Step')} ${v.round()} / $total',
+            onChanged: total == 0 ? null : (v) => onChanged(v.round()),
+          ),
+        ),
+        ToolButton(icon: 'check', label: tr('Done with history'), onPressed: onDone),
+      ],
+    );
+  }
+}
+
 /// The clone tool's bar: pick a new source, or finish.
 class CloneBar extends StatelessWidget {
   const CloneBar({super.key, required this.picking, required this.onSource, required this.onDone});

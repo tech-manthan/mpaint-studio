@@ -67,6 +67,7 @@ class LaptopMenuActions {
     this.onCheck,
     this.onComic,
     this.onTemplates,
+    this.onHistory,
     required this.onShortcuts,
     required this.onAbout,
     required this.dark,
@@ -102,6 +103,9 @@ class LaptopMenuActions {
 
   /// Writing lines, rangoli and mandala starts.
   final VoidCallback? onTemplates;
+
+  /// The history slider.
+  final VoidCallback? onHistory;
 }
 
 /// The bar across the top of the laptop layout: the menus, the drawing's
@@ -157,6 +161,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Undo', a.onUndo, shortcut: cmd(LogicalKeyboardKey.keyZ)),
                   item('Redo', a.onRedo, shortcut: cmd(LogicalKeyboardKey.keyZ, shift: true)),
                   const Divider(),
+                  item('Step through history…', a.onHistory, shortcut: cmd(LogicalKeyboardKey.keyH, shift: true)),
                   item(
                     'Pick a colour from the drawing',
                     a.onEyedropper,
@@ -331,6 +336,7 @@ const keyboardShortcuts = [
   ('Ctrl N, Ctrl E', 'New drawing, share'),
   ('Ctrl U', 'Adjust colours and filters'),
   ('Ctrl Shift X', 'Liquify'),
+  ('Ctrl Shift H', 'Step through history'),
   ('Enter, Esc', 'Keep or cancel a liquify'),
   ('Ctrl K', 'Find a tool or setting'),
   ('C', 'Clone'),

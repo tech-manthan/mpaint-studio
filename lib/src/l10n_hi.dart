@@ -773,4 +773,11 @@ const hindiStrings = <String, String>{
   'Exporting': 'एक्सपोर्ट हो रहा है',
   'Some drawings could not be exported': 'कुछ ड्रॉइंग एक्सपोर्ट नहीं हो सकीं',
   'Saved in': 'यहाँ सहेजा गया',
+  'Step': 'चरण',
+  'Done with history': 'इतिहास बंद करें',
+  'Step through history': 'इतिहास में आगे-पीछे जाएँ',
+  'Step through history…': 'इतिहास में आगे-पीछे जाएँ…',
+  'Nothing to step through yet': 'अभी आगे-पीछे जाने के लिए कुछ नहीं है',
+  'Slide back to see any earlier step. Drawing from there starts a new path and drops the later steps.':
+      'किसी भी पिछले चरण को देखने के लिए पीछे खिसकाएँ। वहाँ से ड्रॉ करने पर नया रास्ता शुरू होता है और बाद के चरण हट जाते हैं।',
 };

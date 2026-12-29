@@ -1,6 +1,7 @@
 // The drawing screen with the real engine. Runs when MPAINT_FFI_LIB points
 // at a desktop build of the engine (see docs/TESTING.md); skipped otherwise.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -14,6 +15,7 @@ import 'package:mpaint_studio/src/settings.dart';
 import 'package:mpaint_studio/src/studio_page.dart';
 import 'package:mpaint_studio/src/theme.dart';
 import 'package:mpaint_studio/src/ui.dart';
+import 'package:mpaint_studio/src/toolbars.dart';
 
 final _skip = Platform.environment['MPAINT_FFI_LIB'] == null ? 'needs MPAINT_FFI_LIB' : null;
 
@@ -679,6 +681,39 @@ void main() {
     expect(mc.symmetry.kind, MPaintSymmetryKind.quadrant);
     tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
     await tester.pump();
+    // The history slider steps back and forward.
+    final layerId = mc.layers.last.id;
+    await waitFor(() => false);
+    final start = mc.stats.undoSteps;
+    for (var k = 0; k < 3; k++) {
+      mc.beginStroke(layer: layerId);
+      mc.pushSamples(
+        Float32List.fromList([
+          for (var i = 0; i < 10; i++) ...[100.0 + i * 5, 100.0 + k * 20, 1, 0, 0, i * 4.0, 0],
+        ]),
+      );
+      mc.endStroke();
+    }
+    await waitFor(() => mc.stats.undoSteps == start + 3);
+    final before = mc.stats.undoSteps;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    var bar = tester.widget<HistoryBar>(find.byType(HistoryBar));
+    expect((bar.at, bar.total), (before, before));
+    bar.onChanged(before - 2);
+    await waitFor(() => mc.stats.undoSteps == before - 2);
+    expect(mc.stats.redoSteps, 2);
+    bar = tester.widget<HistoryBar>(find.byType(HistoryBar));
+    bar.onChanged(before);
+    await waitFor(() => mc.stats.redoSteps == 0);
+    expect(mc.stats.undoSteps, before);
+    await tester.tap(find.byTooltip('Done with history'));
+    await tester.pump();
+    expect(find.byType(HistoryBar), findsNothing);
     // C picks the clone tool: the first tap sets where to copy from, and
     // strokes after it copy from there.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);

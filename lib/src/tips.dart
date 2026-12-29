@@ -20,5 +20,6 @@ const Map<String, String> firstUseTips = {
       'Draw on the Art layer under the panels. The gaps and margin stay clean, and you can move the borders like any layer.',
   'lines': 'Write on the layer above the lines. Hide the Writing lines layer before you share, or keep it.',
   'rangoli': 'Draw near the middle: every stroke repeats round it. Your palette has rangoli colours if it was empty.',
+  'history': 'Slide back to see any earlier step. Drawing from there starts a new path and drops the later steps.',
   'search': 'Type part of a tool or setting name, like blur or grid, and pick it from the list.',
 };
