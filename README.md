@@ -22,7 +22,7 @@ More (or always open, with a switch in Settings):
   (saved sets of which layers show), lasso selection, move, turn, flip.
 - **Colour:** wheel, RGB/HSB/Lab/CMYK, colour names, harmonies, palettes
   in and out, colour-blind and greyscale preview, print preview.
-- **Looks:** hue, levels, curves, colour balance, gradient map, blurs,
+- **Looks:** hue, levels, colour balance, gradient map, blurs,
   sharpen, noise, pixelate, halftone, glitch, glow, posterize, patterns,
   watercolour edges, thick paint.
 - **Comics and lettering:** panel layouts, speech, thought and shout
