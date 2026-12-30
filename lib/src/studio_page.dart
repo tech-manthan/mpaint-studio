@@ -875,6 +875,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       await _shareAnimation(video: true);
       return;
     }
+    if (format case ShareFormat.svg || ShareFormat.vectorPdf) {
+      final out = store.exportFile(f, format == ShareFormat.svg ? 'svg' : 'pdf');
+      try {
+        await c.exportVector(out.path);
+        await SharePlus.instance.share(ShareParams(files: [XFile(out.path)]));
+      } on MPaintException catch (e) {
+        _toast(tr('Couldn\'t export: ${e.message}'));
+      } on Object {
+        _toast(tr('Saved to ${out.path}'));
+      }
+      return;
+    }
     if (format == ShareFormat.cmykTiff) {
       final profiles = _printProfiles;
       if (profiles == null) return;
@@ -907,7 +919,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ShareFormat.psd => 'psd',
       ShareFormat.layersPng => 'zip',
       ShareFormat.tiff || ShareFormat.cmykTiff => 'tif',
-      ShareFormat.pdf => 'pdf',
+      ShareFormat.pdf || ShareFormat.vectorPdf => 'pdf',
+      ShareFormat.svg => 'svg',
       // Animations are written by _shareFrames.
       ShareFormat.video || ShareFormat.animationVideo => 'mp4',
       ShareFormat.gif || ShareFormat.apng || ShareFormat.pngFrames || ShareFormat.flipbookPdf => 'gif',

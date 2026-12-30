@@ -944,12 +944,20 @@ const hindiStrings = <String, String>{
   'Brush colour in ink': 'स्याही में ब्रश का रंग',
   'prints duller': 'फीका छपेगा',
   'That profile can\'t be used': 'वह प्रोफ़ाइल इस्तेमाल नहीं हो सकती',
-  'Printer: a typical press on coated paper. For exact colours, use your print shop\'s profile.': 'प्रिंटर: कोटेड काग़ज़ पर आम छपाई मशीन। सटीक रंगों के लिए अपनी प्रिंट शॉप की प्रोफ़ाइल इस्तेमाल करें।',
+  'Printer: a typical press on coated paper. For exact colours, use your print shop\'s profile.':
+      'प्रिंटर: कोटेड काग़ज़ पर आम छपाई मशीन। सटीक रंगों के लिए अपनी प्रिंट शॉप की प्रोफ़ाइल इस्तेमाल करें।',
   'Printer': 'प्रिंटर',
   'Use a print shop\'s profile…': 'प्रिंट शॉप की प्रोफ़ाइल इस्तेमाल करें…',
   'Use the built-in profile': 'पहले से मौजूद प्रोफ़ाइल इस्तेमाल करें',
   'Dots per inch': 'डॉट्स प्रति इंच',
   'CMYK TIFF for print shops': 'प्रिंट शॉप के लिए CMYK TIFF',
-  'Ink colours with the printer profile inside, for shops that ask for CMYK': 'स्याही के रंग, प्रिंटर प्रोफ़ाइल के साथ, उन दुकानों के लिए जो CMYK माँगती हैं',
+  'Ink colours with the printer profile inside, for shops that ask for CMYK':
+      'स्याही के रंग, प्रिंटर प्रोफ़ाइल के साथ, उन दुकानों के लिए जो CMYK माँगती हैं',
   'Less': 'कम',
+  'SVG with sharp lines': 'तीखी रेखाओं वाला SVG',
+  'Stroke layers stay sharp at any size. Opens in Inkscape, Illustrator and browsers':
+      'स्ट्रोक लेयर किसी भी आकार में तीखी रहती हैं। Inkscape, Illustrator और ब्राउज़र में खुलता है',
+  'PDF with sharp lines': 'तीखी रेखाओं वाला PDF',
+  'Stroke layers stay sharp at any size, for print and design tools':
+      'स्ट्रोक लेयर किसी भी आकार में तीखी रहती हैं, छपाई और डिज़ाइन टूल के लिए',
 };

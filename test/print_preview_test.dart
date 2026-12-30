@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/print_preview.dart';
+import 'package:mpaint_studio/src/sheets.dart';
+import 'package:mpaint_studio/src/theme.dart';
 
 final _skip = Platform.environment['MPAINT_FFI_LIB'] == null ? 'needs MPAINT_FFI_LIB' : null;
 
@@ -64,5 +66,28 @@ void main() {
     expect(error, isA<MPaintException>());
     expect(File('${dir.path}/p.icc').existsSync(), isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Share offers sharp SVG and PDF and CMYK TIFF under more formats', (tester) async {
+    ShareFormat? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ShareSheet(title: 'A', subtitle: 'B', advanced: true, onShare: (f) => picked = f),
+          ),
+        ),
+      ),
+    );
+    for (final t in ['SVG with sharp lines', 'PDF with sharp lines', 'CMYK TIFF for print shops']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    await tester.ensureVisible(find.text('SVG with sharp lines'));
+    await tester.tap(find.text('SVG with sharp lines'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Share'));
+    await tester.tap(find.text('Share'));
+    expect(picked, ShareFormat.svg);
   });
 }
