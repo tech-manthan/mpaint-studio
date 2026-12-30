@@ -102,6 +102,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Each brush as the person has set it up.
   final Map<BrushPreset, BrushSettings> _brushes = {for (final p in BrushPreset.values) p: BrushSettings.preset(p)};
   BrushSettings get _brush => _brushes[_preset] ?? BrushSettings.preset(_preset);
+
+  /// Picture tips given to brushes; a brush missing here is round.
+  final Map<BrushPreset, MPaintBrushTip> _tips = {};
   double get _maxSize => switch (_preset) {
     // Scatter brushes throw dots many radii away, so their dots stay small.
     BrushPreset.spray || BrushPreset.stipple || BrushPreset.splatter || BrushPreset.sparkle => 30,
@@ -1024,6 +1027,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     // Smudging uses the brush's shape with a soft edge and a strong pull,
     // with dabs a little further apart: it carries the paint most of the way
     // along the drag, with about a third fewer GPU passes.
+    _canvas?.setBrushTip(_tool == Tool.smudge ? null : _tips[_preset]);
     _canvas?.setBrush(
       _tool == Tool.smudge
           ? brush.copyWith(flow: 0.9, hardness: 0.3, grain: 0, spacing: brush.spacing < 0.12 ? 0.12 : brush.spacing)
@@ -1275,6 +1279,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   void _pickPreset(BrushPreset p) {
     setState(() {
+      _tips.remove(p);
       _preset = p;
       _tool = Tool.brush;
       _paintTool = Tool.brush;
@@ -1286,6 +1291,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _pickMine(MyBrush b) {
     setState(() {
       _brushes[b.preset] = b.settings;
+      if (b.tip == null) {
+        _tips.remove(b.preset);
+      } else {
+        _tips[b.preset] = b.tip!;
+      }
       _preset = b.preset;
       _tool = Tool.brush;
       _paintTool = Tool.brush;
@@ -1322,18 +1332,56 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     controller.dispose();
     final n = name?.trim() ?? '';
     if (n.isEmpty || !mounted) return;
-    final b = MyBrush(n, p, _brushes[p] ?? BrushSettings.preset(p));
+    final b = MyBrush(n, p, _brushes[p] ?? BrushSettings.preset(p), tip: _tips[p]);
     _settings.myBrushes = [..._settings.myBrushes.where((x) => x.name != n), b];
     _toast(tr('Saved $n in My brushes'));
   }
 
-  Future<void> _importBrushes() async {
+  void _setTip(BrushPreset p, MPaintBrushTip? t) {
+    setState(() {
+      if (t == null) {
+        _tips.remove(p);
+      } else {
+        _tips[p] = t;
+      }
+    });
+    if (p == _preset) _applyBrush();
+  }
+
+  /// Makes the brush in the settings panel's tip from a picture.
+  Future<void> _tipFromPicture() async {
     final file = await openFile(
       acceptedTypeGroups: [
-        const XTypeGroup(label: 'Brushes', extensions: ['mpbrush', 'json']),
+        const XTypeGroup(label: 'Pictures', extensions: ['png', 'jpg', 'jpeg']),
       ],
     );
     if (file == null) return;
+    try {
+      final got = await MPaintBrushImport.read(await file.readAsBytes());
+      _setTip(_settingsPreset, got.first.tip);
+    } on MPaintException {
+      _toast(tr('That picture has nothing to make a tip from'));
+    }
+  }
+
+  /// The most brushes kept from one imported file.
+  static const _maxImported = 60;
+
+  Future<void> _importBrushes() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(
+          label: 'Brushes',
+          extensions: ['mpbrush', 'json', 'abr', 'brush', 'brushset', 'png', 'jpg', 'jpeg'],
+        ),
+      ],
+    );
+    if (file == null) return;
+    final ext = file.name.split('.').last.toLowerCase();
+    if (ext != 'mpbrush' && ext != 'json') {
+      await _importOtherBrushes(file.name, await file.readAsBytes());
+      return;
+    }
     final got = MyBrushFile.decode(await file.readAsString());
     if (got == null || got.isEmpty) {
       _toast(tr('That file has no MPaint Studio brushes'));
@@ -1342,6 +1390,43 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final names = got.map((b) => b.name).toSet();
     _settings.myBrushes = [..._settings.myBrushes.where((b) => !names.contains(b.name)), ...got];
     _toast(tr('Added ${got.length} brushes'));
+  }
+
+  /// Photoshop and Procreate brushes, or a picture, as My brushes: each
+  /// keeps its tip and spacing and starts from the ink pen's settings.
+  Future<void> _importOtherBrushes(String fileName, Uint8List bytes) async {
+    final List<MPaintImportedBrush> got;
+    try {
+      got = await MPaintBrushImport.read(bytes);
+    } on MPaintException {
+      _toast(tr('That file has no brushes MPaint Studio can read'));
+      return;
+    }
+    final stem = fileName.replaceAll(RegExp(r'\.[^.]*$'), '');
+    final base = BrushSettings.preset(BrushPreset.ink);
+    final used = _settings.myBrushes.map((b) => b.name).toSet();
+    final made = <MyBrush>[];
+    for (final (i, b) in got.take(_maxImported).indexed) {
+      var name = b.name.trim().isNotEmpty ? b.name.trim() : (got.length == 1 ? stem : '$stem ${i + 1}');
+      if (name.length > 40) name = name.substring(0, 40);
+      while (!used.add(name)) {
+        name = '$name 2';
+      }
+      made.add(
+        MyBrush(
+          name,
+          BrushPreset.ink,
+          base.copyWith(radius: 24, spacing: (b.spacing ?? 0.2).clamp(0.02, 2.0).toDouble(), smoothing: 0.3),
+          tip: b.tip,
+        ),
+      );
+    }
+    _settings.myBrushes = [..._settings.myBrushes, ...made];
+    _toast(
+      got.length > _maxImported
+          ? tr('Added the first $_maxImported of ${got.length} brushes')
+          : tr('Added ${made.length} brushes'),
+    );
   }
 
   Future<void> _exportBrushes() async {
@@ -2500,7 +2585,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       StudioCommand('All brushes', brushes, () => _openPanel(Panel.brushes)),
       for (final b in _settings.myBrushes)
         StudioCommand(b.name, 'My brushes', () => _pickMine(b), words: const ['brush']),
-      StudioCommand('Import brushes', brushes, () => unawaited(_importBrushes()), words: const ['mpbrush']),
+      StudioCommand(
+        'Import brushes',
+        brushes,
+        () => unawaited(_importBrushes()),
+        words: const ['mpbrush', 'abr', 'photoshop', 'procreate', 'brushset', 'stamp'],
+      ),
       if (_settings.myBrushes.isNotEmpty)
         StudioCommand('Export my brushes', brushes, () => unawaited(_exportBrushes()), words: const ['share']),
       for (final p in BrushPreset.values)
@@ -3358,6 +3448,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         advanced: _settings.showAdvanced,
         wet: _settings.wetFor(_settingsPreset.name.toLowerCase()),
         onWet: (v) => setState(() => _settings.setWet(_settingsPreset.name.toLowerCase(), v)),
+        tip: _tips[_settingsPreset],
+        onTip: (t) => _setTip(_settingsPreset, t),
+        onTipFromPicture: () => unawaited(_tipFromPicture()),
         onSave: () => unawaited(_saveMine()),
         onBack: () => setState(() => _panel = Panel.brushes),
         onClose: _closeAll,
@@ -3830,6 +3923,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         advanced: _settings.showAdvanced,
         wet: _settings.wetFor(_settingsPreset.name.toLowerCase()),
         onWet: (v) => setState(() => _settings.setWet(_settingsPreset.name.toLowerCase(), v)),
+        tip: _tips[_settingsPreset],
+        onTip: (t) => _setTip(_settingsPreset, t),
+        onTipFromPicture: () => unawaited(_tipFromPicture()),
         onSave: () => unawaited(_saveMine()),
         onClose: _closeAll,
       ),

@@ -5,14 +5,22 @@ import 'package:mpaint/mpaint.dart';
 /// A brush the person saved or imported: one of the built-in brushes with
 /// their own values and name.
 class MyBrush {
-  const MyBrush(this.name, this.preset, this.settings);
+  const MyBrush(this.name, this.preset, this.settings, {this.tip});
   final String name;
+
+  /// A picture tip, or null for the preset's round tip.
+  final MPaintBrushTip? tip;
 
   /// The built-in brush it starts from, which sets its tip and preview.
   final BrushPreset preset;
   final BrushSettings settings;
 
-  Map<String, Object> toJson() => {'name': name, 'base': preset.name, 'settings': settings.toJson()};
+  Map<String, Object> toJson() => {
+    'name': name,
+    'base': preset.name,
+    'settings': settings.toJson(),
+    if (tip != null) 'tip': tip!.toJson(),
+  };
 
   static MyBrush? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -24,6 +32,7 @@ class MyBrush {
       clean.isEmpty ? 'Brush' : (clean.length > 40 ? clean.substring(0, 40) : clean),
       preset,
       BrushSettings.fromJson(settings.cast<String, Object?>()),
+      tip: MPaintBrushTip.fromJson(j['tip']),
     );
   }
 }

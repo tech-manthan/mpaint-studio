@@ -1,3 +1,4 @@
+import 'package:mpaint_studio/src/tip_shapes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
@@ -56,5 +57,47 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Night sky'));
     expect(picked?.name, 'Night sky');
+  });
+
+  test('a brush keeps its picture tip, and every tip shape has paint', () {
+    for (final shape in TipShape.values) {
+      final t = shape.make();
+      expect(t.alpha.where((a) => a > 128).length, greaterThan(40), reason: shape.name);
+      expect(shape.make(), t, reason: 'the same every time');
+    }
+    final tip = TipShape.leaf.make();
+    final b = MyBrush('Leafy', BrushPreset.ink, BrushSettings.preset(BrushPreset.ink), tip: tip);
+    final back = MyBrushFile.decode(MyBrushFile.encode([b]))!.single;
+    expect(back.tip, tip);
+    expect(
+      MyBrushFile.decode(
+        MyBrushFile.encode([MyBrush('Plain', BrushPreset.ink, BrushSettings.preset(BrushPreset.ink))]),
+      )!.single.tip,
+      isNull,
+    );
+  });
+
+  testWidgets('the tip picker offers round, shapes and a picture', (tester) async {
+    MPaintBrushTip? picked = TipShape.star.make();
+    var asked = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, set) =>
+                TipPicker(tip: picked, onTip: (t) => set(() => picked = t), onFromPicture: () => asked = true),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Round'));
+    await tester.pump();
+    expect(picked, isNull);
+    await tester.tap(find.byTooltip('Splatter'));
+    await tester.pump();
+    expect(picked, TipShape.splatter.make());
+    await tester.tap(find.byTooltip('Make a tip from a picture'));
+    expect(asked, isTrue);
   });
 }

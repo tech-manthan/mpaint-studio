@@ -3,6 +3,7 @@ import 'package:mpaint/mpaint.dart';
 
 import 'preset_previews.dart';
 import 'theme.dart';
+import 'tip_shapes.dart';
 import 'toolbars.dart';
 import 'gallery_page.dart';
 import 'ui.dart';
@@ -209,7 +210,7 @@ class _BrushesSheetState extends State<BrushesSheet> {
             children: [
               for (final b in mine)
                 InputChip(
-                  avatar: StudioIcon(presetIcon(b.preset), size: 16),
+                  avatar: b.tip != null ? TipThumb(b.tip, size: 18) : StudioIcon(presetIcon(b.preset), size: 16),
                   label: Text(b.name),
                   onPressed: () => widget.onPickMine?.call(b),
                   onDeleted: widget.onDeleteMine == null ? null : () => widget.onDeleteMine!(b),
@@ -284,9 +285,17 @@ class BrushSettingsSheet extends StatefulWidget {
     this.onSave,
     this.wet,
     this.onWet,
+    this.tip,
+    this.onTip,
+    this.onTipFromPicture,
   });
   final BrushPreset preset;
   final BrushSettings brush;
+
+  /// The brush's picture tip, or null for round; [onTip] changes it.
+  final MPaintBrushTip? tip;
+  final ValueChanged<MPaintBrushTip?>? onTip;
+  final VoidCallback? onTipFromPicture;
 
   /// How much water the brush carries when it paints wet, or null when dry.
   final double? wet;
@@ -359,6 +368,8 @@ class _BrushSettingsSheetState extends State<BrushSettingsSheet> {
         ),
       ],
       [
+        if (widget.onTip != null)
+          TipPicker(tip: widget.tip, onTip: widget.onTip!, onFromPicture: widget.onTipFromPicture),
         LabeledSlider(
           label: tr('Hardness'),
           value: b.hardness,

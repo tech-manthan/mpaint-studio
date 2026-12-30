@@ -886,4 +886,15 @@ const hindiStrings = <String, String>{
   'Each layer as a PNG (.zip)': 'हर लेयर एक PNG (.zip)',
   'One see-through picture per layer, for games, motion and web':
       'हर लेयर की एक पारदर्शी तस्वीर, गेम, मोशन और वेब के लिए',
+  'Leaf': 'पत्ता',
+  'Star': 'तारा',
+  'Bristles': 'रेशे',
+  'Round': 'गोल',
+  'Your tip': 'आपकी नोक',
+  'Make a tip from a picture': 'तस्वीर से नोक बनाएँ',
+  'Tip shape': 'नोक का आकार',
+  'A picture works best as a dark mark on white, or a shape on a see-through background.':
+      'तस्वीर सफ़ेद पर गहरे निशान, या पारदर्शी पृष्ठभूमि पर आकार के रूप में सबसे अच्छी चलती है।',
+  'That picture has nothing to make a tip from': 'उस तस्वीर में नोक बनाने लायक कुछ नहीं है',
+  'That file has no brushes MPaint Studio can read': 'उस फ़ाइल में ऐसे ब्रश नहीं हैं जिन्हें MPaint Studio पढ़ सके',
 };
