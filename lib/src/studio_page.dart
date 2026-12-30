@@ -875,6 +875,19 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       await _shareAnimation(video: true);
       return;
     }
+    if (format == ShareFormat.cmykTiff) {
+      final profiles = _printProfiles;
+      if (profiles == null) return;
+      final printer = await profiles.load();
+      try {
+        await _shareCmyk(await printer.cmykTiff(c.snapshot(), c.width, c.height));
+      } on MPaintException catch (e) {
+        _toast(tr('Couldn\'t export: ${e.message}'));
+      } finally {
+        printer.dispose();
+      }
+      return;
+    }
     if (format == ShareFormat.layersPng) {
       final out = store.exportFile(f, 'zip');
       try {
@@ -893,7 +906,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ShareFormat.ora => 'ora',
       ShareFormat.psd => 'psd',
       ShareFormat.layersPng => 'zip',
-      ShareFormat.tiff => 'tif',
+      ShareFormat.tiff || ShareFormat.cmykTiff => 'tif',
       ShareFormat.pdf => 'pdf',
       // Animations are written by _shareFrames.
       ShareFormat.video || ShareFormat.animationVideo => 'mp4',
@@ -2260,18 +2273,45 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// Shows how the drawing may look printed in CMYK.
   void _openPrintPreview() {
-    final c = _canvas;
-    if (c == null) return;
+    final c = _canvas, profiles = _printProfiles;
+    if (c == null || profiles == null) return;
     _closeAll();
     final px = c.snapshot();
     unawaited(
       Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => PrintPreviewPage(rgba: px, width: c.width, height: c.height),
+          builder: (_) => PrintPreviewPage(
+            rgba: px,
+            width: c.width,
+            height: c.height,
+            profiles: profiles,
+            color: _color,
+            onSave: _shareCmyk,
+          ),
         ),
       ),
     );
+  }
+
+  /// Where a print shop's colour profile is kept once chosen.
+  PrintProfiles? get _printProfiles {
+    final store = _store;
+    return store == null ? null : PrintProfiles(File('${store.root.path}/.print-profile.icc'));
+  }
+
+  /// Saves a CMYK TIFF in Exports and opens the share sheet.
+  Future<void> _shareCmyk(Uint8List tiff) async {
+    final store = _store, f = _file;
+    if (store == null || f == null) return;
+    final out = store.exportFile(f, 'cmyk.tif');
+    await out.parent.create(recursive: true);
+    await out.writeAsBytes(tiff, flush: true);
+    try {
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'image/tiff')]));
+    } on Object {
+      _toast(tr('Saved to ${out.path}'));
+    }
   }
 
   /// Puts comic panel borders on a new layer at the top, filling the

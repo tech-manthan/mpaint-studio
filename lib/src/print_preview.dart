@@ -1,172 +1,204 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mpaint/mpaint.dart';
 
-import 'color_models.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'ui.dart';
 
-/// Roughly the most colourful a typical coated-paper CMYK print gets at
-/// each hue: (hue in degrees, chroma, lightness where that chroma is).
-/// Read off published press gamut charts; an estimate, not a profile.
-const _press = [
-  (0.0, 72.0, 48.0), // magenta-red
-  (30.0, 78.0, 50.0), // red
-  (70.0, 80.0, 65.0), // orange
-  (95.0, 92.0, 88.0), // yellow
-  (135.0, 75.0, 55.0), // green
-  (195.0, 50.0, 55.0), // cyan
-  (250.0, 55.0, 32.0), // blue
-  (305.0, 62.0, 30.0), // violet
-  (340.0, 74.0, 46.0), // magenta
-];
+/// Where the print shop's profile is kept once chosen, and loading it.
+class PrintProfiles {
+  const PrintProfiles(this.file);
 
-/// Paper is not as white, and the darkest ink not as black, as a screen.
-const _paperL = 95.0, _inkL = 14.0;
+  /// The chosen profile; missing when the built-in one is used.
+  final File file;
 
-/// The most chroma a print reaches at hue [h] (degrees) and lightness [l].
-double pressChroma(double h, double l) {
-  final hh = h % 360;
-  var i = 0;
-  while (i < _press.length - 1 && _press[i + 1].$1 <= hh) {
-    i++;
-  }
-  final a = _press[i], b = _press[(i + 1) % _press.length];
-  final span = ((b.$1 - a.$1) % 360 + 360) % 360;
-  final t = span == 0 ? 0.0 : ((hh - a.$1) % 360 + 360) % 360 / span;
-  final cMax = a.$2 + (b.$2 - a.$2) * t, lPeak = a.$3 + (b.$3 - a.$3) * t;
-  // Less chroma towards paper white and ink black.
-  final f = l >= lPeak ? (_paperL - l) / (_paperL - lPeak) : (l - _inkL) / (lPeak - _inkL);
-  return cMax * f.clamp(0.0, 1.0);
-}
-
-/// How [lab] would look printed: lightness squeezed between ink and paper,
-/// chroma cut to what the press reaches.
-Lab printLab(Lab lab) {
-  final l = _inkL + (lab.l.clamp(0.0, 100.0) / 100) * (_paperL - _inkL);
-  final c = math.sqrt(lab.a * lab.a + lab.b * lab.b);
-  final h = math.atan2(lab.b, lab.a) * 180 / math.pi;
-  final m = pressChroma(h, l);
-  final k = c > m && c > 0 ? m / c : 1.0;
-  return (l: l, a: lab.a * k, b: lab.b * k);
-}
-
-/// The result of [estimatePrint]: the picture as it may print, the areas
-/// that change most marked, and how much of the drawing that is.
-class PrintEstimate {
-  const PrintEstimate(this.width, this.height, this.printed, this.marked, this.changedShare);
-  final int width, height;
-  final Uint8List printed, marked;
-
-  /// Part of the visible pixels (0..1) whose colour changes noticeably.
-  final double changedShare;
-}
-
-/// Works out [PrintEstimate] for straight RGBA [rgba], shrunk to at most
-/// [maxSide] pixels. Slow on big pictures: run it with [compute].
-PrintEstimate estimatePrint(({Uint8List rgba, int width, int height, int maxSide}) a) {
-  final scale = math.min(1.0, a.maxSide / math.max(a.width, a.height));
-  final w = math.max(1, (a.width * scale).round()), h = math.max(1, (a.height * scale).round());
-  // One answer per 6-bit colour, worked out the first time it is seen.
-  final lut = Int32List(1 << 18)..fillRange(0, 1 << 18, -1);
-  final changed = Uint8List(1 << 18);
-  final printed = Uint8List(w * h * 4), marked = Uint8List(w * h * 4);
-  var visible = 0, moved = 0;
-  for (var y = 0; y < h; y++) {
-    final sy = math.min(a.height - 1, (y / scale).floor());
-    for (var x = 0; x < w; x++) {
-      final sx = math.min(a.width - 1, (x / scale).floor());
-      final si = (sy * a.width + sx) * 4, di = (y * w + x) * 4;
-      final r = a.rgba[si], g = a.rgba[si + 1], b = a.rgba[si + 2], al = a.rgba[si + 3];
-      final key = (r >> 2) << 12 | (g >> 2) << 6 | (b >> 2);
-      var out = lut[key];
-      if (out < 0) {
-        final src = Color.fromARGB(255, r, g, b);
-        final lab = toLab(src);
-        final p = printLab(lab);
-        final dl = lab.l - p.l, da = lab.a - p.a, db = lab.b - p.b;
-        // Lightness squeezes everything a little; count chroma loss most.
-        changed[key] = math.sqrt(dl * dl * 0.15 + da * da + db * db) > 8 ? 1 : 0;
-        final c = fromLab(p);
-        out = (c.r * 255).round() << 16 | (c.g * 255).round() << 8 | (c.b * 255).round();
-        lut[key] = out;
+  /// The chosen printer, or the built-in one when none is chosen or the
+  /// chosen one can't be read any more.
+  Future<MPaintPrinter> load() async {
+    if (file.existsSync()) {
+      try {
+        return await MPaintPrinter.load(await file.readAsBytes());
+      } on MPaintException {
+        // Fall back to the built-in profile below.
       }
-      printed[di] = out >> 16 & 255;
-      printed[di + 1] = out >> 8 & 255;
-      printed[di + 2] = out & 255;
-      printed[di + 3] = al;
-      final hit = al > 16 && changed[key] == 1;
-      if (al > 16) visible++;
-      if (hit) moved++;
-      // Changed areas in bright magenta stripes over a grey copy.
-      final grey = (0.3 * r + 0.59 * g + 0.11 * b).round();
-      final stripe = hit && ((x + y) ~/ 4).isEven;
-      marked[di] = stripe ? 255 : grey;
-      marked[di + 1] = stripe ? 0 : grey;
-      marked[di + 2] = stripe ? 200 : grey;
-      marked[di + 3] = al;
     }
+    return MPaintPrinter.load();
   }
-  return PrintEstimate(w, h, printed, marked, visible == 0 ? 0 : moved / visible);
+
+  /// Checks [bytes] is a printer profile, then keeps it. Throws
+  /// [MPaintException] with the reason when it isn't one.
+  Future<MPaintPrinter> use(Uint8List bytes) async {
+    final p = await MPaintPrinter.load(bytes);
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes, flush: true);
+    return p;
+  }
+
+  Future<void> reset() async {
+    if (file.existsSync()) await file.delete();
+  }
+}
+
+/// A grey copy of [rgba] with bright stripes where [outside] is set.
+Uint8List markOutside(Uint8List rgba, Uint8List outside, int width) {
+  final out = Uint8List(rgba.length);
+  for (var i = 0; i < outside.length; i++) {
+    final x = i % width, y = i ~/ width, p = i * 4;
+    final grey = (0.3 * rgba[p] + 0.59 * rgba[p + 1] + 0.11 * rgba[p + 2]).round();
+    final stripe = outside[i] != 0 && ((x + y) ~/ 4).isEven;
+    out[p] = stripe ? 255 : grey;
+    out[p + 1] = stripe ? 0 : grey;
+    out[p + 2] = stripe ? 200 : grey;
+    out[p + 3] = rgba[p + 3];
+  }
+  return out;
 }
 
 enum _Show { screen, print, changed }
 
-/// Shows the drawing as it is, as it may print, and which areas may change.
+/// Shows the drawing as it is, as it will print with the chosen printer
+/// profile, and which colours print can't show; saves a CMYK file for
+/// print shops.
 class PrintPreviewPage extends StatefulWidget {
-  const PrintPreviewPage({super.key, required this.rgba, required this.width, required this.height});
+  const PrintPreviewPage({
+    super.key,
+    required this.rgba,
+    required this.width,
+    required this.height,
+    required this.profiles,
+    this.color,
+    this.onSave,
+  });
   final Uint8List rgba;
   final int width, height;
+  final PrintProfiles profiles;
+
+  /// The brush colour, to show its inks.
+  final Color? color;
+
+  /// Saves or shares a finished CMYK TIFF.
+  final Future<void> Function(Uint8List tiff)? onSave;
 
   @override
   State<PrintPreviewPage> createState() => _PrintPreviewPageState();
 }
 
 class _PrintPreviewPageState extends State<PrintPreviewPage> {
-  PrintEstimate? _estimate;
+  MPaintPrinter? _printer;
+  double? _share;
   final _images = <_Show, ui.Image>{};
   _Show _show = _Show.print;
+  String? _problem;
+  bool _saving = false, _more = false;
+  int _dpi = 300;
+  late final int _w, _h;
+  late final Uint8List _small;
 
   @override
   void initState() {
     super.initState();
-    _run();
+    final scale = math.min(1.0, 1200 / math.max(widget.width, widget.height));
+    _w = math.max(1, (widget.width * scale).round());
+    _h = math.max(1, (widget.height * scale).round());
+    _small = estimateScreen(widget.rgba, widget.width, widget.height, _w, _h);
+    unawaited(_start());
   }
 
-  Future<void> _run() async {
-    final e = await compute(estimatePrint, (
-      rgba: widget.rgba,
-      width: widget.width,
-      height: widget.height,
-      maxSide: 1200,
-    ));
+  Future<void> _start() async {
+    final p = await widget.profiles.load();
+    if (!mounted) {
+      p.dispose();
+      return;
+    }
+    await _use(p);
+  }
+
+  Future<void> _use(MPaintPrinter p) async {
+    final old = _printer;
+    setState(() {
+      _printer = p;
+      _share = null;
+    });
+    old?.dispose();
+    final look = await p.proof(_small);
     Future<ui.Image> image(Uint8List px) async {
       final buf = await ui.ImmutableBuffer.fromUint8List(px);
-      final d = ui.ImageDescriptor.raw(buf, width: e.width, height: e.height, pixelFormat: ui.PixelFormat.rgba8888);
+      final d = ui.ImageDescriptor.raw(buf, width: _w, height: _h, pixelFormat: ui.PixelFormat.rgba8888);
       final frame = await (await d.instantiateCodec()).getNextFrame();
       return frame.image;
     }
 
-    // The screen picture at the same size.
-    final screen = estimateScreen(widget.rgba, widget.width, widget.height, e.width, e.height);
     final imgs = {
-      _Show.screen: await image(screen),
-      _Show.print: await image(e.printed),
-      _Show.changed: await image(e.marked),
+      _Show.screen: await image(_small),
+      _Show.print: await image(look.rgba),
+      _Show.changed: await image(markOutside(_small, look.outside, _w)),
     };
-    if (!mounted) {
+    if (!mounted || _printer != p) {
       for (final i in imgs.values) {
         i.dispose();
       }
       return;
     }
     setState(() {
-      _estimate = e;
-      _images.addAll(imgs);
+      for (final i in _images.values) {
+        i.dispose();
+      }
+      _images
+        ..clear()
+        ..addAll(imgs);
+      _share = look.outsideShare;
     });
+  }
+
+  Future<void> _pickProfile() async {
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(label: 'Colour profiles', extensions: ['icc', 'icm']),
+      ],
+    );
+    if (file == null) return;
+    try {
+      final p = await widget.profiles.use(await file.readAsBytes());
+      if (!mounted) {
+        p.dispose();
+        return;
+      }
+      setState(() => _problem = null);
+      await _use(p);
+    } on MPaintException catch (e) {
+      if (mounted) setState(() => _problem = '${tr('That profile can\'t be used')}: ${e.message}');
+    }
+  }
+
+  Future<void> _builtIn() async {
+    await widget.profiles.reset();
+    final p = await MPaintPrinter.load();
+    if (!mounted) {
+      p.dispose();
+      return;
+    }
+    setState(() => _problem = null);
+    await _use(p);
+  }
+
+  Future<void> _save() async {
+    final p = _printer, onSave = widget.onSave;
+    if (p == null || onSave == null) return;
+    setState(() => _saving = true);
+    try {
+      await onSave(await p.cmykTiff(widget.rgba, widget.width, widget.height, dpi: _dpi));
+    } on MPaintException catch (e) {
+      if (mounted) setState(() => _problem = e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -174,14 +206,16 @@ class _PrintPreviewPageState extends State<PrintPreviewPage> {
     for (final i in _images.values) {
       i.dispose();
     }
+    _printer?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = StudioColors.of(context);
-    final e = _estimate;
-    final img = _images[_show];
+    final p = _printer, share = _share, img = _images[_show];
+    final color = widget.color;
+    final ink = p != null && color != null ? p.inkOf(color.toARGB32()) : null;
     return Scaffold(
       backgroundColor: c.desk,
       body: SafeArea(
@@ -194,10 +228,18 @@ class _PrintPreviewPageState extends State<PrintPreviewPage> {
                 children: [
                   ToolButton(icon: 'back', label: tr('Back'), onPressed: () => Navigator.pop(context)),
                   const SizedBox(width: 4),
-                  Text(
-                    tr('Print preview'),
-                    style: TextStyle(fontFamily: titleFont, fontSize: 24, fontWeight: FontWeight.w700),
+                  Expanded(
+                    child: Text(
+                      tr('Print preview'),
+                      style: TextStyle(fontFamily: titleFont, fontSize: 24, fontWeight: FontWeight.w700),
+                    ),
                   ),
+                  if (widget.onSave != null)
+                    StudioButton(
+                      _saving ? tr('Saving…') : tr('Save for print'),
+                      icon: 'print',
+                      onPressed: p == null || _saving ? null : () => unawaited(_save()),
+                    ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -213,26 +255,98 @@ class _PrintPreviewPageState extends State<PrintPreviewPage> {
                         child: Text(tr('Working out the print colours…'), style: TextStyle(color: c.text2)),
                       )
                     : Container(
-                        color: _show == _Show.screen ? const Color(0xFFFFFFFF) : const Color(0xFFF6F3EA),
+                        color: const Color(0xFFFFFFFF),
                         child: RawImage(image: img, fit: BoxFit.contain),
                       ),
               ),
               const SizedBox(height: 10),
-              if (e != null)
+              if (share != null)
                 Text(
-                  e.changedShare < 0.005
+                  share < 0.005
                       ? tr('Nearly every colour should print close to how it looks here.')
-                      : '${(e.changedShare * 100).toStringAsFixed(e.changedShare < 0.1 ? 1 : 0)}% '
+                      : '${(share * 100).toStringAsFixed(share < 0.1 ? 1 : 0)}% '
                             '${tr('of the drawing is brighter than print can show, and will print duller.')}',
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
-              const SizedBox(height: 4),
-              Text(
-                tr(
-                  'An estimate for a typical printer on white paper. For exact colours, ask your print shop for their colour profile.',
+              if (ink != null && color != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: color.withAlpha(255),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.line),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${tr('Brush colour in ink')}: $ink'
+                          '${ink.outside ? ' · ${tr('prints duller')}' : ''}',
+                          key: const Key('brush ink'),
+                          style: TextStyle(fontSize: 13, color: c.text2),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                style: TextStyle(fontSize: 12, color: c.text2),
+              if (_problem case final problem?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(problem, style: const TextStyle(fontSize: 13, color: Color(0xFFB3261E))),
+                ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      p == null
+                          ? ''
+                          : p.builtIn
+                          ? tr(
+                              'Printer: a typical press on coated paper. For exact colours, use your print shop\'s profile.',
+                            )
+                          : '${tr('Printer')}: ${p.name}',
+                      style: TextStyle(fontSize: 12, color: c.text2),
+                    ),
+                  ),
+                  TextButton(onPressed: () => setState(() => _more = !_more), child: Text(tr(_more ? 'Less' : 'More'))),
+                ],
               ),
+              if (_more)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StudioButton(
+                      'Use a print shop\'s profile…',
+                      kind: StudioButtonKind.soft,
+                      onPressed: () => unawaited(_pickProfile()),
+                    ),
+                    if (p != null && !p.builtIn)
+                      StudioButton(
+                        'Use the built-in profile',
+                        kind: StudioButtonKind.soft,
+                        onPressed: () => unawaited(_builtIn()),
+                      ),
+                    if (widget.onSave != null) ...[
+                      Text(tr('Dots per inch'), style: TextStyle(fontSize: 13, color: c.text2)),
+                      SizedBox(
+                        width: 220,
+                        child: Segmented<int>(
+                          items: const [(150, '150'), (300, '300'), (600, '600')],
+                          value: _dpi,
+                          onChanged: (v) => setState(() => _dpi = v),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
             ],
           ),
         ),
@@ -241,7 +355,7 @@ class _PrintPreviewPageState extends State<PrintPreviewPage> {
   }
 }
 
-/// [rgba] shrunk to [w] by [h] by picking pixels, like [estimatePrint].
+/// [rgba] shrunk to [w] by [h] by picking pixels.
 Uint8List estimateScreen(Uint8List rgba, int width, int height, int w, int h) {
   final out = Uint8List(w * h * 4);
   for (var y = 0; y < h; y++) {
