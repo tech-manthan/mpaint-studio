@@ -1439,6 +1439,7 @@ class MoreMenu extends StatelessWidget {
     this.animating = false,
     this.onLiquify,
     this.onReference,
+    this.onModel,
     this.onSearch,
     this.onNavigator,
     this.onClone,
@@ -1472,7 +1473,8 @@ class MoreMenu extends StatelessWidget {
       onPicture,
       onAnimation,
       onLiquify,
-      onReference;
+      onReference,
+      onModel;
   final bool animating;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
@@ -1559,6 +1561,7 @@ class MoreMenu extends StatelessWidget {
               if (onWrap != null) row('tile', wrapOn ? 'Wrap-around tiles (on)' : 'Wrap-around tiles', onWrap!),
               if (onCheck != null) row('eye', checkOn ? 'Check the colours (on)' : 'Check the colours', onCheck!),
               if (onReference != null) row('reference', 'Reference', onReference!),
+              if (onModel != null) row('cube', '3D reference', onModel!),
               if (onNavigator != null) row('navigator', 'Navigator', onNavigator!),
               if (onText != null) row('text', 'Add text or a balloon', onText!),
               if (onComic != null) row('comic', 'Comic page', onComic!),

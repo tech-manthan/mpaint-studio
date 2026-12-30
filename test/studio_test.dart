@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpaint_studio/src/model_3d.dart';
 import 'package:mpaint_studio/src/pad_link.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
@@ -933,5 +934,49 @@ void main() {
       await host.stop();
     });
     await tester.pump();
+  });
+
+  testWidgets('the 3D reference turns, moves its light and goes on the drawing', skip: _skip != null, (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: AppSettings.memory()),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final page = tester.state(find.byType(StudioPage)) as dynamic;
+    page.debugToggleModel();
+    await tester.pump();
+    expect(find.byType(Model3DWindow), findsOneWidget);
+    final window = tester.state<Model3DWindowState>(find.byType(Model3DWindow));
+    final before = window.view;
+    await tester.drag(find.byKey(const Key('model view')), const Offset(60, 0));
+    await tester.pump();
+    expect(window.view.yaw, isNot(before.yaw));
+    await tester.tap(find.byTooltip('Move the light'));
+    await tester.pump();
+    await tester.drag(find.byKey(const Key('model view')), const Offset(0, -40));
+    await tester.pump();
+    expect(window.view.lightHeight, greaterThan(before.lightHeight));
+    await tester.tap(find.text('Cube'));
+    await tester.pump();
+    expect(window.view.shape, ModelShape.cube);
+    final canvas = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas;
+    final layers = canvas.layers.length;
+    await tester.tap(find.byTooltip('Place on the drawing'));
+    for (var i = 0; i < 40 && canvas.layers.length == layers; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(canvas.layers.length, layers + 1);
+    expect(canvas.layers.last.name, contains('Cube'));
   });
 }

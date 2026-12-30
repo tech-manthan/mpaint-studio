@@ -33,6 +33,7 @@ import 'layer_comps.dart';
 import 'comic_page.dart';
 import 'page_templates.dart';
 import 'pressure_tuner.dart';
+import 'model_3d.dart';
 import 'pad_link.dart';
 import 'pad_page.dart';
 import 'pose_figure.dart';
@@ -161,6 +162,33 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   double _liqStrength = 0.5;
   Offset _liqAt = Offset.zero;
   Timer? _liqHold;
+
+  // 3D reference window.
+  bool _modelOpen = false;
+
+  @visibleForTesting
+  void debugToggleModel() => _toggleModel();
+
+  void _toggleModel() {
+    _closeAll();
+    setState(() => _modelOpen = !_modelOpen);
+  }
+
+  /// Puts the 3D reference's view on a new layer above the current one.
+  Future<void> _placeModel(ModelView view) async {
+    final c = _canvas;
+    if (c == null) return;
+    final side = (math.min(c.width, c.height) * 0.7).round().clamp(64, 2048);
+    final px = await renderModel(view, side);
+    if (!mounted || !identical(_canvas, c)) return;
+    _placeOnNewLayer(px, '${tr('3D reference')}: ${tr(view.shape.label)}');
+  }
+
+  Widget _modelWindow(Rect area) => Model3DWindow(
+    area: area,
+    onClose: () => setState(() => _modelOpen = false),
+    onPlace: (v) => unawaited(_placeModel(v)),
+  );
 
   // Reference window.
   bool _refOpen = false;
@@ -3018,6 +3046,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ),
       StudioCommand('Reference window', viewS, _openReference, words: const ['picture', 'photo', 'reference']),
       StudioCommand(
+        '3D reference',
+        viewS,
+        _toggleModel,
+        words: const ['model', 'lighting', 'light', 'shadow', 'head', 'cube', 'sphere', 'angle', 'mannequin'],
+      ),
+      StudioCommand(
         _navOpen ? 'Close the navigator' : 'Navigator',
         viewS,
         _openNavigator,
@@ -3937,6 +3971,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               animating: _animating,
               onLiquify: _startLiquify,
               onReference: _openReference,
+              onModel: _toggleModel,
               onNavigator: _openNavigator,
               onClone: () => _pickTool(Tool.clone),
               onLines: () => _pickTool(Tool.lines),
@@ -3966,6 +4001,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       size.height - pad.bottom - (form == Form.phoneLandscape ? 8 : 150),
     );
     if (_refOpen) children.add(_referenceWindow(floatArea));
+    if (_modelOpen) children.add(_modelWindow(floatArea));
     if (_navOpen) children.add(_navigatorWindow(floatArea));
     if (_picking) {
       children.add(centered(t: pad.top + 72, child: const HintChip('Touch the drawing to pick a colour')));
@@ -4082,6 +4118,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       animating: _animating,
       onLiquify: _startLiquify,
       onReference: _openReference,
+      modelOpen: _modelOpen,
+      onModel: _toggleModel,
       referenceOpen: _refOpen,
       onNavigator: _openNavigator,
       navigatorOpen: _navOpen,
@@ -4221,12 +4259,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         if (_shapeNote != null && !_picking)
           Positioned(top: 14, left: 0, right: 0, child: Center(child: HintChip(_shapeNote!))),
         if (timing != null) Positioned(top: 14, right: 14, child: timing),
-        if (_refOpen || _navOpen)
+        if (_refOpen || _navOpen || _modelOpen)
           Positioned.fill(
             child: LayoutBuilder(
               builder: (context, box) => Stack(
                 children: [
                   if (_refOpen) _referenceWindow(Offset.zero & box.biggest),
+                  if (_modelOpen) _modelWindow(Offset.zero & box.biggest),
                   if (_navOpen) _navigatorWindow(Offset.zero & box.biggest),
                 ],
               ),

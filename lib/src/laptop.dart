@@ -58,6 +58,8 @@ class LaptopMenuActions {
     this.onLiquify,
     this.onReference,
     this.referenceOpen = false,
+    this.onModel,
+    this.modelOpen = false,
     this.onSearch,
     this.onNavigator,
     this.navigatorOpen = false,
@@ -87,8 +89,8 @@ class LaptopMenuActions {
   final VoidCallback? onAdjust, onWand, onFeather, onText, onPicture;
   final ValueChanged<bool>? onAnimation;
   final bool animating;
-  final VoidCallback? onLiquify, onReference;
-  final bool referenceOpen;
+  final VoidCallback? onLiquify, onReference, onModel;
+  final bool referenceOpen, modelOpen;
 
   /// Opens the search over every tool and setting.
   final VoidCallback? onSearch;
@@ -236,6 +238,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Watch timelapse', a.onTimelapse),
                   if (a.onAnimation != null) check('Animation', a.animating, a.onAnimation!),
                   if (a.onReference != null) check('Reference window', a.referenceOpen, (_) => a.onReference!()),
+                  if (a.onModel != null) check('3D reference', a.modelOpen, (_) => a.onModel!()),
                   if (a.onNavigator != null) check('Navigator', a.navigatorOpen, (_) => a.onNavigator!()),
                   if (a.onWrap != null) check('Wrap-around tiles', a.wrapOn, a.onWrap!),
                   item('Check the colours…', a.onCheck),
