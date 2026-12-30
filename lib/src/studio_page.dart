@@ -33,6 +33,8 @@ import 'layer_comps.dart';
 import 'comic_page.dart';
 import 'page_templates.dart';
 import 'pressure_tuner.dart';
+import 'pad_link.dart';
+import 'pad_page.dart';
 import 'pose_figure.dart';
 import 'print_preview.dart';
 import 'tween.dart';
@@ -913,6 +915,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    unawaited(_padHost?.stop());
     WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(_onSettings);
     _poll?.cancel();
@@ -2532,6 +2535,129 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   @visibleForTesting
   void debugApplyFillGap() => _applyFillGap();
 
+  // Drawing from a phone or tablet over Wi-Fi.
+  PadHost? _padHost;
+  bool _remoteDown = false;
+  int _padSeen = -1;
+
+  Future<void> _startPad() async {
+    final host = await _ensurePadHost();
+    if (host == null || !mounted) return;
+    await _showPadSheet(host);
+  }
+
+  @visibleForTesting
+  Future<PadHost?> debugStartPad() => _ensurePadHost();
+
+  Future<PadHost?> _ensurePadHost() async {
+    final c = _canvas;
+    if (c == null) return null;
+    var host = _padHost;
+    if (host == null) {
+      host = PadHost(
+        canvasSize: () => Size(c.width.toDouble(), c.height.toDouble()),
+        onStroke: _remoteStroke,
+        onUndo: _undo,
+        onRedo: () => _canvas?.redo(),
+        preview: _padPreview,
+      );
+      _padHost = host;
+      _padSeen = -1;
+      host.state.addListener(_onPadState);
+      await host.start();
+      if (mounted) setState(() {});
+    }
+    return host;
+  }
+
+  void _onPadState() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _showPadSheet(PadHost host) async {
+    void closeWhenLinked() {
+      if (host.pad.value != null && mounted) Navigator.of(context, rootNavigator: true).maybePop();
+    }
+
+    host.pad.addListener(closeWhenLinked);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: PadHostSheet(
+              host: host,
+              onStop: () {
+                Navigator.of(context).pop();
+                unawaited(_stopPad());
+              },
+              onClose: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ),
+      ),
+    );
+    host.pad.removeListener(closeWhenLinked);
+  }
+
+  Future<void> _stopPad() async {
+    final host = _padHost;
+    if (host == null) return;
+    if (_remoteDown) _canvas?.endStroke();
+    _remoteDown = false;
+    _padHost = null;
+    host.state.removeListener(_onPadState);
+    await host.stop();
+    if (mounted) setState(() {});
+  }
+
+  /// A stroke from the pad, in 0 to 1 across the drawing.
+  void _remoteStroke(int phase, List<double> samples) {
+    final c = _canvas;
+    if (c == null) return;
+    final v = Float32List.fromList(samples);
+    for (var i = 0; i + sampleStride <= v.length; i += sampleStride) {
+      v[i] *= c.width;
+      v[i + 1] *= c.height;
+    }
+    if (phase == 0) {
+      if (_remoteDown) c.endStroke();
+      if (_tool != Tool.brush && _tool != Tool.eraser) _pickTool(Tool.brush);
+      _applyBrush();
+      c.beginStroke(layer: _layer, erase: _tool == Tool.eraser);
+      _remoteDown = true;
+    }
+    if (!_remoteDown) return;
+    if (v.isNotEmpty) c.pushSamples(v);
+    if (phase == 2) {
+      c.endStroke();
+      _remoteDown = false;
+    }
+  }
+
+  /// A small picture of the drawing for the pad, when it has changed.
+  Future<Uint8List?> _padPreview() async {
+    final c = _canvas, s = _stats;
+    if (c == null) return null;
+    final seen = (s?.dabs ?? 0) + (s?.undoSteps ?? 0) * 7919 + (s?.redoSteps ?? 0) * 104729 + (s?.layersRevision ?? 0);
+    if (seen == _padSeen) return null;
+    _padSeen = seen;
+    final img = await imageFromRgba(c.snapshot(), c.width, c.height, maxSide: 720);
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    img.dispose();
+    return data?.buffer.asUint8List();
+  }
+
+  void _openPad() {
+    setState(() {
+      _panel = Panel.none;
+      _showMore = false;
+    });
+    unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PadConnectPage())));
+  }
+
   /// Mirrors the view left to right (the drawing itself stays as it is).
   void _flipView() {
     final view = _viewKey.currentState;
@@ -2643,6 +2769,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         'Colour',
         _paletteFromDrawing,
         words: const ['extract', 'colours', 'swatches', 'picture', 'photo'],
+      ),
+      StudioCommand(
+        'Draw on this from a phone',
+        viewS,
+        () => unawaited(_startPad()),
+        words: const ['tablet', 'drawing pad', 'wifi', 'wireless', 'remote', 'second screen'],
+      ),
+      StudioCommand(
+        'Use as a drawing pad',
+        viewS,
+        _openPad,
+        words: const ['phone', 'tablet', 'wifi', 'remote', 'computer', 'laptop'],
       ),
       StudioCommand(
         'Mirror the view',
@@ -3633,6 +3771,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onClose: _closeAll,
       ),
     };
+    final pill = _padPill(context, pad.bottom + (form == Form.phone ? 150 : 16));
+    if (pill != null) children.add(pill);
     if (panelBody != null) {
       final scroll = SingleChildScrollView(child: panelBody);
       switch (form) {
@@ -3747,6 +3887,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onNavigator: _openNavigator,
               onClone: () => _pickTool(Tool.clone),
               onLines: () => _pickTool(Tool.lines),
+              onPadHost: () => unawaited(_startPad()),
+              onPad: _openPad,
               onWrap: () => _setWrap(!_wrap),
               wrapOn: _wrap,
               onCheck: () => _openPanel(Panel.check),
@@ -3791,6 +3933,49 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// The computer layout: menus across the top, tools on the left, brush,
   /// colour and layers always open on the right, and a status bar.
+  /// While the drawing pad link is on: who is drawing, or the code to give.
+  Widget? _padPill(BuildContext context, double bottom) {
+    final padHost = _padHost;
+    if (padHost == null) return null;
+    final c = StudioColors.of(context);
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: bottom,
+      child: Center(
+        child: Material(
+          key: const Key('pad link pill'),
+          color: c.text,
+          borderRadius: BorderRadius.circular(22),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: () => unawaited(_showPadSheet(padHost)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+              child: ValueListenableBuilder<String?>(
+                valueListenable: padHost.pad,
+                builder: (context, name, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      name != null ? tr('Drawing from $name') : tr('Waiting for a pad · code ${padHost.code}'),
+                      style: TextStyle(color: c.bar, fontSize: 13),
+                    ),
+                    TextButton(
+                      onPressed: () => unawaited(_stopPad()),
+                      child: Text(tr('Stop'), style: TextStyle(color: c.bar)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _laptop(
     BuildContext context, {
     required MPaintCanvas canvas,
@@ -3830,6 +4015,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onTurnRight: () => _viewKey.currentState?.rotateBy(math.pi / 12),
       onFlip: _flipView,
       flipped: _viewKey.currentState?.flipped ?? false,
+      onPadHost: () => unawaited(_startPad()),
       onHideBars: () => setState(() => _barsHidden = !_barsHidden),
       onSymmetry: () => _openPanel(Panel.symmetry),
       onGuides: () => _openPanel(Panel.guides),
@@ -3970,6 +4156,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final area = Stack(
       children: [
         Positioned.fill(child: view),
+        ?_padPill(context, 20),
         if (hint != null) Positioned(top: 14, left: 0, right: 0, child: Center(child: HintChip(hint))),
         if (_picking)
           const Positioned(

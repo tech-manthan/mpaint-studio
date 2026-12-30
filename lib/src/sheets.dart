@@ -1437,12 +1437,18 @@ class MoreMenu extends StatelessWidget {
     this.onHistory,
     this.onPose,
     this.onLines,
+    this.onPadHost,
+    this.onPad,
   });
   final bool penOnly, dark, timing, symmetryOn, guidesOn, wrapOn, checkOn;
   final VoidCallback? onSearch, onNavigator, onClone, onWrap, onCheck, onComic, onTemplates, onHistory, onPose;
 
   /// Edit lines on a stroke layer (or start one).
   final VoidCallback? onLines;
+
+  /// Draw on this from a phone ([onPadHost]), or use this as a pad for a
+  /// computer ([onPad]).
+  final VoidCallback? onPadHost, onPad;
   final VoidCallback onShare, onNew, onDrawings, onFit, onSettings;
   final VoidCallback? onSymmetry,
       onTimelapse,
@@ -1533,6 +1539,8 @@ class MoreMenu extends StatelessWidget {
               if (onAnimation != null) row('frames', animating ? 'Animation (on)' : 'Animation', onAnimation!),
               if (onLiquify != null) row('liquify', 'Liquify', onLiquify!),
               if (onLines != null) row('vector', 'Edit lines', onLines!),
+              if (onPadHost != null) row('pad', 'Draw on this from a phone', onPadHost!),
+              if (onPad != null) row('pad', 'Use as a drawing pad', onPad!),
               if (onClone != null) row('clone', 'Clone from another spot', onClone!),
               if (onWrap != null) row('tile', wrapOn ? 'Wrap-around tiles (on)' : 'Wrap-around tiles', onWrap!),
               if (onCheck != null) row('eye', checkOn ? 'Check the colours (on)' : 'Check the colours', onCheck!),

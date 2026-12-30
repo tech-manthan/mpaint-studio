@@ -908,4 +908,36 @@ const hindiStrings = <String, String>{
   'Adjustment': 'एडजस्टमेंट',
   'Change the adjustment': 'एडजस्टमेंट बदलें',
   'Add an adjustment layer': 'एडजस्टमेंट लेयर जोड़ें',
+  'Pick a computer, or type its address.': 'कोई कंप्यूटर चुनें, या उसका पता लिखें।',
+  'Type the four-digit code the computer shows.': 'कंप्यूटर पर दिखा चार अंकों का कोड लिखें।',
+  'That code isn\'t right. Check the code on the computer.': 'वह कोड सही नहीं है। कंप्यूटर पर कोड देखें।',
+  'Another pad is linked to that computer. Unlink it there first.':
+      'उस कंप्यूटर से दूसरा पैड जुड़ा है। पहले उसे वहाँ हटाएँ।',
+  'Couldn\'t reach that computer. Check both are on the same Wi-Fi and the computer is waiting for a pad.':
+      'उस कंप्यूटर तक नहीं पहुँच सके। देखें कि दोनों एक ही वाई-फ़ाई पर हैं और कंप्यूटर पैड का इंतज़ार कर रहा है।',
+  'Use as a drawing pad': 'ड्रॉइंग पैड की तरह इस्तेमाल करें',
+  'Draw here and see it on MPaint Studio on your computer. On the computer, choose Phone as a drawing pad, then pick it below and type the code it shows. Both need to be on the same Wi-Fi.':
+      'यहाँ बनाएँ और अपने कंप्यूटर पर MPaint Studio में देखें। कंप्यूटर पर \'फ़ोन ड्रॉइंग पैड की तरह\' चुनें, फिर उसे नीचे चुनें और दिखा कोड लिखें। दोनों एक ही वाई-फ़ाई पर होने चाहिए।',
+  'Computers found': 'मिले कंप्यूटर',
+  'Search again': 'फिर से खोजें',
+  'None found yet. You can type the address the computer shows instead.':
+      'अभी कोई नहीं मिला। आप कंप्यूटर पर दिखा पता लिख सकते हैं।',
+  'Or the computer\'s address': 'या कंप्यूटर का पता',
+  'Code': 'कोड',
+  'The computer closed the link': 'कंप्यूटर ने जुड़ाव बंद किया',
+  'Waiting for the drawing…': 'चित्र का इंतज़ार…',
+  'Phone as a drawing pad': 'फ़ोन ड्रॉइंग पैड की तरह',
+  'This computer couldn\'t wait for a pad. Another app may be using the network port.':
+      'यह कंप्यूटर पैड का इंतज़ार नहीं कर सका। कोई दूसरा ऐप नेटवर्क पोर्ट इस्तेमाल कर रहा हो सकता है।',
+  'On your phone or tablet, open MPaint Studio, choose More, then Use as a drawing pad, and type this code:':
+      'अपने फ़ोन या टैबलेट पर MPaint Studio खोलें, और चुनें, फिर \'ड्रॉइंग पैड की तरह इस्तेमाल करें\', और यह कोड लिखें:',
+  'If the phone doesn\'t find this computer, type this address:': 'अगर फ़ोन यह कंप्यूटर न ढूँढे, तो यह पता लिखें:',
+  'Waiting for a pad on the same Wi-Fi…': 'उसी वाई-फ़ाई पर पैड का इंतज़ार…',
+  'Strokes from the pad use the brush and colour chosen here, on the selected layer.':
+      'पैड से आए स्ट्रोक यहाँ चुने ब्रश और रंग से, चुनी लेयर पर बनते हैं।',
+  'Stop': 'रोकें',
+  'Draw on this from a phone': 'फ़ोन से इस पर बनाएँ',
+  'Phone as a drawing pad…': 'फ़ोन ड्रॉइंग पैड की तरह…',
+  'Linking…': 'जोड़ रहे हैं…',
+  'Link and draw': 'जोड़ें और बनाएँ',
 };

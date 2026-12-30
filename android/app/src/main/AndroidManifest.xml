@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for the drawing pad link to your own devices on the same Wi-Fi. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="MPaint Studio"
         android:name="${applicationName}"

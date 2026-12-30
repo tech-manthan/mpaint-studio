@@ -67,6 +67,7 @@ class LaptopMenuActions {
     this.wrapOn = false,
     this.onFlip,
     this.flipped = false,
+    this.onPadHost,
     this.onCheck,
     this.onComic,
     this.onTemplates,
@@ -103,6 +104,7 @@ class LaptopMenuActions {
   final bool wrapOn;
   final VoidCallback? onFlip;
   final bool flipped;
+  final VoidCallback? onPadHost;
 
   /// Greyscale and colour-blind views.
   final VoidCallback? onCheck;
@@ -227,6 +229,7 @@ class LaptopMenuBar extends StatelessWidget {
                   ),
                   item('Turn right', a.onTurnRight, shortcut: const SingleActivator(LogicalKeyboardKey.keyR)),
                   if (a.onFlip != null) check('Mirror the view', a.flipped, (_) => a.onFlip!()),
+                  if (a.onPadHost != null) item('Phone as a drawing pad…', a.onPadHost),
                   item('Hide the bars', a.onHideBars, shortcut: const SingleActivator(LogicalKeyboardKey.tab)),
                   item('Symmetry…', a.onSymmetry),
                   item('Drawing guides…', a.onGuides),

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpaint_studio/src/pad_link.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/timelapse_page.dart';
@@ -884,5 +885,53 @@ void main() {
     s.closeGaps = true;
     (page as dynamic).debugApplyFillGap();
     expect(canvas.fillGap, greaterThan(0));
+  });
+
+  testWidgets('a phone linked as a drawing pad draws on the open drawing', skip: _skip != null, (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: AppSettings.memory()),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final page = tester.state(find.byType(StudioPage)) as dynamic;
+    final canvas = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas;
+    final host = (await tester.runAsync(() => page.debugStartPad() as Future<PadHost?>))!;
+    await tester.pump();
+    expect(find.byKey(const Key('pad link pill')), findsOneWidget);
+    final pad = (await tester.runAsync(
+      () => PadClient.connect(PadHostInfo('127.0.0.1', host.boundPort, 'here'), host.code, name: 'Phone'),
+    ))!;
+    // A line across the middle, sent from the pad in 0 to 1.
+    pad.stroke(0, [
+      for (var i = 0; i < 20; i++) ...[0.2 + i * 0.03, 0.5, 1, 0, 0, i * 8.0, 0],
+    ]);
+    pad.stroke(2, const []);
+    var dark = 0;
+    for (var i = 0; i < 40 && dark == 0; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      final px = canvas.snapshot();
+      final y = canvas.height ~/ 2;
+      for (var x = canvas.width ~/ 4; x < canvas.width * 3 ~/ 4; x++) {
+        if (px[(y * canvas.width + x) * 4] < 128) dark++;
+      }
+    }
+    expect(dark, greaterThan(20), reason: 'the pad drew a line');
+    expect(find.text('Drawing from Phone'), findsOneWidget);
+    await tester.runAsync(() async {
+      await pad.close();
+      await host.stop();
+    });
+    await tester.pump();
   });
 }
