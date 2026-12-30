@@ -96,4 +96,56 @@ void main() {
     expect(wand, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('colour changes can be kept as an adjustment layer, and edited later', (tester) async {
+    final filters = <MPaintFilter>[];
+    final layers = <MPaintAdjustment>[];
+    await pump(
+      tester,
+      AdjustSheet(
+        layerName: 'Sketch',
+        color: const Color(0xFF3366CC),
+        onPreview: filters.add,
+        onPreviewLayer: layers.add,
+        onApply: () {},
+        onCancel: () {},
+      ),
+    );
+    await tester.tap(find.text('Curves'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keep as a layer you can change later'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    // Drag the top-right end of the curve down: the change goes to a layer.
+    final editor = find.byKey(const Key('curve editor'));
+    final box = tester.getRect(editor);
+    await tester.dragFrom(box.topRight + const Offset(-3, 3), const Offset(0, 60));
+    await tester.pumpAndSettle();
+    expect(filters, isEmpty);
+    expect(layers.last.kind, MPaintAdjustKind.curves);
+    expect(layers.last.points.last.dy, lessThan(0.95));
+
+    // Editing a layer's change opens it straight away with its values.
+    layers.clear();
+    await pump(
+      tester,
+      AdjustSheet(
+        key: const ValueKey('edit'),
+        layerName: 'Hue',
+        color: const Color(0xFF3366CC),
+        onPreview: filters.add,
+        onPreviewLayer: layers.add,
+        editing: MPaintAdjustment.hueSaturation(hue: 40),
+        onApply: () {},
+        onCancel: () {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('40°'), findsOneWidget);
+    expect(find.text('Keep as a layer you can change later'), findsNothing);
+    await tester.drag(find.byType(Slider).first, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(layers.single.kind, MPaintAdjustKind.hueSaturation);
+    expect(filters, isEmpty);
+  });
 }

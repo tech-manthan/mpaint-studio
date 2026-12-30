@@ -897,4 +897,15 @@ const hindiStrings = <String, String>{
       'तस्वीर सफ़ेद पर गहरे निशान, या पारदर्शी पृष्ठभूमि पर आकार के रूप में सबसे अच्छी चलती है।',
   'That picture has nothing to make a tip from': 'उस तस्वीर में नोक बनाने लायक कुछ नहीं है',
   'That file has no brushes MPaint Studio can read': 'उस फ़ाइल में ऐसे ब्रश नहीं हैं जिन्हें MPaint Studio पढ़ सके',
+  'Curves': 'वक्र',
+  'Bend the tones: drag the line, tap to add a point': 'टोन मोड़ें: रेखा खींचें, बिंदु जोड़ने के लिए टैप करें',
+  'Drag a point to move it, tap the line to add one, double-tap a point to take it away.':
+      'बिंदु हिलाने के लिए खींचें, जोड़ने के लिए रेखा पर टैप करें, हटाने के लिए बिंदु पर दो बार टैप करें।',
+  'Keep as a layer you can change later': 'ऐसी लेयर रखें जिसे बाद में बदल सकें',
+  'Tone curve': 'टोन वक्र',
+  'Add an adjustment layer: colour changes you can undo any time':
+      'एडजस्टमेंट लेयर जोड़ें: रंग बदलाव जिन्हें कभी भी पलट सकें',
+  'Adjustment': 'एडजस्टमेंट',
+  'Change the adjustment': 'एडजस्टमेंट बदलें',
+  'Add an adjustment layer': 'एडजस्टमेंट लेयर जोड़ें',
 };

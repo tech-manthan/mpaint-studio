@@ -592,8 +592,15 @@ class LayersSheet extends StatelessWidget {
     this.onGroupsChanged,
     this.onComps,
     this.onEditLines,
+    this.onAddAdjustment,
+    this.onEditAdjustment,
   });
   final MPaintCanvas canvas;
+
+  /// Adds an adjustment layer above the selected one ([onEditAdjustment]
+  /// changes an existing one).
+  final VoidCallback? onAddAdjustment;
+  final ValueChanged<int>? onEditAdjustment;
   final List<MPaintLayer> layers;
 
   /// Picks the tool that edits a stroke layer's lines.
@@ -757,6 +764,13 @@ class LayersSheet extends StatelessWidget {
           onClose: onClose,
           trailing: [
             if (onComps != null) ToolButton(icon: 'comps', label: tr('Layer comps'), size: 40, onPressed: onComps),
+            if (onAddAdjustment != null)
+              ToolButton(
+                icon: 'sliders',
+                label: tr('Add an adjustment layer: colour changes you can undo any time'),
+                size: 40,
+                onPressed: onAddAdjustment,
+              ),
             ToolButton(
               icon: 'vector',
               label: tr('Add a stroke layer: lines stay editable'),
@@ -906,6 +920,7 @@ class LayersSheet extends StatelessWidget {
                       '${(l.opacity * 100).round()}%',
                       tr(blendName(l.blend)),
                       if (l.strokes) tr('Editable lines'),
+                      if (l.adjust) tr('Adjustment'),
                       if (l.clipped) tr('Clipped'),
                       if (l.alphaLocked) tr('Locked'),
                       if (mask != null) tr(mask.visible ? 'Mask' : 'Mask off'),
@@ -1094,6 +1109,13 @@ class LayersSheet extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             spacing: 2,
             children: [
+              if (current.adjust && onEditAdjustment != null)
+                ToolButton(
+                  size: 40,
+                  icon: 'sliders',
+                  label: tr('Change the adjustment'),
+                  onPressed: () => onEditAdjustment!(current.id),
+                ),
               if (current.strokes && onEditLines != null)
                 ToolButton(size: 40, icon: 'vector', label: tr('Edit the lines'), onPressed: onEditLines),
               if (current.strokes)

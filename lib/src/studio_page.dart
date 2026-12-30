@@ -1060,6 +1060,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _openPanel(Panel p) {
     _adjustInitial = null;
     _adjustPreviewed = false;
+    _adjustLayer = null;
+    _adjustEditId = null;
+    _adjustEditing = null;
+    _adjustAsLayerDefault = false;
     _endLiquify(keep: true);
     setState(() {
       _panel = _panel == p ? Panel.none : p;
@@ -1632,8 +1636,81 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   void _cancelAdjust() {
-    if (_adjustPreviewed) _canvas?.undo();
+    final c = _canvas;
+    if (c == null) return;
+    if (_adjustEditId != null) {
+      c.setAdjustment(_adjustEditId!, _adjustEditing, record: false);
+    } else if (_adjustLayer != null) {
+      // Taking back the added layer takes its changes with it.
+      c.undo();
+      _adjustLayer = null;
+      _refreshLayers();
+    } else if (_adjustPreviewed) {
+      c.undo();
+    }
     _adjustPreviewed = false;
+    _adjustLast = null;
+  }
+
+  // An adjustment layer the Adjust panel added and is changing, or the one
+  // it is editing (with how it was), and the newest change shown.
+  int? _adjustLayer, _adjustEditId;
+  MPaintAdjustment? _adjustEditing, _adjustLast;
+  bool _adjustAsLayerDefault = false;
+
+  void _previewAdjustLayer(MPaintAdjustment a) {
+    final c = _canvas;
+    if (c == null) return;
+    _adjustLast = a;
+    if (_adjustEditId != null) {
+      c.setAdjustment(_adjustEditId!, a, record: false);
+      return;
+    }
+    if (_adjustPreviewed) {
+      c.undo();
+      _adjustPreviewed = false;
+    }
+    if (_adjustLayer != null) {
+      c.setAdjustment(_adjustLayer!, a, record: false);
+      return;
+    }
+    final i = _layers.indexWhere((l) => l.id == _layer);
+    final id = c.addAdjustmentLayer(a, index: i < 0 ? _layers.length : i + 1);
+    c.renameLayer(id, tr(a.kind.label));
+    _adjustLayer = id;
+    _refreshLayers();
+  }
+
+  void _applyAdjust() {
+    final c = _canvas;
+    final id = _adjustEditId, last = _adjustLast;
+    if (c != null && id != null && last != null) {
+      // One undo step from how it was to how it is now.
+      c.setAdjustment(id, _adjustEditing, record: false);
+      c.setAdjustment(id, last, record: true);
+      _adjustEditing = last;
+    }
+    _adjustPreviewed = false;
+    _adjustLayer = null;
+    _adjustLast = null;
+  }
+
+  /// Opens the Adjust panel on an adjustment layer's change.
+  void _editAdjustment(int layer) {
+    final a = _canvas?.adjustment(layer);
+    if (a == null) return;
+    _openPanel(Panel.adjust);
+    setState(() {
+      _adjustEditId = layer;
+      _adjustEditing = a;
+      _layer = layer;
+    });
+  }
+
+  /// Opens the Adjust panel ready to add an adjustment layer.
+  void _addAdjustment() {
+    _openPanel(Panel.adjust);
+    setState(() => _adjustAsLayerDefault = true);
   }
 
   String get _layerName {
@@ -1644,14 +1721,17 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   Widget _adjustSheet() => AdjustSheet(
-    key: ValueKey(_adjustInitial),
+    key: ValueKey((_adjustInitial, _adjustEditId, _adjustAsLayerDefault)),
     initial: _adjustInitial,
     layerName: _layerName,
     color: _color,
     onPreview: _previewAdjust,
-    onApply: () => _adjustPreviewed = false,
+    onApply: _applyAdjust,
     onCancel: _cancelAdjust,
     onClose: _closeAll,
+    onPreviewLayer: _previewAdjustLayer,
+    editing: _adjustEditing,
+    asLayer: _adjustAsLayerDefault,
   );
 
   void _startLiquify() {
@@ -2637,6 +2717,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ),
       StudioCommand('Import a picture', file, () => unawaited(_importPicture()), words: const ['photo', 'image']),
       StudioCommand('Adjust colours and filters', adjust, () => _openPanel(Panel.adjust), keys: 'Ctrl+U'),
+      StudioCommand(
+        'Add an adjustment layer',
+        layer,
+        _addAdjustment,
+        words: const ['curves', 'hue', 'gradient map', 'non-destructive', 'levels'],
+      ),
       for (final a in Adjustment.values)
         StudioCommand(a.title, adjust, () => _openAdjustment(a), words: [a.sub, 'filter', 'effect']),
       StudioCommand(
@@ -3484,6 +3570,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onGroupsChanged: () => setState(() {}),
         onComps: () => _openPanel(Panel.comps),
         onEditLines: () => _pickTool(Tool.lines),
+        onAddAdjustment: _addAdjustment,
+        onEditAdjustment: _editAdjustment,
         onClose: _closeAll,
       ),
       Panel.adjust => _adjustSheet(),
@@ -3871,6 +3959,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               },
               onComps: () => _openPanel(Panel.comps),
               onEditLines: () => _pickTool(Tool.lines),
+              onAddAdjustment: _addAdjustment,
+              onEditAdjustment: _editAdjustment,
               onGroupsChanged: () => setState(() {}),
             ),
           ],
