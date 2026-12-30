@@ -289,7 +289,7 @@ void paintModel(Canvas canvas, Size size, ModelView view, {Color base = const Co
     return V3(x, p.y * cp - z * sp, p.y * sp + z * cp);
   }
 
-  final scale = math.min(size.width, size.height) * 0.42 * view.zoom;
+  final scale = math.min(size.width, size.height) * 0.36 * view.zoom;
   final centre = Offset(size.width / 2, size.height * 0.52);
   const eye = 4.0;
   Offset project(V3 p) {

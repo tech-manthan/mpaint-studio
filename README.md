@@ -17,28 +17,39 @@ More (or always open, with a switch in Settings):
   pen pressure with a curve you can tune, smudge, clone, fill that closes
   small gaps in line art, eraser, stroke prediction, symmetry, QuickShape,
   liquify, and real wet watercolour that flows and dries with dark edges.
+- **Brush maker:** pick a tip shape or make one from a picture, then tune
+  it; import Photoshop (.abr) and Procreate (.brush, .brushset) brushes.
 - **Editable lines:** stroke layers keep every line, so you can pick one
   later and move, bend, recolour, thicken, smooth or delete it.
 - **Guides:** grid, isometric, 1, 2 and 3-point perspective, ruler and
   ellipse ruler, all with snapping; tile mode for seamless patterns.
 - **Layers:** blend modes, groups, masks, clipping, alpha lock, layer comps
   (saved sets of which layers show), lasso, magic wand and same-colour
-  selection, move, turn, flip; a mirrored view to check the drawing.
+  selection, move, turn, flip; a mirrored view to check the drawing;
+  adjustment layers (curves, hue, levels, gradient map and more) that you
+  can change or remove later without touching the paint.
 - **Colour:** wheel, RGB/HSB/Lab/CMYK, colour names, harmonies, palettes
   in and out or made from a photo or the drawing, colour-blind and greyscale
-  preview, print preview.
+  preview; print-ready colour: a CMYK print preview with a built-in press
+  profile or your print shop's .icc profile, colours print can't show
+  marked, and CMYK TIFF export.
 - **Looks:** hue, levels, colour balance, gradient map, blurs,
   sharpen, noise, pixelate, halftone, glitch, glow, posterize, patterns,
   watercolour edges, thick paint.
 - **Comics and lettering:** panel layouts, speech, thought and shout
   balloons, Devanagari and ruled writing lines, rangoli and kolam starts,
-  a pose figure to draw over.
+  a pose figure to draw over, and a 3D reference (head, sphere, cube,
+  cylinder, cone, ring) to turn and light, with its shadow, to copy angles
+  and light from.
 - **Animation:** frames, onion skin, in-between frames, a sound track with
   its wave, GIF, MP4 with sound, APNG, PNG frames, flipbook PDF; timelapse
   of every drawing.
 - **Files:** autosave, version history, a history slider, Recently
   deleted; PNG, JPEG, TIFF, PDF, OpenRaster and Photoshop (with layers, and
-  PSD opening); each layer as its own PNG; export every drawing at once.
+  PSD opening); SVG and PDF with sharp lines from stroke layers; each layer
+  as its own PNG; export every drawing at once.
+- **Phone as a drawing pad:** draw on a phone or tablet and see it live on
+  the computer, over your own Wi-Fi, linked with a 4-digit code.
 - **Friendly:** find any tool or setting by typing, first-use tips, Hindi
   and English, light and dark, left-hand layout, large-text and
   screen-reader support, buttons to zoom and turn with one finger.

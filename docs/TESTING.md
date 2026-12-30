@@ -188,6 +188,12 @@ shows the engine's own timing.
 | Timelapse | Draw a few strokes, then ⋯ menu, **Watch timelapse**: it plays the drawing being made. Share or export, **Timelapse video (.mp4)** makes a video of about 20 seconds and opens the share sheet. Settings, Record a timelapse turns it off. |
 | Saving | Draw, close the app fully, open it again: the drawing comes back with its layers. **My drawings** shows them all with small pictures. |
 | Share | ⋯ menu, Share or export: PNG, PNG without paper, JPEG, or with layers as OpenRaster (opens in Krita or MyPaint) or Photoshop (opens in Photoshop, Procreate, Affinity or photopea.com with every layer). |
+| Brush maker | Brush settings, More, Tip: pick a tip shape, or Make a tip from a picture. Save it as one of My brushes and it keeps its tip. Import brushes takes a Photoshop .abr or a Procreate .brush or .brushset file. |
+| Adjustment layers | Layers, Add an adjustment layer (or search for it): pick Curves, drag the curve, keep it. The drawing below changes; hide the layer and it goes back; Change the adjustment edits it later. |
+| Phone as a drawing pad | Needs a computer and a phone on the same Wi-Fi. On the computer: View, Phone as a drawing pad. On the phone: More, Use as a drawing pad, pick the computer (or type its address) and the 4-digit code. Draw on the phone: the line appears on the computer with the brush chosen there, and the phone shows the drawing. Undo and redo on the phone work on the computer. |
+| Print-ready colour | Search for Print preview: Printed and What changes show how the drawing may print; bright screen colours are marked. More, Use a print shop's profile takes their .icc file. Save for print makes a CMYK TIFF. |
+| SVG and PDF | Add a stroke layer, draw, then Share, More formats, SVG with sharp lines or PDF with sharp lines. Zoom far in on the file in a browser or PDF viewer: the lines stay sharp. |
+| 3D reference | View (or More), 3D reference: drag to turn the head, the sun button then moves the light, the shapes and looks change at the bottom, the picture button puts the view on a new layer. |
 
 To measure the real pen-to-pixel delay, film the pen tip with a phone in
 240 fps slow motion while drawing fast, and count frames between the tip and
