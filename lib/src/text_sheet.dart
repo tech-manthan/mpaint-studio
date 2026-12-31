@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mpaint/mpaint.dart' show ViewTransform;
 
 import 'l10n.dart';
 import 'theme.dart';
@@ -31,6 +33,31 @@ const builtInFonts = [
   TextFont('JetBrains Mono', 'JetBrains Mono', bold: false),
   TextFont('Noto Sans Devanagari', 'Noto Sans Devanagari', hindi: true),
   TextFont('Baloo 2', 'Baloo 2', hindi: true, bold: false),
+];
+
+/// Fonts made for one script, under More. Any font already shows these
+/// scripts through the fallback fonts; these set the whole text in one.
+const scriptFonts = [
+  TextFont('Noto Sans Bengali', 'বাংলা · অসমীয়া'),
+  TextFont('Noto Sans Gurmukhi', 'ਪੰਜਾਬੀ'),
+  TextFont('Noto Sans Gujarati', 'ગુજરાતી'),
+  TextFont('Noto Sans Oriya', 'ଓଡ଼ିଆ'),
+  TextFont('Noto Sans Tamil', 'தமிழ்'),
+  TextFont('Noto Sans Telugu', 'తెలుగు'),
+  TextFont('Noto Sans Kannada', 'ಕನ್ನಡ'),
+  TextFont('Noto Sans Malayalam', 'മലയാളം'),
+  TextFont('Noto Sans Sinhala', 'සිංහල'),
+  TextFont('Noto Nastaliq Urdu', 'اردو نستعلیق'),
+  TextFont('Noto Naskh Arabic', 'العربية نسخ'),
+  TextFont('Noto Sans Arabic', 'العربية'),
+  TextFont('Noto Sans Hebrew', 'עברית'),
+  TextFont('Noto Sans Thai', 'ไทย'),
+  TextFont('Noto Sans Lao', 'ລາວ'),
+  TextFont('Noto Sans Khmer', 'ខ្មែរ'),
+  TextFont('Noto Sans Myanmar', 'မြန်မာ'),
+  TextFont('Noto Sans Georgian', 'ქართული'),
+  TextFont('Noto Sans Armenian', 'Հայերեն'),
+  TextFont('Noto Sans Ethiopic', 'አማርኛ'),
 ];
 
 /// A comic balloon drawn around the text.
@@ -72,9 +99,37 @@ class TextSpec {
   /// The balloon's tail points down to the right (else down to the left).
   final bool tailRight;
 
+  /// Arabic, Hebrew and Urdu text runs right to left.
+  TextDirection get direction => readsRightToLeft(text) ? TextDirection.rtl : TextDirection.ltr;
+
+  Map<String, Object?> toJson() => {
+    'text': text,
+    'font': font,
+    'size': size,
+    'color': color.toARGB32(),
+    if (bold) 'bold': true,
+    'align': align.name,
+    if (balloon != Balloon.none) 'balloon': balloon.name,
+    if (tailRight) 'tailRight': true,
+  };
+
+  static TextSpec? fromJson(Object? j) {
+    if (j is! Map || j['text'] is! String) return null;
+    return TextSpec(
+      text: j['text'] as String,
+      font: j['font'] is String ? j['font'] as String : 'Inter',
+      size: (j['size'] is num ? (j['size'] as num).toDouble() : 96.0).clamp(4.0, 2000.0),
+      color: Color(j['color'] is int ? j['color'] as int : 0xFF000000),
+      bold: j['bold'] == true,
+      align: TextAlign.values.where((a) => a.name == j['align']).firstOrNull ?? TextAlign.left,
+      balloon: Balloon.values.where((b) => b.name == j['balloon']).firstOrNull ?? Balloon.none,
+      tailRight: j['tailRight'] == true,
+    );
+  }
+
   TextStyle get style => TextStyle(
     fontFamily: font,
-    fontFamilyFallback: devanagariFallback,
+    fontFamilyFallback: scriptFallback,
     fontSize: size,
     height: 1.2,
     color: color,
@@ -88,12 +143,64 @@ typedef RenderedText = ({Uint8List rgba, int width, int height});
 /// Draws [spec] into straight RGBA8, wrapping lines at [maxWidth] canvas
 /// pixels. Null when there is nothing to draw.
 Future<RenderedText?> renderText(TextSpec spec, {required double maxWidth}) async {
+  final p = _textPicture(spec, maxWidth: maxWidth);
+  if (p == null) return null;
+  return _toPixels(p.picture, p.width, p.height);
+}
+
+/// Draws [spec] as it sits on the drawing after being moved: [place] maps
+/// the text's own pixels onto canvas pixels. Gives the pixels and where
+/// their top-left corner goes. Drawn fresh, so it stays sharp however it
+/// was scaled or turned.
+Future<({RenderedText px, Offset at})?> renderTextPlaced(
+  TextSpec spec, {
+  required double maxWidth,
+  required ViewTransform place,
+}) async {
+  final p = _textPicture(spec, maxWidth: maxWidth);
+  if (p == null) return null;
+  final corners = [
+    for (final c in [Offset.zero, Offset(p.width.toDouble(), 0), Offset(0, p.height.toDouble())]) place.apply(c),
+    place.apply(Offset(p.width.toDouble(), p.height.toDouble())),
+  ];
+  final l = corners.map((c) => c.dx).reduce(math.min).floorToDouble();
+  final t = corners.map((c) => c.dy).reduce(math.min).floorToDouble();
+  final r = corners.map((c) => c.dx).reduce(math.max).ceilToDouble();
+  final b = corners.map((c) => c.dy).reduce(math.max).ceilToDouble();
+  final w = (r - l).clamp(1, 16384).toInt(), h = (b - t).clamp(1, 16384).toInt();
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder)
+    ..translate(-l, -t)
+    ..transform(
+      Float64List.fromList([
+        place.a, place.b, 0, 0, //
+        place.c, place.d, 0, 0,
+        0, 0, 1, 0,
+        place.tx, place.ty, 0, 1,
+      ]),
+    )
+    ..drawPicture(p.picture);
+  p.picture.dispose();
+  final px = await _toPixels(recorder.endRecording(), w, h);
+  return px == null ? null : (px: px, at: Offset(l, t));
+}
+
+Future<RenderedText?> _toPixels(ui.Picture picture, int w, int h) async {
+  final image = await picture.toImage(w, h);
+  picture.dispose();
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+  image.dispose();
+  if (data == null) return null;
+  return (rgba: data.buffer.asUint8List(), width: w, height: h);
+}
+
+({ui.Picture picture, int width, int height})? _textPicture(TextSpec spec, {required double maxWidth}) {
   if (spec.text.trim().isEmpty) return null;
   final b = spec.balloon;
   final painter = TextPainter(
     text: TextSpan(text: spec.text, style: spec.style),
     textAlign: b == Balloon.none ? spec.align : TextAlign.center,
-    textDirection: TextDirection.ltr,
+    textDirection: spec.direction,
   )..layout(maxWidth: (b == Balloon.none ? maxWidth : maxWidth * 0.6).clamp(16, 16384));
   // A little room for letters that lean past their box.
   final pad = (spec.size * 0.15).ceil();
@@ -116,14 +223,8 @@ Future<RenderedText?> renderText(TextSpec spec, {required double maxWidth}) asyn
     );
   }
   painter.paint(canvas, Offset(pad.toDouble(), pad.toDouble()));
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(w, h);
-  picture.dispose();
   painter.dispose();
-  final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
-  image.dispose();
-  if (data == null) return null;
-  return (rgba: data.buffer.asUint8List(), width: w, height: h);
+  return (picture: recorder.endRecording(), width: w, height: h);
 }
 
 /// The outline of a balloon around text that fills (0, 0) to [text], and
@@ -272,9 +373,23 @@ class UserFonts {
 
 /// Writes text, picks its font, size and style, and shows how it looks.
 class TextSheet extends StatefulWidget {
-  const TextSheet({super.key, required this.color, required this.onAdd, this.userFonts, this.onClose});
+  const TextSheet({
+    super.key,
+    required this.color,
+    required this.onAdd,
+    this.userFonts,
+    this.onClose,
+    this.editing,
+    this.onUpdate,
+  });
   final Color color;
   final ValueChanged<TextSpec> onAdd;
+
+  /// The text on the layer in use, to change it. Null for new text.
+  final TextSpec? editing;
+
+  /// Changes the text on the layer in use.
+  final ValueChanged<TextSpec>? onUpdate;
   final UserFonts? userFonts;
   final VoidCallback? onClose;
 
@@ -291,10 +406,23 @@ class _TextSheetState extends State<TextSheet> {
   TextAlign _align = TextAlign.left;
   Balloon _balloon = Balloon.none;
   bool _tailRight = false;
+  bool _more = false;
+  Color? _color;
 
   @override
   void initState() {
     super.initState();
+    if (widget.editing case final e?) {
+      _text.text = e.text;
+      _font = e.font;
+      _size = e.size;
+      _bold = e.bold;
+      _align = e.align;
+      _balloon = e.balloon;
+      _tailRight = e.tailRight;
+      _color = e.color;
+      _more = scriptFonts.any((f) => f.family == e.font);
+    }
     // Autofocus alone loses to the drawing screen's keyboard focus.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
@@ -308,13 +436,13 @@ class _TextSheetState extends State<TextSheet> {
     super.dispose();
   }
 
-  List<TextFont> get _fonts => [...builtInFonts, ...?widget.userFonts?.fonts];
+  List<TextFont> get _fonts => [...builtInFonts, ...scriptFonts, ...?widget.userFonts?.fonts];
 
   TextSpec get _spec => TextSpec(
     text: _text.text,
     font: _font,
     size: _size,
-    color: widget.color,
+    color: _color ?? widget.color,
     bold: _bold && (_fonts.where((f) => f.family == _font).firstOrNull?.bold ?? false),
     align: _align,
     balloon: _balloon,
@@ -330,17 +458,15 @@ class _TextSheetState extends State<TextSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHead(tr('Add text'), onClose: widget.onClose),
+        SheetHead(tr(widget.editing == null ? 'Add text' : 'Change the text'), onClose: widget.onClose),
         TextField(
           controller: _text,
           focusNode: _focus,
           minLines: 1,
           maxLines: 4,
           textAlign: _align,
-          decoration: InputDecoration(
-            hintText: tr('Type here, in English or Hindi'),
-            border: const OutlineInputBorder(),
-          ),
+          textDirection: spec.direction,
+          decoration: InputDecoration(hintText: tr('Type here, in any language'), border: const OutlineInputBorder()),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 10),
@@ -358,7 +484,8 @@ class _TextSheetState extends State<TextSheet> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: _align,
-            style: spec.style.copyWith(fontSize: 28, color: _text.text.isEmpty ? c.text2 : widget.color),
+            textDirection: spec.direction,
+            style: spec.style.copyWith(fontSize: 28, color: _text.text.isEmpty ? c.text2 : spec.color),
           ),
         ),
         const SectionLabel('Font'),
@@ -366,11 +493,11 @@ class _TextSheetState extends State<TextSheet> {
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final f in _fonts)
+            for (final f in [...builtInFonts, ...?widget.userFonts?.fonts, if (_more) ...scriptFonts])
               ChoiceChip(
                 label: Text(
                   f.hindi ? '${f.label} · हिंदी' : f.label,
-                  style: TextStyle(fontFamily: f.family, fontFamilyFallback: devanagariFallback),
+                  style: TextStyle(fontFamily: f.family, fontFamilyFallback: scriptFallback),
                 ),
                 selected: _font == f.family,
                 onSelected: (_) => setState(() => _font = f.family),
@@ -384,6 +511,11 @@ class _TextSheetState extends State<TextSheet> {
                   if (f != null && mounted) setState(() => _font = f.family);
                 },
               ),
+            ActionChip(
+              avatar: Icon(_more ? Icons.expand_less : Icons.translate, size: 18),
+              label: Text(tr(_more ? 'Fewer fonts' : 'Fonts for other scripts')),
+              onPressed: () => setState(() => _more = !_more),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -436,11 +568,28 @@ class _TextSheetState extends State<TextSheet> {
         ],
         const SizedBox(height: 8),
         Text(
-          tr('The text goes on a new layer in the colour in use. Drag it into place after.'),
+          tr(
+            widget.editing == null
+                ? 'The text goes on a new layer in the colour in use. Drag it into place after. It stays editable: pick its layer and open Text again.'
+                : 'The text is drawn again where it is. Anything else painted on its layer goes, so paint on another layer.',
+          ),
           style: TextStyle(fontSize: 12, color: c.text2),
         ),
         const SizedBox(height: 12),
-        StudioButton('Add to the drawing', onPressed: _text.text.trim().isEmpty ? null : () => widget.onAdd(spec)),
+        if (widget.editing != null && widget.onUpdate != null) ...[
+          if (_color != widget.color)
+            TextButton(
+              onPressed: () => setState(() => _color = widget.color),
+              child: Text(tr('Use the colour in use now')),
+            ),
+          StudioButton('Change the text', onPressed: _text.text.trim().isEmpty ? null : () => widget.onUpdate!(spec)),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: _text.text.trim().isEmpty ? null : () => widget.onAdd(spec),
+            child: Text(tr('Add as new text instead')),
+          ),
+        ] else
+          StudioButton('Add to the drawing', onPressed: _text.text.trim().isEmpty ? null : () => widget.onAdd(spec)),
       ],
     );
   }

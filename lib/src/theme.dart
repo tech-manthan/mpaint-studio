@@ -133,16 +133,49 @@ ThemeData studioTheme(Brightness brightness) {
     // they look the same on every device.
     textTheme: base.textTheme.apply(
       fontFamily: 'Inter',
-      fontFamilyFallback: devanagariFallback,
+      fontFamilyFallback: scriptFallback,
       bodyColor: c.text,
       displayColor: c.text,
     ),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Inter', fontFamilyFallback: devanagariFallback),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Inter', fontFamilyFallback: scriptFallback),
   );
 }
 
-/// The font for Hindi letters in text set in a Latin font.
-const devanagariFallback = ['Noto Sans Devanagari'];
+/// Fonts for letters that a Latin font has none of: Indian scripts,
+/// Arabic, Hebrew and more, all Noto (SIL Open Font License). Chinese,
+/// Japanese and Korean come from the system's own fonts.
+const scriptFallback = [
+  'Noto Sans Devanagari',
+  'Noto Sans Bengali',
+  'Noto Sans Gurmukhi',
+  'Noto Sans Gujarati',
+  'Noto Sans Oriya',
+  'Noto Sans Tamil',
+  'Noto Sans Telugu',
+  'Noto Sans Kannada',
+  'Noto Sans Malayalam',
+  'Noto Sans Sinhala',
+  'Noto Sans Arabic',
+  'Noto Sans Hebrew',
+  'Noto Sans Thai',
+  'Noto Sans Lao',
+  'Noto Sans Khmer',
+  'Noto Sans Myanmar',
+  'Noto Sans Georgian',
+  'Noto Sans Armenian',
+  'Noto Sans Ethiopic',
+];
+
+/// Whether [text] reads right to left: its first letter is Arabic, Hebrew
+/// or another right-to-left script.
+bool readsRightToLeft(String text) {
+  final m = RegExp(
+    r'[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]|[A-Za-z\u00C0-\u058F\u0900-\u1FFF\u3040-\uFAFF]',
+  ).firstMatch(text);
+  if (m == null) return false;
+  final u = m.group(0)!.codeUnitAt(0);
+  return u >= 0x0590 && u <= 0x08FF || u >= 0xFB1D && u <= 0xFDFF || u >= 0xFE70;
+}
 
 /// Titles use Space Grotesk.
 const titleFont = 'Space Grotesk';

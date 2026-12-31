@@ -209,6 +209,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// The move in progress, so the outlines and the readout can follow it.
   ViewTransform _moveXf = ViewTransform.identity;
 
+  /// The text being changed in the text tool, or null for new text.
+  TextSpec? _textEditing;
+
   Panel _panel = Panel.none;
   BrushPreset _settingsPreset = BrushPreset.pencil;
   bool _showMore = false;
@@ -1576,6 +1579,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   void _endTransform({required bool apply}) {
     if (_tool != Tool.move) return;
     _canvas?.endTransform(apply: apply);
+    // Text keeps track of where it went, to be drawn there again.
+    final l = _layer, t = _textOn(l);
+    if (apply && l != null && t != null) _setTextPlace(l, t.spec, t.place.then(_moveXf));
     setState(() {
       _tool = _paintTool;
       // A moved selection stays selected where it went.
@@ -2448,9 +2454,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
 
   /// Puts rendered text or a picture on a new layer in the middle of the
   /// drawing and starts moving it, so it can be dragged into place.
-  void _placeOnNewLayer(RenderedText px, String name) {
+  int? _placeOnNewLayer(RenderedText px, String name) {
     final c = _canvas;
-    if (c == null) return;
+    if (c == null) return null;
     final i = _layers.indexWhere((l) => l.id == _layer);
     final id = c.addLayer(index: i < 0 ? _layers.length : i + 1);
     c.renameLayer(id, name);
@@ -2468,6 +2474,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     });
     _refreshLayers();
     _startTransform();
+    return id;
   }
 
   /// Exports [drawings] each as its own [ext] file, then shares them all.
@@ -2653,8 +2660,65 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     if (c == null) return;
     final px = await renderText(spec, maxWidth: c.width * 0.9);
     if (px == null || !mounted || !identical(_canvas, c)) return;
+    final id = _placeOnNewLayer(px, _textName(spec));
+    if (id == null) return;
+    // Kept with the drawing, so the text can be changed later.
+    _notes['text.$id'] = {
+      'spec': spec.toJson(),
+      'place': [1.0, 0.0, 0.0, 1.0, (c.width - px.width) / 2, (c.height - px.height) / 2],
+    };
+    _writeNotes();
+  }
+
+  static String _textName(TextSpec spec) {
     final line = spec.text.trim().split('\n').first;
-    _placeOnNewLayer(px, line.length > 24 ? '${line.substring(0, 24)}…' : line);
+    return line.length > 24 ? '${line.substring(0, 24)}…' : line;
+  }
+
+  /// The text on [layer] and where it sits, if it was made with the text
+  /// tool and can still be changed.
+  ({TextSpec spec, ViewTransform place})? _textOn(int? layer) {
+    final n = _notes['text.$layer'];
+    if (n is! Map) return null;
+    final spec = TextSpec.fromJson(n['spec']);
+    final p = n['place'];
+    if (spec == null || p is! List || p.length != 6 || p.any((v) => v is! num)) return null;
+    final v = [for (final x in p) (x as num).toDouble()];
+    return (spec: spec, place: ViewTransform(v[0], v[1], v[2], v[3], v[4], v[5]));
+  }
+
+  void _setTextPlace(int layer, TextSpec spec, ViewTransform t) {
+    _notes['text.$layer'] = {
+      'spec': spec.toJson(),
+      'place': [t.a, t.b, t.c, t.d, t.tx, t.ty],
+    };
+    _writeNotes();
+  }
+
+  /// Opens the text tool: to change the text when the layer in use holds
+  /// some, else for new text.
+  void _openText() {
+    _textEditing = _textOn(_layer)?.spec;
+    _openPanel(Panel.text);
+  }
+
+  /// Draws the layer's text again with [spec], where it sits now.
+  Future<void> _changeText(TextSpec spec) async {
+    final c = _canvas, layer = _layer, now = _textOn(_layer);
+    if (c == null || layer == null || now == null) return;
+    final placed = await renderTextPlaced(spec, maxWidth: c.width * 0.9, place: now.place);
+    if (placed == null || !mounted || !identical(_canvas, c)) return;
+    if (_tool == Tool.move) _endTransform(apply: true);
+    c.deselect();
+    c.clearLayer(layer);
+    c.pasteRgba(placed.px.rgba, placed.px.width, placed.px.height, at: placed.at, layer: layer);
+    c.renameLayer(layer, _textName(spec));
+    _setTextPlace(layer, spec, now.place);
+    setState(() {
+      _outlines = const [];
+      _panel = Panel.none;
+    });
+    _refreshLayers();
   }
 
   Future<void> _importPicture() async {
@@ -2966,6 +3030,23 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   }
 
   /// Every tool, panel, brush and setting, for search.
+  @visibleForTesting
+  Future<void> debugAddText(TextSpec spec) => _addText(spec);
+
+  @visibleForTesting
+  Future<void> debugChangeText(TextSpec spec) => _changeText(spec);
+
+  @visibleForTesting
+  TextSpec? debugTextOn(int layer) => _textOn(layer)?.spec;
+
+  /// Finishes the move under way with the layer moved by [t].
+  @visibleForTesting
+  void debugMove(ViewTransform t) {
+    _canvas?.layerTransform = t;
+    _moveXf = t;
+    _endTransform(apply: true);
+  }
+
   /// Runs the search command named [label], as picking it in search does.
   @visibleForTesting
   void debugSearch(String label) => _commands().firstWhere((c) => c.label == label).run();
@@ -3098,7 +3179,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       StudioCommand('New layer', layer, _addLayer, keys: 'Ctrl+Shift+N'),
       StudioCommand('Duplicate layer', layer, _duplicateLayer, words: const ['copy'], keys: 'Ctrl+J'),
       if (_layers.length > 1 && _layer != null) StudioCommand('Delete layer', layer, _deleteLayer),
-      StudioCommand('Add text', layer, () => _openPanel(Panel.text), words: const ['type', 'font', 'words'], keys: 'T'),
+      StudioCommand('Add text', layer, () => _openText(), words: const ['type', 'font', 'words'], keys: 'T'),
       StudioCommand(
         'Writing lines and rangoli',
         layer,
@@ -3132,7 +3213,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       StudioCommand(
         'Speech balloon',
         layer,
-        () => _openPanel(Panel.text),
+        () => _openText(),
         words: const ['comic', 'bubble', 'thought', 'shout', 'caption', 'manga'],
       ),
       StudioCommand('Import a picture', file, () => unawaited(_importPicture()), words: const ['photo', 'image']),
@@ -3443,7 +3524,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           _pickTool(Tool.select);
           setState(() => _wand = false);
         },
-        LogicalKeyboardKey.keyT => () => _openPanel(Panel.text),
+        LogicalKeyboardKey.keyT => () => _openText(),
         LogicalKeyboardKey.keyW => () {
           _pickTool(Tool.select);
           setState(() => _wand = true);
@@ -4053,8 +4134,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ),
       Panel.adjust => _adjustSheet(),
       Panel.text => TextSheet(
+        key: ValueKey('text-$_layer-${_textEditing.hashCode}'),
         color: _color,
         userFonts: _userFonts,
+        editing: _textEditing,
+        onUpdate: (spec) => unawaited(_changeText(spec)),
         onAdd: (spec) => unawaited(_addText(spec)),
         onClose: _closeAll,
       ),
@@ -4217,7 +4301,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               guidesOn: !_guides.isOff,
               onTimelapse: _watchTimelapse,
               onAdjust: () => _openPanel(Panel.adjust),
-              onText: () => _openPanel(Panel.text),
+              onText: () => _openText(),
               onPicture: () => unawaited(_importPicture()),
               onAnimation: () => _setAnimating(!_animating),
               animating: _animating,
@@ -4367,7 +4451,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onDark: (v) => _settings.theme = v ? ThemeMode.dark : ThemeMode.light,
       onTiming: (v) => _settings.showTiming = v,
       onAdjust: () => _openPanel(Panel.adjust),
-      onText: () => _openPanel(Panel.text),
+      onText: () => _openText(),
       onPicture: () => unawaited(_importPicture()),
       onAnimation: _setAnimating,
       animating: _animating,
@@ -4558,8 +4642,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ),
       Panel.adjust => _adjustSheet(),
       Panel.text => TextSheet(
+        key: ValueKey('text-$_layer-${_textEditing.hashCode}'),
         color: _color,
         userFonts: _userFonts,
+        editing: _textEditing,
+        onUpdate: (spec) => unawaited(_changeText(spec)),
         onAdd: (spec) => unawaited(_addText(spec)),
         onClose: _closeAll,
       ),

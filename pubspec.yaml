@@ -39,6 +39,7 @@ flutter:
     - assets/fonts/Caveat-OFL.txt
     - assets/fonts/JetBrainsMono-OFL.txt
     - assets/fonts/Baloo2-OFL.txt
+    - assets/fonts/noto/Noto-OFL.txt
   fonts:
     - family: Inter
       fonts:
@@ -66,3 +67,103 @@ flutter:
       fonts:
         - asset: assets/fonts/Baloo2-Medium.ttf
           weight: 500
+    - family: Noto Naskh Arabic
+      fonts:
+        - asset: assets/fonts/noto/NotoNaskhArabic-Regular.ttf
+        - asset: assets/fonts/noto/NotoNaskhArabic-Bold.ttf
+          weight: 700
+    - family: Noto Nastaliq Urdu
+      fonts:
+        - asset: assets/fonts/noto/NotoNastaliqUrdu-Regular.ttf
+        - asset: assets/fonts/noto/NotoNastaliqUrdu-Bold.ttf
+          weight: 700
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: assets/fonts/noto/NotoSansArabic-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansArabic-Bold.ttf
+          weight: 700
+    - family: Noto Sans Armenian
+      fonts:
+        - asset: assets/fonts/noto/NotoSansArmenian-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansArmenian-Bold.ttf
+          weight: 700
+    - family: Noto Sans Bengali
+      fonts:
+        - asset: assets/fonts/noto/NotoSansBengali-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansBengali-Bold.ttf
+          weight: 700
+    - family: Noto Sans Ethiopic
+      fonts:
+        - asset: assets/fonts/noto/NotoSansEthiopic-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansEthiopic-Bold.ttf
+          weight: 700
+    - family: Noto Sans Georgian
+      fonts:
+        - asset: assets/fonts/noto/NotoSansGeorgian-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansGeorgian-Bold.ttf
+          weight: 700
+    - family: Noto Sans Gujarati
+      fonts:
+        - asset: assets/fonts/noto/NotoSansGujarati-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansGujarati-Bold.ttf
+          weight: 700
+    - family: Noto Sans Gurmukhi
+      fonts:
+        - asset: assets/fonts/noto/NotoSansGurmukhi-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansGurmukhi-Bold.ttf
+          weight: 700
+    - family: Noto Sans Hebrew
+      fonts:
+        - asset: assets/fonts/noto/NotoSansHebrew-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansHebrew-Bold.ttf
+          weight: 700
+    - family: Noto Sans Kannada
+      fonts:
+        - asset: assets/fonts/noto/NotoSansKannada-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansKannada-Bold.ttf
+          weight: 700
+    - family: Noto Sans Khmer
+      fonts:
+        - asset: assets/fonts/noto/NotoSansKhmer-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansKhmer-Bold.ttf
+          weight: 700
+    - family: Noto Sans Lao
+      fonts:
+        - asset: assets/fonts/noto/NotoSansLao-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansLao-Bold.ttf
+          weight: 700
+    - family: Noto Sans Malayalam
+      fonts:
+        - asset: assets/fonts/noto/NotoSansMalayalam-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansMalayalam-Bold.ttf
+          weight: 700
+    - family: Noto Sans Myanmar
+      fonts:
+        - asset: assets/fonts/noto/NotoSansMyanmar-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansMyanmar-Bold.ttf
+          weight: 700
+    - family: Noto Sans Oriya
+      fonts:
+        - asset: assets/fonts/noto/NotoSansOriya-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansOriya-Bold.ttf
+          weight: 700
+    - family: Noto Sans Sinhala
+      fonts:
+        - asset: assets/fonts/noto/NotoSansSinhala-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansSinhala-Bold.ttf
+          weight: 700
+    - family: Noto Sans Tamil
+      fonts:
+        - asset: assets/fonts/noto/NotoSansTamil-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansTamil-Bold.ttf
+          weight: 700
+    - family: Noto Sans Telugu
+      fonts:
+        - asset: assets/fonts/noto/NotoSansTelugu-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansTelugu-Bold.ttf
+          weight: 700
+    - family: Noto Sans Thai
+      fonts:
+        - asset: assets/fonts/noto/NotoSansThai-Regular.ttf
+        - asset: assets/fonts/noto/NotoSansThai-Bold.ttf
+          weight: 700

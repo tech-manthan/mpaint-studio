@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpaint_studio/src/model_3d.dart';
 import 'package:mpaint_studio/src/pad_link.dart';
+import 'package:mpaint_studio/src/text_sheet.dart';
 import 'package:mpaint_studio/src/warp_tool.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
@@ -1039,5 +1040,54 @@ void main() {
     }
     // Only paper and ink: no soft edges in between.
     expect(shades.length, 2, reason: '$shades');
+  });
+
+  testWidgets('text stays editable after it is moved', skip: _skip != null, (tester) async {
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: AppSettings.memory()),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final page = tester.state(find.byType(StudioPage)) as dynamic;
+    final canvas = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas;
+    const spec = TextSpec(text: 'AAAA', font: 'Inter', size: 120, color: Color(0xFF0000FF));
+    await tester.runAsync(() => page.debugAddText(spec) as Future<void>);
+    await tester.pump();
+    final layer = canvas.layers.last.id;
+    expect(page.debugTextOn(layer), isNotNull);
+    page.debugMove(const ViewTransform(1, 0, 0, 1, 0, 600));
+    await tester.pump();
+    int ink(Rect r) {
+      final px = canvas.snapshot();
+      var n = 0;
+      for (var y = r.top.toInt(); y < r.bottom; y++) {
+        for (var x = r.left.toInt(); x < r.right; x++) {
+          final i = (y * canvas.width + x) * 4;
+          if (px[i + 2] > 200 && px[i] < 80) n++;
+        }
+      }
+      return n;
+    }
+
+    final h = canvas.height.toDouble(), w = canvas.width.toDouble();
+    final below = Rect.fromLTWH(0, h / 2 + 400, w, h / 2 - 400);
+    expect(ink(below), greaterThan(0), reason: 'moved down');
+    await tester.runAsync(
+      () =>
+          page.debugChangeText(TextSpec(text: 'BB', font: spec.font, size: spec.size, color: spec.color))
+              as Future<void>,
+    );
+    await tester.pump();
+    expect((page.debugTextOn(layer) as TextSpec).text, 'BB');
+    expect(ink(below), greaterThan(0), reason: 'still where it was moved to');
+    expect(ink(Rect.fromLTWH(0, h / 2 - 200, w, 400)), 0, reason: 'nothing left in the middle');
   });
 }

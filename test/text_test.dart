@@ -1,9 +1,10 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mpaint/mpaint.dart' show ViewTransform;
 import 'package:mpaint_studio/src/text_sheet.dart';
 import 'package:mpaint_studio/src/theme.dart';
 
@@ -141,5 +142,83 @@ void main() {
     expect(added!.align, TextAlign.center);
     expect(added!.color, const Color(0xFF123456));
     expect(tester.takeException(), isNull);
+  });
+
+  test('fonts for every script are in the app with their licence', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    for (final f in [...scriptFonts.map((f) => f.family), ...scriptFallback]) {
+      expect(pubspec, contains('family: $f'), reason: f);
+    }
+    expect(File('assets/fonts/noto/Noto-OFL.txt').readAsStringSync(), contains('SIL Open Font License, Version 1.1'));
+    expect(pubspec, contains('assets/fonts/noto/Noto-OFL.txt'));
+  });
+
+  test('Arabic, Hebrew and Urdu run right to left, the rest left to right', () {
+    expect(readsRightToLeft('سلام'), isTrue);
+    expect(readsRightToLeft('שלום'), isTrue);
+    expect(readsRightToLeft('  اردو hello'), isTrue);
+    expect(readsRightToLeft('hello اردو'), isFalse);
+    expect(readsRightToLeft('নমস্কার'), isFalse);
+    expect(readsRightToLeft('123'), isFalse);
+    const spec = TextSpec(text: 'مرحبا', font: 'Inter', size: 40, color: Color(0xFF112233), bold: true);
+    expect(spec.direction, TextDirection.rtl);
+    final back = TextSpec.fromJson(spec.toJson())!;
+    expect(
+      (back.text, back.font, back.size, back.color, back.bold),
+      (spec.text, spec.font, spec.size, spec.color, true),
+    );
+    expect(TextSpec.fromJson({'nope': 1}), isNull);
+  });
+
+  testWidgets('Indian and Arabic scripts are shaped with their own fonts', (tester) async {
+    await tester.runAsync(() async {
+      for (final (family, file) in [
+        ('Noto Sans Tamil', 'NotoSansTamil-Regular.ttf'),
+        ('Noto Sans Arabic', 'NotoSansArabic-Regular.ttf'),
+      ]) {
+        final bytes = File('assets/fonts/noto/$file').readAsBytesSync();
+        await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      }
+      // Tamil "kṣa" is one joined letter; Arabic letters join, so the word
+      // is narrower than its letters set apart.
+      Future<double> width(String text, String font) async {
+        final p = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: TextStyle(fontFamily: font, fontSize: 40),
+          ),
+          textDirection: readsRightToLeft(text) ? TextDirection.rtl : TextDirection.ltr,
+        )..layout();
+        final w = p.width;
+        p.dispose();
+        return w;
+      }
+
+      final joined = await width('سلام', 'Noto Sans Arabic');
+      final apart = await width('س ل ا م', 'Noto Sans Arabic') - 3 * await width(' ', 'Noto Sans Arabic');
+      expect(joined, lessThan(apart));
+      final px = await renderText(
+        const TextSpec(text: 'வணக்கம்', font: 'Noto Sans Tamil', size: 40, color: Color(0xFF000000)),
+        maxWidth: 2000,
+      );
+      expect(px!.rgba.where((v) => v == 255).length, greaterThan(50));
+    });
+  });
+
+  testWidgets('moved text is drawn fresh where it went', (tester) async {
+    await tester.runAsync(() async {
+      const spec = TextSpec(text: 'Hi', font: 'Inter', size: 40, color: Color(0xFF000000));
+      final plain = (await renderText(spec, maxWidth: 2000))!;
+      final placed = (await renderTextPlaced(
+        spec,
+        maxWidth: 2000,
+        place: ViewTransform.from(scale: 2, tx: 100, ty: 50),
+      ))!;
+      expect(placed.at, const Offset(100, 50));
+      expect(placed.px.width, plain.width * 2);
+      expect(placed.px.height, plain.height * 2);
+      final turned = (await renderTextPlaced(spec, maxWidth: 2000, place: ViewTransform.from(rotation: 1.5707963)))!;
+      expect((turned.px.width - plain.height).abs(), lessThanOrEqualTo(2));
+    });
   });
 }

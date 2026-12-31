@@ -984,14 +984,26 @@ const hindiStrings = <String, String>{
   'Mesh points': 'जाल के बिंदु',
   'Pick a layer to warp': 'मोड़ने के लिए लेयर चुनें',
   'Drag the points to bend the layer': 'लेयर मोड़ने के लिए बिंदु खींचें',
-  'Tap to put a pin, drag a pin to bend · tap a pin to take it away': 'पिन लगाने के लिए टैप करें, मोड़ने के लिए पिन खींचें · हटाने के लिए पिन पर टैप करें',
+  'Tap to put a pin, drag a pin to bend · tap a pin to take it away':
+      'पिन लगाने के लिए टैप करें, मोड़ने के लिए पिन खींचें · हटाने के लिए पिन पर टैप करें',
   'Warp': 'मोड़ें',
   'Warp…': 'मोड़ें…',
   'Puppet pins': 'कठपुतली पिन',
   'Pixel art mode': 'पिक्सेल आर्ट मोड',
   'Turn off pixel art mode': 'पिक्सेल आर्ट मोड बंद करें',
   'Sprite sheet (.png and .json)': 'स्प्राइट शीट (.png और .json)',
-  'Every frame on one picture, pixel for pixel, for game engines': 'हर फ़्रेम एक ही चित्र पर, पिक्सेल दर पिक्सेल, गेम इंजन के लिए',
-  'Drag the mesh points to bend the layer. Pins: tap to put a pin, drag it, and pins you leave still hold that part.': 'लेयर मोड़ने के लिए जाल के बिंदु खींचें। पिन: पिन लगाने के लिए टैप करें, उसे खींचें, और जिन पिन को आप नहीं हिलाते वे वह हिस्सा थामे रखते हैं।',
-  'Brushes now paint whole pixels. Zoom in to see the grid. Size 1 is one pixel.': 'अब ब्रश पूरे पिक्सेल रंगते हैं। ग्रिड देखने के लिए ज़ूम करें। आकार 1 एक पिक्सेल है।',
+  'Every frame on one picture, pixel for pixel, for game engines':
+      'हर फ़्रेम एक ही चित्र पर, पिक्सेल दर पिक्सेल, गेम इंजन के लिए',
+  'Drag the mesh points to bend the layer. Pins: tap to put a pin, drag it, and pins you leave still hold that part.':
+      'लेयर मोड़ने के लिए जाल के बिंदु खींचें। पिन: पिन लगाने के लिए टैप करें, उसे खींचें, और जिन पिन को आप नहीं हिलाते वे वह हिस्सा थामे रखते हैं।',
+  'Brushes now paint whole pixels. Zoom in to see the grid. Size 1 is one pixel.':
+      'अब ब्रश पूरे पिक्सेल रंगते हैं। ग्रिड देखने के लिए ज़ूम करें। आकार 1 एक पिक्सेल है।',
+  'Change the text': 'लिखावट बदलें',
+  'Type here, in any language': 'यहाँ किसी भी भाषा में लिखें',
+  'Fewer fonts': 'कम फ़ॉन्ट',
+  'Fonts for other scripts': 'दूसरी लिपियों के फ़ॉन्ट',
+  'Use the colour in use now': 'अभी वाला रंग लगाएँ',
+  'Add as new text instead': 'इसके बजाय नई लिखावट जोड़ें',
+  'The text goes on a new layer in the colour in use. Drag it into place after. It stays editable: pick its layer and open Text again.': 'लिखावट अभी वाले रंग में नई लेयर पर जाती है। फिर उसे जगह पर खींचें। इसे बाद में बदल सकते हैं: उसकी लेयर चुनें और फिर से लिखावट खोलें।',
+  'The text is drawn again where it is. Anything else painted on its layer goes, so paint on another layer.': 'लिखावट वहीं फिर से बनती है जहाँ वह है। उसकी लेयर पर बनाया बाकी सब हट जाता है, इसलिए दूसरी लेयर पर बनाएँ।',
 };

@@ -22,6 +22,7 @@ void main() {
       ('Caveat', 'Caveat-OFL.txt'),
       ('JetBrains Mono', 'JetBrainsMono-OFL.txt'),
       ('Baloo 2', 'Baloo2-OFL.txt'),
+      ('Noto Sans and Noto Nastaliq Urdu (other scripts)', 'noto/Noto-OFL.txt'),
     ]) {
       yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/$file'));
     }
