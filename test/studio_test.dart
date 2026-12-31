@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/timelapse_page.dart';
 import 'package:mpaint_studio/src/search_sheet.dart';
+import 'package:mpaint_studio/src/l10n.dart';
 import 'package:mpaint_studio/src/settings.dart';
 import 'package:mpaint_studio/src/studio_page.dart';
 import 'package:mpaint_studio/src/theme.dart';
@@ -1245,4 +1246,36 @@ void main() {
     await tester.pump();
     expect(find.text('Drawing with Ravi'), findsNothing);
   });
+
+  for (final form in [const Size(390, 844), const Size(1440, 900)]) {
+    testWidgets(
+      'the drawing screen lays out right to left in Arabic (${form.width.toInt()} wide)',
+      skip: _skip != null,
+      (tester) async {
+        L10n.use(AppLanguage.arabic);
+        addTearDown(() => L10n.use(AppLanguage.english));
+        tester.view.physicalSize = form * 2;
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: studioTheme(Brightness.light),
+            locale: const Locale('ar'),
+            supportedLocales: L10n.locales,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: StudioPage(settings: AppSettings.memory()),
+          ),
+        );
+        for (var i = 0; i < 20 && find.byType(MPaintCanvasView).evaluate().isEmpty; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pump();
+        }
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(Directionality.of(tester.element(find.byType(MPaintCanvasView))), TextDirection.rtl);
+        expect(tester.takeException(), isNull);
+        // The toolbars are in Arabic: layers is a button with its tooltip.
+      expect(find.text('الطبقات').evaluate().length + find.byTooltip('الطبقات').evaluate().length, greaterThan(0));
+      },
+    );
+  }
 }
