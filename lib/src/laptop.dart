@@ -62,6 +62,7 @@ class LaptopMenuActions {
     this.modelOpen = false,
     this.onWarp,
     this.onPractice,
+    this.onTogether,
     this.onPixelArt,
     this.pixelArt = false,
     this.onSearch,
@@ -93,7 +94,7 @@ class LaptopMenuActions {
   final VoidCallback? onAdjust, onWand, onFeather, onText, onPicture;
   final ValueChanged<bool>? onAnimation;
   final bool animating;
-  final VoidCallback? onLiquify, onReference, onModel, onWarp, onPixelArt, onPractice;
+  final VoidCallback? onLiquify, onReference, onModel, onWarp, onPixelArt, onPractice, onTogether;
   final bool referenceOpen, modelOpen, pixelArt;
 
   /// Opens the search over every tool and setting.
@@ -237,6 +238,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Turn right', a.onTurnRight, shortcut: const SingleActivator(LogicalKeyboardKey.keyR)),
                   if (a.onFlip != null) check('Mirror the view', a.flipped, (_) => a.onFlip!()),
                   if (a.onPadHost != null) item('Phone as a drawing pad…', a.onPadHost),
+                  if (a.onTogether != null) item('Draw together…', a.onTogether),
                   item('Hide the bars', a.onHideBars, shortcut: const SingleActivator(LogicalKeyboardKey.tab)),
                   item('Symmetry…', a.onSymmetry),
                   item('Drawing guides…', a.onGuides),

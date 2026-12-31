@@ -37,6 +37,7 @@ import 'model_3d.dart';
 import 'practice.dart';
 import 'shortcuts.dart';
 import 'sprite_sheet.dart';
+import 'together.dart';
 import 'warp_tool.dart';
 import 'pad_link.dart';
 import 'pad_page.dart';
@@ -678,6 +679,17 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// Shows [canvas], saving to [file], and frees the canvas shown before.
   void _useCanvas(MPaintCanvas canvas, File? file) {
     final old = _canvas;
+    final together = _together;
+    if (together != null) {
+      if (_togetherSwap) {
+        _recorder = TogetherRecorder(canvas, together.send)..onStrokeDone = _flushRemote;
+        canvas.editListener = _recorder;
+      } else {
+        // Another drawing: the shared one stays as it is.
+        unawaited(_stopTogether());
+        _toast(tr('Drawing together ended, because another drawing was opened'));
+      }
+    }
     _playTimer?.cancel();
     _playTimer = null;
     _liqHold?.cancel();
@@ -997,6 +1009,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     unawaited(_padHost?.stop());
+    unawaited(_together?.stop());
     WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(_onSettings);
     _poll?.cancel();
@@ -3063,6 +3076,233 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   @visibleForTesting
   void debugApplyFillGap() => _applyFillGap();
 
+  // Two people on one drawing over the same Wi-Fi.
+  TogetherLink? _together;
+  TogetherRecorder? _recorder;
+  bool _togetherSwap = false;
+  final List<TogetherOp> _remoteQueue = [];
+
+  void _openTogether() {
+    _closeAll();
+    final link = _together;
+    if (link != null) {
+      unawaited(_showTogetherStatus(link));
+      return;
+    }
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: StudioColors.of(context).sheet,
+        builder: (sheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+          child: SingleChildScrollView(
+            child: TogetherSheet(
+              onHost: _hostTogether,
+              onJoin: (host, code) async {
+                await _joinTogether(host, code);
+                if (sheet.mounted) Navigator.pop(sheet);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<TogetherHost?> _hostTogether() async {
+    final c = _canvas;
+    if (c == null) return null;
+    final host = TogetherHost(drawing: _drawingBytes);
+    await host.start();
+    if (!mounted || host.state.value == TogetherState.failed) {
+      _toast(tr('Couldn\'t start drawing together on this network'));
+      return null;
+    }
+    _attachTogether(host, c);
+    host.partner.addListener(() {
+      if (!mounted) return;
+      final name = host.partner.value;
+      if (name != null) _toast(tr('$name joined your drawing'));
+      setState(() {});
+    });
+    return host;
+  }
+
+  /// The drawing file as it is now, for the one who joined.
+  Future<Uint8List?> _drawingBytes() async {
+    final c = _canvas;
+    if (c == null) return null;
+    final dir = await Directory.systemTemp.createTemp('mpaint-share');
+    try {
+      final f = File('${dir.path}/drawing.mpaint');
+      await c.save(f.path);
+      return await f.readAsBytes();
+    } on Object {
+      return null;
+    } finally {
+      unawaited(dir.delete(recursive: true).then((_) {}, onError: (Object _) {}));
+    }
+  }
+
+  Future<void> _joinTogether(PadHostInfo host, String code) async {
+    final guest = await TogetherGuest.join(host, code, name: Platform.localHostname);
+    if (!mounted) {
+      await guest.stop();
+      return;
+    }
+    _together = guest;
+    guest
+      ..onOp = _onRemoteOp
+      ..onDrawing = (f) => unawaited(_takeSharedDrawing(f));
+    guest.state.addListener(_onTogetherState);
+    for (final f in guest.takeEarlyFiles()) {
+      await _takeSharedDrawing(f);
+    }
+    setState(() {});
+  }
+
+  void _attachTogether(TogetherLink link, MPaintCanvas c) {
+    _together = link;
+    link.onOp = _onRemoteOp;
+    link.state.addListener(_onTogetherState);
+    _recorder = TogetherRecorder(c, link.send)..onStrokeDone = _flushRemote;
+    c.editListener = _recorder;
+    // The recorder starts from the brush and colour in use.
+    _applyBrush();
+    c.color = _color;
+    setState(() {});
+  }
+
+  void _onTogetherState() {
+    final link = _together;
+    if (!mounted || link == null) return;
+    if (link is TogetherGuest && link.state.value == TogetherState.stopped) {
+      _toast(tr('Drawing together ended'));
+      unawaited(_stopTogether());
+    }
+    setState(() {});
+  }
+
+  /// The host's drawing: the first copy becomes a new drawing here, later
+  /// ones (Sync) take its place.
+  Future<void> _takeSharedDrawing(Uint8List bytes) async {
+    final engine = _engine, store = _store, link = _together;
+    if (engine == null || store == null || link == null) return;
+    final dir = await Directory.systemTemp.createTemp('mpaint-together');
+    final tmp = File('${dir.path}/shared.mpaint');
+    await tmp.writeAsBytes(bytes, flush: true);
+    try {
+      final c = await engine.openCanvas(tmp.path);
+      if (!mounted || !identical(_together, link)) {
+        c.dispose();
+        return;
+      }
+      final same = _recorder != null && _file != null;
+      final file = same ? _file! : store.newDrawingNamed(tr('Drawing with ${link.partner.value ?? 'a friend'}'));
+      _remoteQueue.clear();
+      _togetherSwap = true;
+      try {
+        _useCanvas(c, file);
+      } finally {
+        _togetherSwap = false;
+      }
+      _applyBrush();
+      c.color = _color;
+      await _save(force: true);
+    } on MPaintException catch (e) {
+      _toast(tr('Couldn\'t open the shared drawing: ${e.message}'));
+    } finally {
+      unawaited(dir.delete(recursive: true).then((_) {}, onError: (Object _) {}));
+    }
+  }
+
+  void _onRemoteOp(TogetherOp op) {
+    final c = _canvas;
+    if (c == null) return;
+    _remoteQueue.add(op);
+    _flushRemote();
+  }
+
+  /// Draws what the other person sent, once no stroke of this side is
+  /// under way, so the two never mix.
+  void _flushRemote() {
+    scheduleMicrotask(() {
+      final c = _canvas, r = _recorder;
+      if (c == null || r == null || !mounted) return;
+      var layers = false;
+      while (_remoteQueue.isNotEmpty && !c.isStroking) {
+        final op = _remoteQueue.removeAt(0);
+        layers |= op is LayerOp || op is HistoryOp;
+        r.apply(op, () {
+          _applyBrush();
+          c.color = _color;
+        });
+      }
+      if (layers) _refreshLayers();
+      _refreshReferenceSoon();
+    });
+  }
+
+  Future<void> _stopTogether() async {
+    final link = _together;
+    if (link == null) return;
+    _together = null;
+    _remoteQueue.clear();
+    link.state.removeListener(_onTogetherState);
+    if (_canvas?.editListener == _recorder) _canvas?.editListener = null;
+    _recorder = null;
+    await link.stop();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _showTogetherStatus(TogetherLink link) async {
+    final name = link.partner.value;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Draw together')),
+        content: Text(
+          name == null
+              ? tr('Waiting for someone to join. The code is ${link is TogetherHost ? link.code : ''}.')
+              : tr(
+                  'Drawing with $name. Strokes, fills, new layers, undo and redo are shared. Moving, renaming and deleting layers, filters, moves and text stay on the screen they were made on until the one who joined syncs.',
+                ),
+        ),
+        actions: [
+          if (link is TogetherGuest)
+            TextButton(
+              onPressed: () {
+                link.askSync();
+                Navigator.pop(context);
+              },
+              child: Text(tr('Get their drawing again')),
+            ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              unawaited(_stopTogether());
+            },
+            child: Text(tr(link is TogetherHost ? 'Stop' : 'Leave')),
+          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Close'))),
+        ],
+      ),
+    );
+  }
+
+  @visibleForTesting
+  Future<TogetherHost?> debugHostTogether() => _hostTogether();
+
+  @visibleForTesting
+  Future<void> debugJoinTogether(PadHostInfo host, String code) => _joinTogether(host, code);
+
+  @visibleForTesting
+  TogetherLink? get debugTogether => _together;
+
+  @visibleForTesting
+  Future<void> debugStopTogether() => _stopTogether();
+
   // Drawing from a phone or tablet over Wi-Fi.
   PadHost? _padHost;
   bool _remoteDown = false;
@@ -3513,6 +3753,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['frames', 'onion skin', 'gif'],
       ),
       StudioCommand('Reference window', viewS, _openReference, words: const ['picture', 'photo', 'reference']),
+      StudioCommand(
+        'Draw together',
+        file,
+        _openTogether,
+        words: const ['together', 'share', 'collaborate', 'friend', 'wi-fi', 'live', 'multiplayer'],
+      ),
       StudioCommand(
         'Practice',
         viewS,
@@ -4570,6 +4816,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onModel: _toggleModel,
               onWarp: () => _startWarp(),
               onPractice: _openPractice,
+              onTogether: _openTogether,
               onPixelArt: () => _setPixelArt(!_pixelArt),
               pixelArt: _pixelArt,
               onNavigator: _openNavigator,
@@ -4625,8 +4872,37 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   /// While the drawing pad link is on: who is drawing, or the code to give.
   Widget? _padPill(BuildContext context, double bottom) {
     final padHost = _padHost;
-    if (padHost == null) return null;
     final c = StudioColors.of(context);
+    final together = _together;
+    if (padHost == null && together != null) {
+      final name = together.partner.value;
+      return Positioned(
+        left: 0,
+        right: 0,
+        bottom: bottom,
+        child: Center(
+          child: Material(
+            key: const Key('together pill'),
+            color: c.text,
+            borderRadius: BorderRadius.circular(22),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(22),
+              onTap: () => unawaited(_showTogetherStatus(together)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Text(
+                  name != null
+                      ? tr('Drawing with $name')
+                      : tr('Waiting for someone to join · code ${together is TogetherHost ? together.code : ''}'),
+                  style: TextStyle(color: c.bar, fontSize: 13),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (padHost == null) return null;
     return Positioned(
       left: 0,
       right: 0,
@@ -4722,6 +4998,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       onModel: _toggleModel,
       onWarp: () => _startWarp(),
       onPractice: _openPractice,
+      onTogether: _openTogether,
       onPixelArt: () => _setPixelArt(!_pixelArt),
       pixelArt: _pixelArt,
       referenceOpen: _refOpen,

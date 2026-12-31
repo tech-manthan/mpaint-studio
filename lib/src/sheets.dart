@@ -1452,6 +1452,7 @@ class MoreMenu extends StatelessWidget {
     this.onModel,
     this.onWarp,
     this.onPractice,
+    this.onTogether,
     this.onPixelArt,
     this.pixelArt = false,
     this.onSearch,
@@ -1491,6 +1492,7 @@ class MoreMenu extends StatelessWidget {
       onModel,
       onWarp,
       onPractice,
+      onTogether,
       onPixelArt;
   final bool pixelArt;
   final bool animating;
@@ -1582,6 +1584,7 @@ class MoreMenu extends StatelessWidget {
               if (onModel != null) row('cube', '3D reference', onModel!),
               if (onWarp != null) row('bend', 'Warp', onWarp!),
               if (onPractice != null) row('pose', 'Practice', onPractice!),
+              if (onTogether != null) row('pad', 'Draw together', onTogether!),
               if (onPixelArt != null) row('grid', pixelArt ? 'Turn off pixel art mode' : 'Pixel art mode', onPixelArt!),
               if (onNavigator != null) row('navigator', 'Navigator', onNavigator!),
               if (onText != null) row('text', 'Add text or a balloon', onText!),

@@ -12,6 +12,7 @@ import 'package:mpaint_studio/src/text_sheet.dart';
 import 'package:mpaint_studio/src/warp_tool.dart';
 import 'package:mpaint_studio/src/practice.dart';
 import 'package:mpaint_studio/src/shortcuts.dart';
+import 'package:mpaint_studio/src/together.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/timelapse_page.dart';
@@ -1184,5 +1185,64 @@ void main() {
     await b.up();
     await tester.pump();
     expect(find.byTooltip('Add a layer'), findsNothing);
+  });
+
+  testWidgets('drawing together: strokes from the other side appear here, and ours go there', skip: _skip != null, (
+    tester,
+  ) async {
+    final (page, canvas) = await openStudio(tester, AppSettings.memory());
+    final host = (await tester.runAsync(() => page.debugHostTogether() as Future<TogetherHost?>))!;
+    final got = <TogetherOp>[];
+    final guest = (await tester.runAsync(() async {
+      final g = await TogetherGuest.join(PadHostInfo('127.0.0.1', host.boundPort, 'here'), host.code, name: 'Ravi');
+      g.onOp = got.add;
+      for (var i = 0; i < 60 && g.takeEarlyFiles().isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (i == 59) fail('no drawing came');
+      }
+      return g;
+    }))!;
+    await tester.pump();
+    expect(find.text('Drawing with Ravi'), findsOneWidget);
+    final layers = canvas.layers.length;
+    await tester.runAsync(() async {
+      guest.send(
+        StrokeOp(
+          layer: 0,
+          brush: BrushSettings.preset(BrushPreset.ink).copyWith(radius: 10),
+          color: const Color(0xFF00AA00),
+          samples: Float32List.fromList([
+            for (var i = 0; i < 30; i++) ...[300.0 + i * 10, 300, 1, 0, 0, i * 8.0, 0],
+          ]),
+        ),
+      );
+      guest.send(const LayerOp(1 << 30));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    expect(canvas.layers.length, layers + 1);
+    final px = canvas.snapshot();
+    final at = (300 * canvas.width + 450) * 4;
+    expect(px[at + 1], greaterThan(120), reason: 'their green line is here');
+    expect(px[at], lessThan(80));
+    // A stroke made here goes to them, and the brush here is ours again.
+    canvas.beginStroke(layer: canvas.layers.first.id);
+    canvas.pushSamples(
+      Float32List.fromList([
+        for (var i = 0; i < 10; i++) ...[100.0 + i * 10, 100, 1, 0, 0, i * 8.0, 0],
+      ]),
+    );
+    canvas.endStroke();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    final stroke = got.whereType<StrokeOp>().single;
+    expect(stroke.color, isNot(const Color(0xFF00AA00)));
+    expect(stroke.samples.length, 70);
+    await tester.runAsync(() async {
+      await guest.stop();
+      await page.debugStopTogether();
+    });
+    await tester.pump();
+    expect(find.text('Drawing with Ravi'), findsNothing);
   });
 }
