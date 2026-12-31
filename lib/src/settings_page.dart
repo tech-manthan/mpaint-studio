@@ -205,10 +205,22 @@ class SettingsPage extends StatelessWidget {
                     children: [
                       Text(tr('Language'), style: const TextStyle(fontSize: 15)),
                       Expanded(
-                        child: Segmented<AppLanguage>(
-                          items: [for (final l in AppLanguage.values) (l, l.label)],
+                        child: DropdownButton<AppLanguage>(
+                          key: const ValueKey('language'),
+                          isExpanded: true,
                           value: settings.language,
+                          items: [
+                            for (final l in AppLanguage.values)
+                              DropdownMenuItem(
+                                value: l,
+                                child: Text(
+                                  l == AppLanguage.system ? tr('Follow the phone') : l.label,
+                                  style: const TextStyle(fontFamilyFallback: scriptFallback),
+                                ),
+                              ),
+                          ],
                           onChanged: (v) {
+                            if (v == null) return;
                             settings.language = v;
                             L10n.rebuildAll(context);
                           },

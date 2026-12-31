@@ -67,7 +67,7 @@ class _MPaintStudioAppState extends State<MPaintStudioApp> {
         darkTheme: studioTheme(Brightness.dark),
         themeMode: s.theme,
         locale: L10n.locale,
-        supportedLocales: const [Locale('en'), Locale('hi')],
+        supportedLocales: L10n.locales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         // An automated check (MPAINT_SMOKE_FILE) goes straight to drawing.
         home: s.onboarded || Platform.environment.containsKey('MPAINT_SMOKE_FILE')
