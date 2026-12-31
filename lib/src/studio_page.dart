@@ -34,6 +34,8 @@ import 'comic_page.dart';
 import 'page_templates.dart';
 import 'pressure_tuner.dart';
 import 'model_3d.dart';
+import 'practice.dart';
+import 'shortcuts.dart';
 import 'sprite_sheet.dart';
 import 'warp_tool.dart';
 import 'pad_link.dart';
@@ -202,6 +204,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
   ui.Image? _navImage;
   Timer? _navTimer;
   Timer? _refTimer;
+
+  // Practice: what, how far along, and the timer for timed poses.
+  PracticeKind? _practiceKind;
+  int _practiceSeconds = 60, _practiceLeft = 0, _practiceCount = 0;
+  bool _practicePaused = false;
+  Timer? _practiceTimer;
+  List<DrillTarget> _drills = const [];
+  final List<int> _drillScores = [];
+  List<Offset>? _drillStroke;
+  int? _practiceLayer;
 
   /// Outlines of what is selected, in canvas pixels, shown dashed.
   List<List<Offset>> _outlines = const [];
@@ -994,6 +1006,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _playTimer?.cancel();
     _liqHold?.cancel();
     _refTimer?.cancel();
+    _practiceTimer?.cancel();
     _refImage?.dispose();
     _navImage?.dispose();
     _navTimer?.cancel();
@@ -1950,6 +1963,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     if (_pixelArt) _paintPixelGrid(canvas, toScreen);
     if (_tool == Tool.lines) _paintLines(canvas, toScreen);
     _warp?.paint(canvas, toScreen);
+    final i = _drillScores.length;
+    if (_practiceKind != null && i < _drills.length) {
+      _drills[i].paint(canvas, toScreen, StudioColors.of(context).accent);
+    }
   }
 
   void _startLiquify() {
@@ -2002,6 +2019,175 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         _liqHold?.cancel();
         _liqHold = null;
     }
+  }
+
+  void _openPractice() {
+    if (_practiceKind != null) return;
+    _closeAll();
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: StudioColors.of(context).sheet,
+        builder: (sheet) => PracticeSheet(
+          onStart: (kind, seconds) {
+            Navigator.pop(sheet);
+            _startPractice(kind, seconds);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _startPractice(PracticeKind kind, int seconds) {
+    final c = _canvas;
+    if (c == null) return;
+    if (_tool == Tool.move) _endTransform(apply: true);
+    _stopPlaying();
+    setState(() {
+      _practiceKind = kind;
+      _practiceSeconds = seconds;
+      _practiceCount = 0;
+      _practicePaused = false;
+      _drillScores.clear();
+      _drillStroke = null;
+      _panel = Panel.none;
+    });
+    if (kind == PracticeKind.gesture) {
+      unawaited(_nextPose());
+    } else {
+      final id = c.addLayer(index: _layers.length);
+      c.renameLayer(id, tr(kind == PracticeKind.lines ? 'Line practice' : 'Ellipse practice'));
+      _refreshLayers();
+      setState(() {
+        _layer = id;
+        _practiceLayer = id;
+        _drills = makeDrills(kind, Size(c.width.toDouble(), c.height.toDouble()), math.Random());
+      });
+    }
+  }
+
+  /// A fresh pose in the reference window and a fresh layer to draw it on.
+  Future<void> _nextPose() async {
+    final c = _canvas;
+    if (c == null || _practiceKind != PracticeKind.gesture) return;
+    _practiceTimer?.cancel();
+    final img = await poseImage(randomPose(math.Random()));
+    if (!mounted || _practiceKind != PracticeKind.gesture || !identical(_canvas, c)) {
+      img.dispose();
+      return;
+    }
+    final id = c.addLayer(index: _layers.length);
+    _practiceCount++;
+    c.renameLayer(id, '${tr('Pose')} $_practiceCount');
+    _refreshLayers();
+    final old = _refImage;
+    setState(() {
+      _layer = id;
+      _practiceLayer = id;
+      _refImage = img;
+      _refIsDrawing = false;
+      _refOpen = true;
+      _practiceLeft = _practiceSeconds;
+      _practicePaused = false;
+    });
+    old?.dispose();
+    _practiceTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _practicePaused) return;
+      if (_practiceLeft <= 1) {
+        unawaited(_nextPose());
+      } else {
+        setState(() => _practiceLeft--);
+      }
+    });
+  }
+
+  void _stopPractice() {
+    final kind = _practiceKind;
+    if (kind == null) return;
+    _practiceTimer?.cancel();
+    _practiceTimer = null;
+    final scores = List.of(_drillScores);
+    setState(() {
+      _practiceKind = null;
+      _drills = const [];
+      _drillStroke = null;
+      if (kind == PracticeKind.gesture) _refOpen = false;
+    });
+    if (kind == PracticeKind.gesture) {
+      _toast(_practiceCount == 1 ? tr('You drew 1 pose') : tr('You drew $_practiceCount poses'));
+    } else if (scores.isNotEmpty) {
+      final avg = (scores.reduce((a, b) => a + b) / scores.length).round();
+      _toast(tr('Done: ${scores.length} drawn, average score $avg'));
+    }
+  }
+
+  /// A drill stroke: drawn with the brush in use, then scored against the
+  /// target and the next target shown.
+  void _onDrillDrag(Offset at, Offset delta, MPaintDragPhase phase) {
+    final c = _canvas, layer = _practiceLayer;
+    if (c == null || layer == null || _drills.isEmpty) return;
+    final t = DateTime.now().millisecondsSinceEpoch % 1000000;
+    Float32List sample(Offset p) => Float32List.fromList([p.dx, p.dy, 0.7, 0, 0, t.toDouble(), 0]);
+    switch (phase) {
+      case MPaintDragPhase.start:
+        _drillStroke = [at];
+        c.beginStroke(layer: layer);
+        c.pushSamples(sample(at));
+      case MPaintDragPhase.move:
+        _drillStroke?.add(at);
+        c.pushSamples(sample(at));
+      case MPaintDragPhase.end || MPaintDragPhase.cancel:
+        final stroke = _drillStroke;
+        _drillStroke = null;
+        if (phase == MPaintDragPhase.cancel || stroke == null) {
+          c.cancelStroke();
+          return;
+        }
+        c.endStroke();
+        final i = _drillScores.length;
+        if (i >= _drills.length) return;
+        setState(() => _drillScores.add(_drills[i].score(stroke)));
+        if (_drillScores.length >= _drills.length) _stopPractice();
+    }
+  }
+
+  @visibleForTesting
+  void debugStartPractice(PracticeKind kind, {int seconds = 60}) => _startPractice(kind, seconds);
+
+  @visibleForTesting
+  List<int> get debugDrillScores => _drillScores;
+
+  @visibleForTesting
+  List<DrillTarget> get debugDrills => _drills;
+
+  @visibleForTesting
+  void debugDrillDrag(Offset at, MPaintDragPhase phase) => _onDrillDrag(at, Offset.zero, phase);
+
+  @visibleForTesting
+  void debugStopPractice() => _stopPractice();
+
+  /// The bar at the top while practising, in place of the hint.
+  Widget _hintOr(String hint) => _practiceKind == null
+      ? HintChip(hint)
+      : PracticeBar(
+          text: _practiceText,
+          onStop: _stopPractice,
+          onNext: _practiceKind == PracticeKind.gesture ? () => unawaited(_nextPose()) : null,
+          paused: _practicePaused,
+          onPause: _practiceKind == PracticeKind.gesture
+              ? () => setState(() => _practicePaused = !_practicePaused)
+              : null,
+        );
+
+  String get _practiceText {
+    final kind = _practiceKind;
+    if (kind == null) return '';
+    if (kind == PracticeKind.gesture) {
+      final m = _practiceLeft ~/ 60, sec = (_practiceLeft % 60).toString().padLeft(2, '0');
+      return '${tr('Pose')} $_practiceCount · $m:$sec';
+    }
+    final last = _drillScores.isEmpty ? '' : ' · ${_drillScores.last}';
+    return '${math.min(_drillScores.length + 1, _drills.length)} / ${_drills.length}$last';
   }
 
   void _openReference() {
@@ -3328,6 +3514,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       ),
       StudioCommand('Reference window', viewS, _openReference, words: const ['picture', 'photo', 'reference']),
       StudioCommand(
+        'Practice',
+        viewS,
+        _openPractice,
+        words: const ['gesture', 'timer', 'pose', 'drill', 'warm up', 'lines', 'ellipse', 'exercise'],
+        keys: 'P',
+      ),
+      StudioCommand(
         'Warp',
         layer,
         () => _startWarp(),
@@ -3472,6 +3665,77 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     applicationLegalese: 'Built on the MPaint engine. MPaint and MPaint Studio are not part of MyPaint.',
   );
 
+  /// Does what a key, finger tap or pen button is set to. With [shift],
+  /// turns and size changes go the other way.
+  void _runAction(StudioAction a, {bool shift = false}) {
+    final view = _viewKey.currentState;
+    switch (a) {
+      case StudioAction.none:
+        break;
+      case StudioAction.undo:
+        _undo();
+      case StudioAction.redo:
+        _canvas?.redo();
+      case StudioAction.brush:
+        _pickTool(Tool.brush);
+      case StudioAction.eraser:
+        _pickTool(Tool.eraser);
+      case StudioAction.smudge:
+        _pickTool(Tool.smudge);
+      case StudioAction.fill:
+        _pickTool(Tool.fill);
+      case StudioAction.lasso || StudioAction.wand:
+        _pickTool(Tool.select);
+        setState(() => _wand = a == StudioAction.wand);
+      case StudioAction.move:
+        _pickTool(Tool.move);
+      case StudioAction.text:
+        _openText();
+      case StudioAction.lines:
+        _pickTool(Tool.lines);
+      case StudioAction.clone:
+        _pickTool(Tool.clone);
+      case StudioAction.picker:
+        setState(() {
+          _picking = !_picking;
+          _panel = Panel.none;
+        });
+      case StudioAction.eraserToggle:
+        _pickTool(_tool == Tool.eraser ? Tool.brush : Tool.eraser);
+      case StudioAction.flipView:
+        _flipView();
+      case StudioAction.hideBars:
+        setState(() => _barsHidden = !_barsHidden);
+      case StudioAction.fit:
+        view?.fit();
+      case StudioAction.zoomIn:
+        view?.zoomBy(shift ? 0.8 : 1.25);
+      case StudioAction.zoomOut:
+        view?.zoomBy(shift ? 1.25 : 0.8);
+      case StudioAction.rotateLeft || StudioAction.rotateRight:
+        view?.rotateBy(((a == StudioAction.rotateRight) != shift ? 15 : -15) * math.pi / 180);
+      case StudioAction.smaller:
+        _resize(shift ? 1.15 : 1 / 1.15);
+      case StudioAction.bigger:
+        _resize(shift ? 1 / 1.15 : 1.15);
+      case StudioAction.newLayer:
+        _addLayer();
+      case StudioAction.search:
+        unawaited(_openSearch());
+      case StudioAction.warp:
+        _startWarp();
+      case StudioAction.liquify:
+        _startLiquify();
+      case StudioAction.pixelArt:
+        _setPixelArt(!_pixelArt);
+      case StudioAction.practice:
+        _openPractice();
+    }
+  }
+
+  @visibleForTesting
+  void debugRunAction(StudioAction a) => _runAction(a);
+
   /// Keys for tools and commands, on any device with a keyboard.
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (_typing) return KeyEventResult.ignored;
@@ -3509,38 +3773,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         _ => null,
       };
     } else if (repeat) {
-      action = switch (k) {
-        LogicalKeyboardKey.bracketLeft => () => _resize(1 / 1.15),
-        LogicalKeyboardKey.bracketRight => () => _resize(1.15),
-        _ => null,
-      };
+      final a = KeyTrigger.reserved(k) ? StudioAction.none : _settings.shortcuts[KeyTrigger(k)];
+      action = a.repeats ? () => _runAction(a, shift: shift) : null;
     } else {
+      final a = KeyTrigger.reserved(k) ? StudioAction.none : _settings.shortcuts[KeyTrigger(k)];
       action = switch (k) {
-        LogicalKeyboardKey.keyB => () => _pickTool(Tool.brush),
-        LogicalKeyboardKey.keyS => () => _pickTool(Tool.smudge),
-        LogicalKeyboardKey.keyE => () => _pickTool(Tool.eraser),
-        LogicalKeyboardKey.keyG => () => _pickTool(Tool.fill),
-        LogicalKeyboardKey.keyL => () {
-          _pickTool(Tool.select);
-          setState(() => _wand = false);
-        },
-        LogicalKeyboardKey.keyT => () => _openText(),
-        LogicalKeyboardKey.keyW => () {
-          _pickTool(Tool.select);
-          setState(() => _wand = true);
-        },
-        LogicalKeyboardKey.keyV => () => _pickTool(Tool.move),
-        LogicalKeyboardKey.keyC => () => _pickTool(Tool.clone),
-        LogicalKeyboardKey.keyA => () => _pickTool(Tool.lines),
-        LogicalKeyboardKey.keyM => _flipView,
-        LogicalKeyboardKey.keyI => () => setState(() {
-          _picking = !_picking;
-          _panel = Panel.none;
-        }),
-        LogicalKeyboardKey.bracketLeft => () => _resize(1 / 1.15),
-        LogicalKeyboardKey.bracketRight => () => _resize(1.15),
-        LogicalKeyboardKey.keyR => () => view?.rotateBy((shift ? -15 : 15) * math.pi / 180),
-        LogicalKeyboardKey.tab => () => setState(() => _barsHidden = !_barsHidden),
+        _ when a != StudioAction.none => () => _runAction(a, shift: shift),
         LogicalKeyboardKey.slash when shift => _showShortcuts,
         LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter => () {
           if (_liquifying) {
@@ -3637,15 +3875,31 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               canvas.fill(p, layer: _layer);
               _rememberColor();
             }
-          : selecting && _wand && !_picking
+          : _tool == Tool.select && _wand && !_picking
           ? _wandAt
           : null,
       onDragLine: _tool == Tool.fill && _fillMode != FillMode.bucket && !_picking ? _gradient : null,
       transformLayer: moving,
       onLayerTransform: (t) => setState(() => _moveXf = t),
-      onLasso: selecting && !_wand && !_picking ? _lasso : null,
+      onLasso: _tool == Tool.select && !_wand && !_picking ? _lasso : null,
       selectionOutlines: moving ? _movedOutlines() : _outlines,
-      onFourFingerTap: () => setState(() => _barsHidden = !_barsHidden),
+      onFingerTap: (n) => _runAction(
+        _settings.shortcuts[switch (n) {
+          2 => OtherTrigger.tap2,
+          3 => OtherTrigger.tap3,
+          _ => OtherTrigger.tap4,
+        }],
+      ),
+      onButton: _settings.shortcuts.buttonsUsed
+          ? (b) => _runAction(
+              _settings.shortcuts[switch (b) {
+                MPaintButton.penButton => OtherTrigger.penButton,
+                MPaintButton.penSecondButton => OtherTrigger.penSecondButton,
+                MPaintButton.mouseBack => OtherTrigger.mouseBack,
+                MPaintButton.mouseForward => OtherTrigger.mouseForward,
+              }],
+            )
+          : null,
       onShapeSnapped: _settings.quickShape && !moving && !selecting ? _showShape : null,
       onStrokeEnd: () {
         // A new stroke drops the steps after it, so the slider starts over.
@@ -3656,12 +3910,16 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       },
       onCanvasDrag: _warp != null
           ? _onWarpDrag
+          : _drills.isNotEmpty && _practiceKind != null
+          ? _onDrillDrag
           : _liquifying
           ? _onLiquifyDrag
           : _tool == Tool.lines
           ? _onLinesDrag
           : null,
-      overlay: _tool == Tool.lines || _warp != null || _pixelArt ? _paintOverlay : null,
+      overlay: _tool == Tool.lines || _warp != null || _pixelArt || _practiceKind != null
+          ? (canvas, toScreen) => _paintOverlay(canvas, toScreen)
+          : null,
       ringRadius: _liquifying ? _liqSize : null,
       onGuidesChanged: _liquifying || moving ? null : _setGuides,
       guidesEditing: _panel == Panel.guides,
@@ -3884,7 +4142,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           )
         : null;
     final filling = (_tool == Tool.fill || _tool == Tool.clone || _tool == Tool.lines) && !_picking;
-    final hint = _hand
+    final hint = _practiceKind != null
+        ? 'Practice'
+        : _hand
         ? 'Drag to move the drawing. Tap the hand again to draw.'
         : _warp?.kind == WarpKind.mesh
         ? 'Drag the points to bend the layer'
@@ -3965,7 +4225,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               bottom: pad.bottom + 140,
               child: Center(child: rail),
             ),
-            if (hint != null) centered(t: pad.top + 72, child: HintChip(hint)),
+            if (hint != null) centered(t: pad.top + 72, child: _hintOr(hint)),
             if (timing != null && hint == null) at(r: pad.right + 14, t: pad.top + 72, child: timing),
             if (showPad)
               Positioned(
@@ -4011,7 +4271,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               bottom: 0,
               child: Center(child: toolRail),
             ),
-            centered(t: top, child: HintChip(hint ?? '$_title · $_chip')),
+            centered(t: top, child: _hintOr(hint ?? '$_title · $_chip')),
             at(l: left ? pad.left + 12 : null, r: left ? null : pad.right + 12, t: top, child: rightPill),
             if (!moving && !selecting) ...[
               at(l: left ? pad.left + 12 : null, r: left ? null : pad.right + 12, t: pad.top + 74, child: rail),
@@ -4030,7 +4290,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
             at(l: pad.left + 16, t: pad.top + 16, child: title),
             at(r: pad.right + 16, t: pad.top + 16, child: rightPill),
             if (hint != null)
-              centered(t: pad.top + 22, child: HintChip(hint))
+              centered(t: pad.top + 22, child: _hintOr(hint))
             else
               centered(t: pad.top + 14, child: dock),
             Positioned(
@@ -4309,6 +4569,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onReference: _openReference,
               onModel: _toggleModel,
               onWarp: () => _startWarp(),
+              onPractice: _openPractice,
               onPixelArt: () => _setPixelArt(!_pixelArt),
               pixelArt: _pixelArt,
               onNavigator: _openNavigator,
@@ -4460,6 +4721,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       modelOpen: _modelOpen,
       onModel: _toggleModel,
       onWarp: () => _startWarp(),
+      onPractice: _openPractice,
       onPixelArt: () => _setPixelArt(!_pixelArt),
       pixelArt: _pixelArt,
       referenceOpen: _refOpen,
@@ -4590,7 +4852,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       children: [
         Positioned.fill(child: view),
         ?_padPill(context, 20),
-        if (hint != null) Positioned(top: 14, left: 0, right: 0, child: Center(child: HintChip(hint))),
+        if (hint != null) Positioned(top: 14, left: 0, right: 0, child: Center(child: _hintOr(hint))),
         if (_picking)
           const Positioned(
             top: 14,

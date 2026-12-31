@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'l10n.dart';
 import 'my_brushes.dart';
+import 'shortcuts.dart';
 
 /// The person's choices, kept in a small file in the app's own folder.
 class AppSettings extends ChangeNotifier {
@@ -41,8 +42,13 @@ class AppSettings extends ChangeNotifier {
   List<Color> _myPalette = const [];
   List<MyBrush> _myBrushes = const [];
   String _myPaletteName = '';
+  ShortcutMap _shortcuts = ShortcutMap();
 
   ThemeMode get theme => _theme;
+
+  /// What keys, finger taps and pen buttons do.
+  ShortcutMap get shortcuts => _shortcuts;
+  set shortcuts(ShortcutMap v) => _set(() => _shortcuts = v);
   bool get leftHanded => _leftHanded;
   bool get penOnly => _penOnly;
   bool get showTiming => _showTiming;
@@ -183,6 +189,7 @@ class AppSettings extends ChangeNotifier {
     if (mb is List) _myBrushes = List.unmodifiable([for (final b in mb.take(200)) ?MyBrush.fromJson(b)]);
     final pn = j['myPaletteName'];
     if (pn is String) _myPaletteName = pn;
+    _shortcuts = ShortcutMap.fromJson(j['shortcuts']);
   }
 
   Map<String, Object> toJson() => {
@@ -210,6 +217,7 @@ class AppSettings extends ChangeNotifier {
     'myPalette': [for (final c in _myPalette) c.toARGB32()],
     'myPaletteName': _myPaletteName,
     'myBrushes': [for (final b in _myBrushes) b.toJson()],
+    if (_shortcuts.changed) 'shortcuts': _shortcuts.toJson(),
   };
 
   void _set(void Function() change) {

@@ -4,6 +4,7 @@ import 'package:mpaint/mpaint.dart';
 
 import 'pressure_tuner.dart';
 import 'settings.dart';
+import 'shortcuts.dart';
 import 'theme.dart';
 import 'ui.dart';
 import 'l10n.dart';
@@ -184,10 +185,41 @@ class SettingsPage extends StatelessWidget {
                 ),
               ]),
               group('GESTURES', [
-                info('Two-finger tap', 'Undo'),
-                info('Three-finger tap', 'Redo'),
+                for (final t in [OtherTrigger.tap2, OtherTrigger.tap3, OtherTrigger.tap4])
+                  info(t.label, settings.shortcuts[t].label),
                 info('Pinch', 'Zoom and turn'),
-                info('Four-finger tap', 'Hide the bars'),
+                InkWell(
+                  key: const ValueKey('shortcuts'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          ShortcutsPage(shortcuts: settings.shortcuts, onChanged: (m) => settings.shortcuts = m),
+                    ),
+                  ),
+                  child: SizedBox(
+                    height: 58,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(tr('Shortcuts'), style: const TextStyle(fontSize: 15)),
+                              Text(
+                                tr('Keys, finger taps and pen buttons'),
+                                style: TextStyle(fontSize: 12, color: c.text2),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: c.text2),
+                      ],
+                    ),
+                  ),
+                ),
               ]),
               group('LOOK', [
                 Padding(

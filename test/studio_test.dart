@@ -10,6 +10,8 @@ import 'package:mpaint_studio/src/model_3d.dart';
 import 'package:mpaint_studio/src/pad_link.dart';
 import 'package:mpaint_studio/src/text_sheet.dart';
 import 'package:mpaint_studio/src/warp_tool.dart';
+import 'package:mpaint_studio/src/practice.dart';
+import 'package:mpaint_studio/src/shortcuts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/timelapse_page.dart';
@@ -1089,5 +1091,98 @@ void main() {
     expect((page.debugTextOn(layer) as TextSpec).text, 'BB');
     expect(ink(below), greaterThan(0), reason: 'still where it was moved to');
     expect(ink(Rect.fromLTWH(0, h / 2 - 200, w, 400)), 0, reason: 'nothing left in the middle');
+  });
+
+  Future<(dynamic, MPaintCanvas)> openStudio(WidgetTester tester, AppSettings settings) async {
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: settings),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final page = tester.state(find.byType(StudioPage)) as dynamic;
+    return (page, tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas);
+  }
+
+  testWidgets('practice: drills are scored stroke by stroke, poses come one after another', skip: _skip != null, (
+    tester,
+  ) async {
+    final (page, canvas) = await openStudio(tester, AppSettings.memory());
+    final layers = canvas.layers.length;
+    page.debugStartPractice(PracticeKind.lines);
+    await tester.pump();
+    expect(find.byType(PracticeBar), findsOneWidget);
+    expect(canvas.layers.length, layers + 1);
+    final drills = page.debugDrills as List<DrillTarget>;
+    for (var n = 0; n < 10; n++) {
+      final t = drills[n] as LineTarget;
+      page.debugDrillDrag(t.a, MPaintDragPhase.start);
+      for (var i = 1; i <= 20; i++) {
+        page.debugDrillDrag(Offset.lerp(t.a, t.b, i / 20)!, MPaintDragPhase.move);
+      }
+      page.debugDrillDrag(t.b, MPaintDragPhase.end);
+      await tester.pump();
+    }
+    expect((page.debugDrillScores as List<int>).every((s) => s > 90), isTrue, reason: '${page.debugDrillScores}');
+    // Ten done ends the practice, and the lines are on the layer.
+    expect(find.byType(PracticeBar), findsNothing);
+    final line = drills.first as LineTarget;
+    final mid = Offset.lerp(line.a, line.b, 0.5)!;
+    final px = canvas.snapshot();
+    final at = (mid.dy.round() * canvas.width + mid.dx.round()) * 4;
+    expect(px[at] + px[at + 1] + px[at + 2], lessThan(600), reason: 'ink on the paper');
+
+    await tester.runAsync(() async {
+      page.debugStartPractice(PracticeKind.gesture, seconds: 30);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    expect(canvas.layers.length, layers + 2);
+    expect(find.textContaining('0:30'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next pose'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    expect(canvas.layers.length, layers + 3);
+    page.debugStopPractice();
+    await tester.pump();
+    expect(find.byType(PracticeBar), findsNothing);
+  });
+
+  testWidgets('shortcuts: your own key, finger tap and pen button', skip: _skip != null, (tester) async {
+    final settings = AppSettings.memory();
+    settings.shortcuts = settings.shortcuts
+        .set(KeyTrigger(LogicalKeyboardKey.keyQ), StudioAction.eraser)
+        .set(OtherTrigger.tap2, StudioAction.hideBars)
+        .set(OtherTrigger.penButton, StudioAction.pixelArt);
+    final (page, canvas) = await openStudio(tester, settings);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+    await tester.pump();
+    expect(tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).eraser, isTrue);
+    // A pen touch with the side button held turns on pixel art and draws nothing.
+    final before = canvas.snapshot();
+    final centre = tester.getCenter(find.byType(MPaintCanvasView));
+    final pen = await tester.createGesture(kind: PointerDeviceKind.stylus, buttons: kPrimaryStylusButton);
+    await pen.down(centre);
+    await pen.moveBy(const Offset(80, 40));
+    await pen.up();
+    await tester.pump();
+    expect(canvas.pixelView, isTrue);
+    expect(listEquals(before, canvas.snapshot()), isTrue);
+    // Two fingers tapping now hides the bars instead of undoing.
+    final a = await tester.createGesture(kind: PointerDeviceKind.touch);
+    final b = await tester.createGesture(kind: PointerDeviceKind.touch, pointer: 9);
+    await a.down(centre);
+    await b.down(centre + const Offset(60, 0));
+    await a.up();
+    await b.up();
+    await tester.pump();
+    expect(find.byTooltip('Add a layer'), findsNothing);
   });
 }
