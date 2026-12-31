@@ -60,6 +60,9 @@ class LaptopMenuActions {
     this.referenceOpen = false,
     this.onModel,
     this.modelOpen = false,
+    this.onWarp,
+    this.onPixelArt,
+    this.pixelArt = false,
     this.onSearch,
     this.onNavigator,
     this.navigatorOpen = false,
@@ -89,8 +92,8 @@ class LaptopMenuActions {
   final VoidCallback? onAdjust, onWand, onFeather, onText, onPicture;
   final ValueChanged<bool>? onAnimation;
   final bool animating;
-  final VoidCallback? onLiquify, onReference, onModel;
-  final bool referenceOpen, modelOpen;
+  final VoidCallback? onLiquify, onReference, onModel, onWarp, onPixelArt;
+  final bool referenceOpen, modelOpen, pixelArt;
 
   /// Opens the search over every tool and setting.
   final VoidCallback? onSearch;
@@ -198,6 +201,7 @@ class LaptopMenuBar extends StatelessWidget {
                   const Divider(),
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                   item('Liquify', a.onLiquify, shortcut: cmd(LogicalKeyboardKey.keyX, shift: true)),
+                  if (a.onWarp != null) item('Warp…', a.onWarp),
                   item('Clone from another spot', a.onClone, shortcut: const SingleActivator(LogicalKeyboardKey.keyC)),
                   item('Edit lines', a.onLines, shortcut: const SingleActivator(LogicalKeyboardKey.keyA)),
                 ],
@@ -239,6 +243,7 @@ class LaptopMenuBar extends StatelessWidget {
                   if (a.onAnimation != null) check('Animation', a.animating, a.onAnimation!),
                   if (a.onReference != null) check('Reference window', a.referenceOpen, (_) => a.onReference!()),
                   if (a.onModel != null) check('3D reference', a.modelOpen, (_) => a.onModel!()),
+                  if (a.onPixelArt != null) check('Pixel art mode', a.pixelArt, (_) => a.onPixelArt!()),
                   if (a.onNavigator != null) check('Navigator', a.navigatorOpen, (_) => a.onNavigator!()),
                   if (a.onWrap != null) check('Wrap-around tiles', a.wrapOn, a.onWrap!),
                   item('Check the colours…', a.onCheck),

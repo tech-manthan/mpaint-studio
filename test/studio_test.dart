@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpaint_studio/src/model_3d.dart';
 import 'package:mpaint_studio/src/pad_link.dart';
+import 'package:mpaint_studio/src/warp_tool.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mpaint/mpaint.dart';
 import 'package:mpaint_studio/src/timelapse_page.dart';
@@ -978,5 +979,65 @@ void main() {
     }
     expect(canvas.layers.length, layers + 1);
     expect(canvas.layers.last.name, contains('Cube'));
+  });
+
+  testWidgets('warp bends a layer with pins, and pixel art paints whole pixels', skip: _skip != null, (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(1440, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(Brightness.light),
+        home: StudioPage(settings: AppSettings.memory()),
+      ),
+    );
+    for (var i = 0; i < 20 && find.byTooltip('Add a layer').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final page = tester.state(find.byType(StudioPage)) as dynamic;
+    final canvas = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas;
+    final layer = canvas.layers.first.id;
+    final red = Uint8List(40 * 40 * 4);
+    for (var i = 0; i < red.length; i += 4) {
+      red.setAll(i, [220, 0, 0, 255]);
+    }
+    canvas.pasteRgba(red, 40, 40, at: const Offset(200, 200), layer: layer);
+    page.debugStartWarp(WarpKind.pins);
+    await tester.pump();
+    expect(find.byType(WarpBar), findsOneWidget);
+    final warp = page.debugWarp as WarpState;
+    warp.down(const Offset(220, 220), 10);
+    warp.move(const Offset(620, 220));
+    warp.up();
+    canvas.liquifyPins(warp.pinsFrom, warp.pinsTo);
+    await tester.tap(find.byTooltip('Done'));
+    await tester.pump();
+    expect(find.byType(WarpBar), findsNothing);
+    expect((canvas.pickColor(const Offset(620, 220))!.r * 255).round(), greaterThan(200));
+    expect((canvas.pickColor(const Offset(220, 220))!.g * 255).round(), greaterThan(200));
+
+    // Pixel art mode: sharp pixels on screen and a whole-pixel brush.
+    page.debugSearch('Pixel art mode');
+    await tester.pump();
+    expect(canvas.pixelView, isTrue);
+    canvas.beginStroke(layer: layer);
+    canvas.pushSamples(
+      Float32List.fromList([
+        for (var i = 0; i < 30; i++) ...[100.0 + i * 1.7, 600.0 + i * 0.9, 1, 0, 0, i * 4.0, 0],
+      ]),
+    );
+    canvas.endStroke();
+    final px = canvas.snapshot();
+    final shades = <int>{};
+    for (var y = 590; y < 640; y++) {
+      for (var x = 90; x < 160; x++) {
+        shades.add(px[(y * canvas.width + x) * 4 + 1]);
+      }
+    }
+    // Only paper and ink: no soft edges in between.
+    expect(shades.length, 2, reason: '$shades');
   });
 }

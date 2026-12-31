@@ -1249,6 +1249,7 @@ enum ShareFormat {
   apng,
   animationVideo,
   pngFrames,
+  spriteSheet,
   flipbookPdf,
 }
 
@@ -1318,6 +1319,11 @@ class _ShareSheetState extends State<ShareSheet> {
     (ShareFormat.apng, 'Animation (.png)', 'Like a GIF, with full colour and soft edges'),
     (ShareFormat.animationVideo, 'Animation video (.mp4)', 'Every frame as a video, played a few times'),
     (ShareFormat.pngFrames, 'Frames as PNGs (.zip)', 'Every frame as its own picture, for video and game tools'),
+    (
+      ShareFormat.spriteSheet,
+      'Sprite sheet (.png and .json)',
+      'Every frame on one picture, pixel for pixel, for game engines',
+    ),
     (ShareFormat.flipbookPdf, 'Flipbook (.pdf)', 'One frame per page, to print and flip'),
   ];
 
@@ -1325,7 +1331,11 @@ class _ShareSheetState extends State<ShareSheet> {
       (_more || _main.contains(f)) &&
       switch (f) {
         ShareFormat.video => widget.canVideo,
-        ShareFormat.gif || ShareFormat.apng || ShareFormat.pngFrames || ShareFormat.flipbookPdf => widget.animation,
+        ShareFormat.gif ||
+        ShareFormat.apng ||
+        ShareFormat.pngFrames ||
+        ShareFormat.spriteSheet ||
+        ShareFormat.flipbookPdf => widget.animation,
         ShareFormat.animationVideo => widget.animation && widget.canAnimationVideo,
         _ => true,
       };
@@ -1440,6 +1450,9 @@ class MoreMenu extends StatelessWidget {
     this.onLiquify,
     this.onReference,
     this.onModel,
+    this.onWarp,
+    this.onPixelArt,
+    this.pixelArt = false,
     this.onSearch,
     this.onNavigator,
     this.onClone,
@@ -1474,7 +1487,10 @@ class MoreMenu extends StatelessWidget {
       onAnimation,
       onLiquify,
       onReference,
-      onModel;
+      onModel,
+      onWarp,
+      onPixelArt;
+  final bool pixelArt;
   final bool animating;
   final ValueChanged<bool> onPenOnly, onDark, onTiming;
 
@@ -1562,6 +1578,8 @@ class MoreMenu extends StatelessWidget {
               if (onCheck != null) row('eye', checkOn ? 'Check the colours (on)' : 'Check the colours', onCheck!),
               if (onReference != null) row('reference', 'Reference', onReference!),
               if (onModel != null) row('cube', '3D reference', onModel!),
+              if (onWarp != null) row('bend', 'Warp', onWarp!),
+              if (onPixelArt != null) row('grid', pixelArt ? 'Turn off pixel art mode' : 'Pixel art mode', onPixelArt!),
               if (onNavigator != null) row('navigator', 'Navigator', onNavigator!),
               if (onText != null) row('text', 'Add text or a balloon', onText!),
               if (onComic != null) row('comic', 'Comic page', onComic!),

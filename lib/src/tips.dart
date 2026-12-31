@@ -12,6 +12,9 @@ const Map<String, String> firstUseTips = {
   'text': 'Type, pick a font and size, then drag the text into place before you add it.',
   'layers': 'Tap a layer to paint on it. The menu on a layer has masks, groups and more.',
   'liquify': 'Drag to push the drawing. Twirl, pinch and expand work while you hold still.',
+  'warp':
+      'Drag the mesh points to bend the layer. Pins: tap to put a pin, drag it, and pins you leave still hold that part.',
+  'pixel': 'Brushes now paint whole pixels. Zoom in to see the grid. Size 1 is one pixel.',
   'animation': 'Each layer is one frame. The faint red and green show the frames before and after.',
   'clone': 'Tap the spot to copy from, then paint somewhere else. Pick a new spot with the target button.',
   'wrap': 'What leaves one edge comes back in at the other, so the drawing repeats without seams.',

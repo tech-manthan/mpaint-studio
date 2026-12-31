@@ -276,8 +276,9 @@ class ThumbRail extends StatelessWidget {
     this.showUndo = true,
     this.lengths = (130, 96),
     this.row = false,
+    this.minSize = 1,
   });
-  final double size, maxSize, opacity;
+  final double size, maxSize, opacity, minSize;
   final ValueChanged<double> onSize, onOpacity;
   final VoidCallback? onUndo, onRedo;
   final bool showUndo;
@@ -294,7 +295,7 @@ class ThumbRail extends StatelessWidget {
         label: tr('Size'),
         semantic: 'Brush size',
         value: size,
-        min: 1,
+        min: minSize,
         max: maxSize,
         onChanged: onSize,
         length: lengths.$1,
