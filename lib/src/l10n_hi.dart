@@ -1069,5 +1069,4 @@ const hindiStrings = <String, String>{
   'Couldn\'t start drawing together on this network': 'इस नेटवर्क पर साथ में बनाना शुरू नहीं हो सका',
   'Get their drawing again': 'उनका चित्र फिर से लें',
   'Leave': 'छोड़ें',
-  'Drawing with $name. Strokes, fills, new layers, undo and redo are shared. Moving, renaming and deleting layers, filters, moves and text stay on the screen they were made on until the one who joined syncs.': '$name के साथ बना रहे हैं। लकीरें, भराव, नई लेयर, पूर्ववत और फिर से करना साझा होते हैं। लेयर हटाना, नाम बदलना और मिटाना, फ़िल्टर, खिसकाना और लिखावट उसी स्क्रीन पर रहते हैं जहाँ बने, जब तक जुड़ने वाला मिलान न करे।',
 };

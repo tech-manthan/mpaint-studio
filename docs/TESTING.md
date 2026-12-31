@@ -172,7 +172,7 @@ shows the engine's own timing.
 | Hold to pick | Touch and hold still on the drawing for about half a second: the colour under your finger becomes the brush colour, and nothing is drawn. It can be turned off in Settings. |
 | Bars | On a phone in portrait the tools sit at the bottom and the size and opacity sliders on the side; in landscape the tools are on the left; on a tablet the tools are at the top. Nothing covers the canvas edges you need, and every button is reachable. |
 | Left hand | Settings, Hand you draw with: Left moves the sliders to the other side. |
-| Hindi | Settings, Language: हिन्दी switches the screens to Hindi at once, English switches back, System follows the phone. Check that nothing is cut off or overlaps. A few messages with numbers in them stay in English for now. |
+| Hindi | Settings, Language: हिन्दी switches the screens to Hindi at once, English switches back, Follow the phone uses the phone's language. Check that nothing is cut off or overlaps. A few messages with numbers in them stay in English for now. |
 | Light and dark | ⋯ menu, Dark look, or Settings, Look: the whole app switches. |
 | New drawing | ⋯ menu, New drawing: pick Square, Phone wallpaper, A4 page or Wide, and a paper colour. The canvas has that size and paper. |
 | Paper | Layers panel, the ⋯ on the Paper row changes the paper colour of the drawing. It is saved with it. |
@@ -194,6 +194,13 @@ shows the engine's own timing.
 | Print-ready colour | Search for Print preview: Printed and What changes show how the drawing may print; bright screen colours are marked. More, Use a print shop's profile takes their .icc file. Save for print makes a CMYK TIFF. |
 | SVG and PDF | Add a stroke layer, draw, then Share, More formats, SVG with sharp lines or PDF with sharp lines. Zoom far in on the file in a browser or PDF viewer: the lines stay sharp. |
 | 3D reference | View (or More), 3D reference: drag to turn the head, the sun button then moves the light, the shapes and looks change at the bottom, the picture button puts the view on a new layer. |
+| Text in any language | Text (T): type in Hindi, Bengali, Tamil, Urdu or Arabic. Letters join and sit correctly, and Urdu, Arabic and Hebrew run right to left. Fonts for other scripts shows one font per script. Add it, move it, then pick its layer and open Text again: change the words, and the new text appears where you moved it. |
+| Warp | Layer (or More), Warp: drag the mesh points and the layer bends; More changes the number of points. Pins: tap to put pins, drag one, and the others hold their part. Done keeps it, one undo takes it back. |
+| Pixel art | Start a small drawing (64 by 64), View (or More), Pixel art mode. Size 1 paints one pixel with no soft edge. Zoom in: the pixels stay sharp and a grid shows. Make some animation frames, then Share, More formats, Sprite sheet: one PNG and one JSON file. |
+| Draw together | Two devices on the same Wi-Fi. On one: File (or More), Draw together, Start. On the other: Draw together, Join someone, pick it (or type the address) and the code. The second device gets the drawing. Draw on either: each line appears on the other when it ends. Undo on either takes back the newest step on both. Get their drawing again lines the two up after layer changes. |
+| Practice | View (or More, or P), Practice. Timed poses: a pose shows in the reference window and a new layer starts; when time runs out the next pose comes. Straight lines and Ellipses: draw over each target in one stroke, see the score, ten each. |
+| Shortcuts | Settings, Shortcuts: set a key (Add a key), a two-finger tap and the pen's side button to something else, then try them on the drawing. Put the usual shortcuts back restores them. |
+| Languages | Settings, Language: pick each language; the main screens change, Urdu, Arabic and Hebrew turn right to left. Follow the phone uses the phone's language. Tell me any word that reads wrong; those translations are machine-made. |
 
 To measure the real pen-to-pixel delay, film the pen tip with a phone in
 240 fps slow motion while drawing fast, and count frames between the tip and

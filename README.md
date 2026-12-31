@@ -17,6 +17,13 @@ More (or always open, with a switch in Settings):
   pen pressure with a curve you can tune, smudge, clone, fill that closes
   small gaps in line art, eraser, stroke prediction, symmetry, QuickShape,
   liquify, and real wet watercolour that flows and dries with dark edges.
+- **Warp:** bend part of a drawing without redrawing it, with a mesh you
+  drag (3, 4 or 5 points a side under More) or with puppet pins: pins you
+  leave still hold their part while you drag the others.
+- **Pixel art mode:** brushes paint solid whole pixels, the drawing shows
+  sharp pixels and a pixel grid when zoomed in, and animations export as a
+  sprite sheet (one PNG with every frame, plus the JSON frame list game
+  engines read).
 - **Brush maker:** pick a tip shape or make one from a picture, then tune
   it; import Photoshop (.abr) and Procreate (.brush, .brushset) brushes.
 - **Editable lines:** stroke layers keep every line, so you can pick one
@@ -36,6 +43,11 @@ More (or always open, with a switch in Settings):
 - **Looks:** hue, levels, colour balance, gradient map, blurs,
   sharpen, noise, pixelate, halftone, glitch, glow, posterize, patterns,
   watercolour edges, thick paint.
+- **Text in any language:** type on the drawing in Hindi, English, Bengali,
+  Tamil, Telugu, Urdu, Arabic, Hebrew, Thai and many more scripts, shaped
+  correctly, with right-to-left text for Urdu, Arabic and Hebrew. Text stays
+  editable: pick its layer and open Text again to change the words, font,
+  size or colour, even after moving, turning or resizing it.
 - **Comics and lettering:** panel layouts, speech, thought and shout
   balloons, Devanagari and ruled writing lines, rangoli and kolam starts,
   a pose figure to draw over, and a 3D reference (head, sphere, cube,
@@ -50,16 +62,49 @@ More (or always open, with a switch in Settings):
   as its own PNG; export every drawing at once.
 - **Phone as a drawing pad:** draw on a phone or tablet and see it live on
   the computer, over your own Wi-Fi, linked with a 4-digit code.
-- **Friendly:** find any tool or setting by typing, first-use tips, Hindi
-  and English, light and dark, left-hand layout, large-text and
+- **Draw together:** two people on one drawing over the same Wi-Fi, with
+  no account and no internet. One starts and shows a 4-digit code; the
+  other joins and gets a copy. Strokes (each one as it ends), fills, new
+  layers, undo and redo go both ways. Moving, renaming or deleting layers,
+  filters, transforms and text stay on the screen they were made on until
+  the one who joined taps Get their drawing again. Undo takes back the
+  newest step on both screens, whoever made it.
+- **Practice:** timed poses (30 seconds to 5 minutes each, a new pose and
+  a new layer each time, from the app's own pose figure, so no outside
+  pictures) and straight-line and ellipse drills that score each stroke.
+- **Your own shortcuts:** set what each key, two-, three- and four-finger
+  tap, pen side button and mouse back or forward button does.
+- **Friendly:** find any tool or setting by typing, first-use tips, the
+  app in 26 languages, light and dark, left-hand layout, large-text and
   screen-reader support, buttons to zoom and turn with one finger.
 
 It builds for Android, iPhone and iPad, Mac, Windows and Linux (see
 [docs/TESTING.md](docs/TESTING.md)).
 
-Fonts: [Inter](https://github.com/rsms/inter) and
-[Space Grotesk](https://github.com/floriankarsten/space-grotesk), both under
-the SIL Open Font License 1.1 (see `assets/fonts`).
+## Languages
+
+The app's screens come in English, Hindi, Bengali, Marathi, Telugu, Tamil,
+Gujarati, Kannada, Malayalam, Odia, Punjabi, Urdu, Assamese, Nepali,
+Spanish, French, German, Portuguese, Russian, Arabic, Hebrew, Chinese
+(simplified), Japanese, Korean, Indonesian and Turkish. Settings > Language
+follows the phone by default. Urdu, Arabic and Hebrew lay the screens out
+right to left.
+
+**Translations other than Hindi are machine-made and cover the main screens
+only** (welcome, toolbars, menus, settings and the common buttons, about 180
+texts); everything else shows in English for now. They have not been checked
+by a native speaker. To check or add one, edit
+[lib/src/l10n_world.dart](lib/src/l10n_world.dart) (one list per language,
+in the same order as the English list at the top) or, for Hindi,
+[lib/src/l10n_hi.dart](lib/src/l10n_hi.dart).
+
+Fonts: [Inter](https://github.com/rsms/inter),
+[Space Grotesk](https://github.com/floriankarsten/space-grotesk) and the Noto
+fonts for other scripts ([notofonts](https://github.com/notofonts): Indian
+scripts, Arabic, Nastaliq Urdu, Hebrew, Thai, Lao, Khmer, Myanmar, Sinhala,
+Georgian, Armenian and Ethiopic), all under the SIL Open Font License 1.1
+(see `assets/fonts`). Chinese, Japanese and Korean use the system's own
+fonts, which every phone and computer has.
 
 ## Run it
 
