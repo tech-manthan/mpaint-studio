@@ -22,6 +22,7 @@ class AppSettings extends ChangeNotifier {
   ThemeMode _theme = ThemeMode.system;
   bool _leftHanded = false;
   bool _penOnly = false;
+  bool _palmRejection = true;
   bool _showTiming = false;
   bool _holdToPick = true;
   bool _viewButtons = false;
@@ -51,6 +52,10 @@ class AppSettings extends ChangeNotifier {
   set shortcuts(ShortcutMap v) => _set(() => _shortcuts = v);
   bool get leftHanded => _leftHanded;
   bool get penOnly => _penOnly;
+
+  /// Ignores a resting palm: wide touches, and touches while the pen is
+  /// down or has just lifted.
+  bool get palmRejection => _palmRejection;
   bool get showTiming => _showTiming;
   bool get holdToPick => _holdToPick;
 
@@ -107,6 +112,7 @@ class AppSettings extends ChangeNotifier {
   set theme(ThemeMode v) => _set(() => _theme = v);
   set leftHanded(bool v) => _set(() => _leftHanded = v);
   set penOnly(bool v) => _set(() => _penOnly = v);
+  set palmRejection(bool v) => _set(() => _palmRejection = v);
   set showTiming(bool v) => _set(() => _showTiming = v);
   set holdToPick(bool v) => _set(() => _holdToPick = v);
   set viewButtons(bool v) => _set(() => _viewButtons = v);
@@ -161,6 +167,7 @@ class AppSettings extends ChangeNotifier {
     };
     _leftHanded = j['leftHanded'] == true;
     _penOnly = j['penOnly'] == true;
+    _palmRejection = j['palmRejection'] != false;
     _showTiming = j['showTiming'] == true;
     _holdToPick = j['holdToPick'] != false;
     _viewButtons = j['viewButtons'] == true;
@@ -200,6 +207,7 @@ class AppSettings extends ChangeNotifier {
     },
     'leftHanded': _leftHanded,
     'penOnly': _penOnly,
+    'palmRejection': _palmRejection,
     'showTiming': _showTiming,
     'holdToPick': _holdToPick,
     'viewButtons': _viewButtons,

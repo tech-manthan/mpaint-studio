@@ -23,6 +23,9 @@ import 'package:mpaint_studio/src/studio_page.dart';
 import 'package:mpaint_studio/src/theme.dart';
 import 'package:mpaint_studio/src/ui.dart';
 import 'package:mpaint_studio/src/toolbars.dart';
+import 'package:mpaint_studio/src/storyboard.dart';
+import 'package:mpaint_studio/src/paper_sheet.dart';
+import 'package:mpaint_studio/src/shape_tool.dart';
 
 final _skip = Platform.environment['MPAINT_FFI_LIB'] == null ? 'needs MPAINT_FFI_LIB' : null;
 
@@ -1113,6 +1116,113 @@ void main() {
     return (page, tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).canvas);
   }
 
+  testWidgets('pen and shapes, paper, perspective and the storyboard', skip: _skip != null, (tester) async {
+    final (page, canvas) = await openStudio(tester, AppSettings.memory());
+    final layers = canvas.layers.length;
+    // A box dragged out goes on a new stroke layer as sharp lines.
+    page.debugStartShapes(ShapeKind.rect);
+    await tester.pump();
+    expect(find.byType(ShapeBar), findsOneWidget);
+    final view = tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView));
+    view.onCanvasDrag!(const Offset(200, 200), Offset.zero, MPaintDragPhase.start);
+    view.onCanvasDrag!(const Offset(500, 400), Offset.zero, MPaintDragPhase.move);
+    view.onCanvasDrag!(const Offset(500, 400), Offset.zero, MPaintDragPhase.end);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(canvas.layers.length, layers + 1);
+    final shapes = canvas.layers.last;
+    expect(shapes.strokes, isTrue);
+    expect(canvas.strokeOutlines(shapes.id).length, 1);
+    final px = canvas.snapshot();
+    int ink(int x, int y) =>
+        765 - px[(y * canvas.width + x) * 4] - px[(y * canvas.width + x) * 4 + 1] - px[(y * canvas.width + x) * 4 + 2];
+    expect(ink(350, 200), greaterThan(ink(40, 40) + 200), reason: 'the top edge');
+    expect(ink(350, 300), lessThan(ink(40, 40) + 10), reason: 'empty inside');
+    // The pen: three points, closed, then Done.
+    final s = page.debugShape as ShapeState;
+    s.kind = ShapeKind.pen;
+    for (final p in const [Offset(700, 200), Offset(900, 200), Offset(800, 380), Offset(700, 200)]) {
+      s
+        ..down(p, 10)
+        ..up();
+    }
+    expect(s.closed, isTrue);
+    await tester.runAsync(() => page.debugEndShapes() as Future<void>);
+    await tester.pump();
+    expect(find.byType(ShapeBar), findsNothing);
+    expect(canvas.strokeOutlines(shapes.id).length, 2);
+
+    // Paper: kept with the drawing and sent to the engine.
+    page.debugSearch('Paper');
+    await tester.pump();
+    expect(find.byType(PaperSheet), findsOneWidget);
+    await tester.tap(find.byKey(const Key('paper 5')));
+    await tester.pump();
+    expect(canvas.paper, MPaintPaper.sanded);
+    expect(canvas.paperStrength, greaterThan(0));
+    expect(canvas.appNotes, contains('sanded'));
+
+    // Perspective from the warp bar.
+    page.debugStartWarp(WarpKind.perspective);
+    await tester.pump();
+    expect(find.text('Perspective'), findsWidgets);
+    final warp = page.debugWarp as WarpState;
+    expect(warp.corners.length, 4);
+    await tester.tap(find.byTooltip('Cancel the warp'));
+    await tester.pump();
+
+    // The storyboard: panels, a shot note and a time.
+    page.debugSearch('Storyboard');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    expect(find.byType(StoryboardSheet), findsOneWidget);
+    final panels = canvas.layers.length;
+    await tester.tap(find.byKey(const Key('add panel')));
+    await tester.pump();
+    expect(canvas.layers.length, panels + 1);
+    await tester.enterText(find.byKey(Key('shot note ${panels + 1}')), 'The door opens');
+    await tester.tap(find.byKey(Key('longer ${panels + 1}')));
+    await tester.pump();
+    expect(canvas.appNotes, contains('The door opens'));
+    expect(canvas.appNotes, contains('2.5'));
+  });
+
+  testWidgets('a palm on the screen leaves no marks', skip: _skip != null, (tester) async {
+    final (_, canvas) = await openStudio(tester, AppSettings.memory());
+    final before = canvas.snapshot();
+    final centre = tester.getCenter(find.byType(MPaintCanvasView));
+    // A wide touch is a palm.
+    final palm = await tester.createGesture(kind: PointerDeviceKind.touch, pointer: 11);
+    await palm.downWithCustomEvent(
+      centre,
+      PointerDownEvent(pointer: 11, position: centre, kind: PointerDeviceKind.touch, radiusMajor: 40, radiusMinor: 30),
+    );
+    await palm.moveBy(const Offset(120, 30));
+    await palm.up();
+    await tester.pump();
+    expect(listEquals(before, canvas.snapshot()), isTrue, reason: 'the palm drew nothing');
+    // A finger still draws.
+    final finger = await tester.createGesture(kind: PointerDeviceKind.touch, pointer: 12);
+    await finger.down(centre);
+    for (var i = 0; i < 6; i++) {
+      await finger.moveBy(const Offset(20, 6));
+    }
+    await finger.up();
+    await tester.pump();
+    expect(listEquals(before, canvas.snapshot()), isFalse, reason: 'a finger still draws');
+    // While the pen is down, and just after, touches are palms.
+    final state = tester.state<MPaintCanvasViewState>(find.byType(MPaintCanvasView));
+    const touch = PointerDownEvent(pointer: 20, kind: PointerDeviceKind.touch);
+    expect(state.isPalm(touch), isFalse);
+    final pen = await tester.createGesture(kind: PointerDeviceKind.stylus, pointer: 13);
+    await pen.down(centre + const Offset(0, 200));
+    expect(state.isPalm(touch), isTrue);
+    await pen.up();
+    await tester.pump();
+    // Pen only and the palm switch are in More.
+    expect(tester.widget<MPaintCanvasView>(find.byType(MPaintCanvasView)).palmRejection, isTrue);
+  });
+
   testWidgets('practice: drills are scored stroke by stroke, poses come one after another', skip: _skip != null, (
     tester,
   ) async {
@@ -1274,7 +1384,7 @@ void main() {
         expect(Directionality.of(tester.element(find.byType(MPaintCanvasView))), TextDirection.rtl);
         expect(tester.takeException(), isNull);
         // The toolbars are in Arabic: layers is a button with its tooltip.
-      expect(find.text('الطبقات').evaluate().length + find.byTooltip('الطبقات').evaluate().length, greaterThan(0));
+        expect(find.text('الطبقات').evaluate().length + find.byTooltip('الطبقات').evaluate().length, greaterThan(0));
       },
     );
   }

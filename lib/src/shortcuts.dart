@@ -36,7 +36,8 @@ enum StudioAction {
   warp('Warp'),
   liquify('Liquify'),
   pixelArt('Pixel art mode'),
-  practice('Practice');
+  practice('Practice'),
+  shapes('Pen and shapes');
 
   const StudioAction(this.label);
   final String label;
@@ -143,6 +144,7 @@ final Map<String, StudioAction> defaultShortcuts = {
     (LogicalKeyboardKey.keyM, StudioAction.flipView),
     (LogicalKeyboardKey.keyR, StudioAction.rotateRight),
     (LogicalKeyboardKey.keyP, StudioAction.practice),
+    (LogicalKeyboardKey.keyU, StudioAction.shapes),
     (LogicalKeyboardKey.tab, StudioAction.hideBars),
     (LogicalKeyboardKey.bracketLeft, StudioAction.smaller),
     (LogicalKeyboardKey.bracketRight, StudioAction.bigger),

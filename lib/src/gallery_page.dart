@@ -54,8 +54,8 @@ class OpenDrawing extends GalleryResult {
   final File file;
 }
 
-/// Opens a file from elsewhere on the device (`.mpaint`, `.ora`, `.psd`,
-/// `.psb`, `.png`, `.jpg`) as a new drawing in My drawings.
+/// Opens a file from elsewhere on the device (`.mpaint`, `.ora`, `.kra`,
+/// `.psd`, `.psb`, `.png`, `.jpg`) as a new drawing in My drawings.
 class ImportDrawing extends GalleryResult {
   ImportDrawing(this.path, this.name);
   final String path;
@@ -268,7 +268,7 @@ class _GalleryPageState extends State<GalleryPage> {
       acceptedTypeGroups: [
         const XTypeGroup(
           label: 'Drawings',
-          extensions: ['mpaint', 'ora', 'psd', 'psb', 'png', 'jpg', 'jpeg'],
+          extensions: ['mpaint', 'ora', 'kra', 'psd', 'psb', 'png', 'jpg', 'jpeg'],
           uniformTypeIdentifiers: ['com.adobe.photoshop-image', 'public.png', 'public.jpeg', 'public.data'],
         ),
       ],
@@ -326,7 +326,7 @@ class _GalleryPageState extends State<GalleryPage> {
                         ),
                         ToolButton(
                           icon: 'folder',
-                          label: tr('Open a file: Photoshop, OpenRaster or a picture'),
+                          label: tr('Open a file: Photoshop, Krita, OpenRaster or a picture'),
                           onPressed: () => unawaited(_openFile()),
                         ),
                         if (widget.onExportAll != null && (entries?.length ?? 0) > 1)

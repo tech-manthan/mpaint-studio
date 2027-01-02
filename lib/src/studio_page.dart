@@ -39,6 +39,9 @@ import 'shortcuts.dart';
 import 'sprite_sheet.dart';
 import 'together.dart';
 import 'warp_tool.dart';
+import 'shape_tool.dart';
+import 'paper_sheet.dart';
+import 'storyboard.dart';
 import 'pad_link.dart';
 import 'pad_page.dart';
 import 'pose_figure.dart';
@@ -66,6 +69,8 @@ enum Panel {
   comps,
   comic,
   templates,
+  paper,
+  storyboard,
 }
 
 /// How the drawing screen is laid out.
@@ -723,6 +728,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     _cloneOffset = null;
     _notes = DrawingNotes.parse(canvas.appNotes);
     canvas.pixelView = _pixelArt;
+    _paper.applyTo(canvas);
     _applyBrush();
     canvas.fillGap = _settings.closeGaps ? (math.max(canvas.width, canvas.height) / 256).round().clamp(4, 24) : 0;
     _sound = null;
@@ -1889,6 +1895,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         c.liquifyMesh(wp.box, wp.cols, wp.rows, wp.mesh);
       case WarpKind.pins:
         c.liquifyPins(wp.pinsFrom, wp.pinsTo);
+      case WarpKind.perspective:
+        c.liquifyPerspective(wp.boxCorners, wp.corners);
     }
   }
 
@@ -1902,6 +1910,136 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     });
     _refreshReferenceSoon();
   }
+
+  // Paper: the surface every brush picks up, kept with the drawing.
+  PaperChoice get _paper => PaperChoice.fromNotes(_notes['paper']);
+
+  void _setPaper(PaperChoice p) {
+    final c = _canvas;
+    if (c == null) return;
+    _notes['paper'] = p.toNotes();
+    _writeNotes();
+    p.applyTo(c);
+    setState(() {});
+  }
+
+  // The pen and shapes tool.
+  ShapeState? _shape;
+  bool _shapeMore = false;
+  ShapeKind _lastShape = ShapeKind.pen;
+
+  @visibleForTesting
+  ShapeState? get debugShape => _shape;
+
+  @visibleForTesting
+  void debugStartShapes(ShapeKind kind) {
+    _startShapes();
+    _shape?.kind = kind;
+  }
+
+  @visibleForTesting
+  Future<void> debugEndShapes() => _endShapesAsync(keep: true);
+
+  void _startShapes() {
+    if (_canvas == null) return;
+    if (_tool == Tool.move) _endTransform(apply: true);
+    if (_liquifying) _endLiquify(keep: true);
+    if (_warp != null) _endWarp(keep: true);
+    _stopPlaying();
+    setState(() {
+      _shape = ShapeState(_lastShape);
+      _panel = Panel.none;
+      _showMore = false;
+      _picking = false;
+    });
+    _tipFor('shapes');
+  }
+
+  void _endShapes({required bool keep}) => unawaited(_endShapesAsync(keep: keep));
+
+  /// Keeps what was drawn with the pen and closes the tool.
+  Future<void> _endShapesAsync({required bool keep}) async {
+    final s = _shape;
+    if (s == null) return;
+    if (keep && s.kind == ShapeKind.pen && !s.isEmpty) await _commitShape(s);
+    _lastShape = s.kind;
+    if (!mounted) return;
+    setState(() {
+      _shape = null;
+      _shapeMore = false;
+    });
+  }
+
+  void _onShapeDrag(Offset at, Offset delta, MPaintDragPhase phase) {
+    final s = _shape;
+    if (s == null) return;
+    final scale = _viewKey.currentState?.view.scale ?? 1;
+    switch (phase) {
+      case MPaintDragPhase.start:
+        s.down(at, 24 / scale);
+      case MPaintDragPhase.move:
+        s.move(at);
+      case MPaintDragPhase.end:
+        // A dragged-out shape goes in straight away, and the tool stays on
+        // for the next one.
+        if (s.up()) unawaited(_commitShape(s).then((_) => mounted ? setState(s.clear) : null));
+      case MPaintDragPhase.cancel:
+        s
+          ..up()
+          ..from = null
+          ..to = null;
+    }
+    setState(() {});
+  }
+
+  /// Draws the shape's lines with the brush on a stroke layer (adding one
+  /// if the layer in use isn't), and its fill on a layer under that.
+  Future<void> _commitShape(ShapeState s) async {
+    final c = _canvas;
+    if (c == null) return;
+    final lines = s.outlines();
+    if (lines.isEmpty) return;
+    final fill = s.fill && s.kind != ShapeKind.line ? s.fillPath() : null;
+    if (!_onStrokeLayer) {
+      final id = c.addLayer(index: _layerIndex + 1);
+      c.setStrokeLayer(id, true);
+      c.renameLayer(id, tr('Shapes'));
+      _layer = id;
+      _refreshLayers();
+    }
+    final layer = _layer;
+    if (layer == null) return;
+    if (fill != null) {
+      final color = _color;
+      final px = await renderLayer(
+        Size(c.width.toDouble(), c.height.toDouble()),
+        (canvas) => canvas.drawPath(fill, Paint()..color = color),
+      );
+      if (px == null || !mounted || !identical(_canvas, c)) return;
+      final under = c.addLayer(index: _layerIndex);
+      c.renameLayer(under, tr('Shape fill'));
+      c.pasteRgba(px.rgba, px.width, px.height, layer: under);
+      _layer = layer;
+      _refreshLayers();
+    }
+    // Sharp corners: no smoothing while the lines go in.
+    c.setBrush(_brush.copyWith(smoothing: 0));
+    for (final (pts, _) in lines) {
+      c.beginStroke(layer: layer);
+      final v = Float32List(pts.length * sampleStride);
+      var t = 0.0;
+      for (final (i, p) in pts.indexed) {
+        if (i > 0) t += (p - pts[i - 1]).distance / 2;
+        v.setAll(i * sampleStride, [p.dx, p.dy, 1, 0, 0, t, SampleKind.mouse.toDouble()]);
+      }
+      c.pushSamples(v);
+      c.endStroke();
+    }
+    _applyBrush();
+    if (mounted) setState(() {});
+  }
+
+  int get _layerIndex => math.max(0, _layers.indexWhere((l) => l.id == _layer));
 
   void _onWarpDrag(Offset at, Offset delta, MPaintDragPhase phase) {
     final wp = _warp;
@@ -1976,6 +2114,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     if (_pixelArt) _paintPixelGrid(canvas, toScreen);
     if (_tool == Tool.lines) _paintLines(canvas, toScreen);
     _warp?.paint(canvas, toScreen);
+    _shape?.paint(canvas, toScreen, _color);
     final i = _drillScores.length;
     if (_practiceKind != null && i < _drills.length) {
       _drills[i].paint(canvas, toScreen, StudioColors.of(context).accent);
@@ -2330,6 +2469,154 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     onDrawing: () => unawaited(_showDrawingAsReference()),
     onClose: () => setState(() => _refOpen = false),
   );
+
+  // Storyboard: the animation's frames as panels, with shot notes and how
+  // long each one lasts.
+  StoryNotes get _story => StoryNotes.parse(_notes['story']);
+  Map<int, File> _storyThumbs = const {};
+  Directory? _storyThumbDir;
+
+  void _setShot(int layer, ShotNote note) {
+    final s = _story;
+    s.shots[layer] = note;
+    _notes['story'] = s.toJson();
+    _writeNotes();
+    setState(() {});
+  }
+
+  /// Opens the storyboard, showing one panel at a time.
+  void _openStoryboard() {
+    _openPanel(Panel.storyboard);
+    if (_panel != Panel.storyboard) return;
+    if (!_animating) {
+      _stopPlaying();
+      setState(() => _animating = true);
+      _showFrames();
+    }
+    unawaited(_refreshStoryThumbs());
+  }
+
+  /// Small pictures of the panels for the storyboard sheet.
+  Future<void> _refreshStoryThumbs() async {
+    final c = _canvas, store = _store;
+    if (c == null || store == null || _frames.isEmpty) return;
+    final ids = [for (final l in _frames) l.id];
+    final dir = Directory('${store.exports.path}/.story-${DateTime.now().microsecondsSinceEpoch}');
+    try {
+      await c.exportAnimation(dir.path, ids, fps: 1, maxSide: 240);
+    } on MPaintException {
+      return;
+    }
+    final paths = MPaintCanvas.timelapseFrames(dir.path);
+    if (!mounted || !identical(_canvas, c)) return;
+    final old = _storyThumbDir;
+    setState(() {
+      _storyThumbDir = dir;
+      _storyThumbs = {
+        for (final (i, id) in ids.indexed)
+          if (i < paths.length) id: File(paths[i].path),
+      };
+    });
+    if (old != null) unawaited(old.delete(recursive: true).then((_) {}, onError: (_) {}));
+  }
+
+  Widget _storyboardSheet() => StoryboardSheet(
+    panels: [for (final (i, l) in _frames.indexed) (l.id, l.name.isEmpty ? tr('Shot ${i + 1}') : l.name)],
+    notes: _story,
+    current: _layer,
+    thumbs: _storyThumbs,
+    hasSound: _sound != null,
+    onSound: () => unawaited(_pickSound()),
+    onPick: (id) {
+      setState(() => _layer = id);
+      _showFrames();
+    },
+    onNote: _setShot,
+    onAdd: () {
+      // A new panel goes after the last one.
+      final c = _canvas;
+      if (c == null) return;
+      final id = c.addLayer();
+      c.renameLayer(id, tr('Shot ${_frames.length + 1}'));
+      setState(() => _layer = id);
+      _refreshLayers();
+      _showFrames();
+      unawaited(_refreshStoryThumbs());
+    },
+    onVideo: () => unawaited(_shareAnimatic()),
+    onBoard: () => unawaited(_shareBoard()),
+    onClose: _closeAll,
+  );
+
+  /// The storyboard as a rough video: each panel held for its time, with
+  /// the sound under it.
+  @visibleForTesting
+  Future<File?> debugMakeAnimatic() => _makeAnimatic();
+
+  Future<File?> _makeAnimatic() async {
+    final c = _canvas, store = _store, f = _file;
+    if (c == null || store == null || f == null || _frames.isEmpty) return null;
+    final ids = [for (final l in _frames) l.id], story = _story;
+    final dir = Directory('${store.exports.path}/.animatic');
+    if (dir.existsSync()) await dir.delete(recursive: true);
+    await c.exportAnimation(dir.path, ids, fps: animaticFps.toDouble(), maxSide: 1080);
+    final paths = [for (final p in MPaintCanvas.timelapseFrames(dir.path)) p.path];
+    final out = store.exportFile(f, 'mp4');
+    final ok = await MPaintTimelapse.encodeVideo(
+      frames: animaticFrames(paths, [for (final id in ids) story[id].seconds]),
+      output: out.path,
+      fps: animaticFps,
+      holdLast: 0,
+      audio: _sound?.path,
+      audioStart: _sound?.offset ?? Duration.zero,
+    );
+    return ok ? out : null;
+  }
+
+  Future<void> _shareAnimatic() async {
+    try {
+      final out = await _makeAnimatic();
+      if (out == null) {
+        _toast(tr('Couldn\'t make the video on this device'));
+        return;
+      }
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'video/mp4')]));
+    } on MPaintException catch (e) {
+      _toast(tr('Couldn\'t export: ${e.message}'));
+    } on Object catch (e) {
+      _toast(tr('Couldn\'t share: $e'));
+    }
+  }
+
+  /// The storyboard as one page: every panel with its number, time and note.
+  @visibleForTesting
+  Future<File?> debugMakeBoard() => _makeBoard();
+
+  Future<File?> _makeBoard() async {
+    final c = _canvas, store = _store, f = _file;
+    if (c == null || store == null || f == null || _frames.isEmpty) return null;
+    final ids = [for (final l in _frames) l.id], story = _story;
+    final dir = Directory('${store.exports.path}/.board');
+    if (dir.existsSync()) await dir.delete(recursive: true);
+    await c.exportAnimation(dir.path, ids, fps: 1, maxSide: 960);
+    final pictures = [for (final p in MPaintCanvas.timelapseFrames(dir.path)) await File(p.path).readAsBytes()];
+    final png = await composeBoard(title: _title, pictures: pictures, notes: [for (final id in ids) story[id]]);
+    final out = store.exportFile(f, 'storyboard.png');
+    await out.writeAsBytes(png, flush: true);
+    return out;
+  }
+
+  Future<void> _shareBoard() async {
+    try {
+      final out = await _makeBoard();
+      if (out == null) return;
+      await SharePlus.instance.share(ShareParams(files: [XFile(out.path, mimeType: 'image/png')]));
+    } on MPaintException catch (e) {
+      _toast(tr('Couldn\'t export: ${e.message}'));
+    } on Object catch (e) {
+      _toast(tr('Couldn\'t share: $e'));
+    }
+  }
 
   /// The animation's frames: the layers, without layer masks.
   List<MPaintLayer> get _frames => [
@@ -3779,6 +4066,46 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         words: const ['pin', 'puppet warp', 'bend', 'pose', 'move part'],
       ),
       StudioCommand(
+        'Pen and shapes',
+        tools,
+        _startShapes,
+        words: const [
+          'pen tool',
+          'bezier',
+          'curve',
+          'vector',
+          'shape',
+          'rectangle',
+          'box',
+          'square',
+          'circle',
+          'oval',
+          'ellipse',
+          'star',
+          'polygon',
+          'line',
+        ],
+        keys: 'U',
+      ),
+      StudioCommand(
+        'Paper',
+        tools,
+        () => _openPanel(Panel.paper),
+        words: const ['paper', 'texture', 'grain', 'canvas', 'watercolour paper', 'tooth', 'surface'],
+      ),
+      StudioCommand(
+        'Storyboard',
+        tools,
+        _openStoryboard,
+        words: const ['storyboard', 'panels', 'shots', 'animatic', 'scene', 'board', 'film'],
+      ),
+      StudioCommand(
+        'Perspective distort',
+        layer,
+        () => _startWarp(WarpKind.perspective),
+        words: const ['perspective', 'four corners', 'corner pin', 'skew', 'distort', 'wall', 'sign', 'box'],
+      ),
+      StudioCommand(
         _pixelArt ? 'Turn off pixel art mode' : 'Pixel art mode',
         viewS,
         () => _setPixelArt(!_pixelArt),
@@ -3976,6 +4303,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         _setPixelArt(!_pixelArt);
       case StudioAction.practice:
         _openPractice();
+      case StudioAction.shapes:
+        _startShapes();
     }
   }
 
@@ -4078,7 +4407,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final bars = !_barsHidden;
     final moving = _tool == Tool.move;
     // Liquify's bar takes the selection bar's place.
-    final selecting = _tool == Tool.select || _liquifying || _warp != null;
+    final selecting = _tool == Tool.select || _liquifying || _warp != null || _shape != null;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     // Keep the fitted canvas clear of the bars, so strokes can start anywhere
@@ -4100,6 +4429,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       canvas: canvas,
       layer: _layer,
       penOnly: _settings.penOnly,
+      palmRejection: _settings.palmRejection,
       panWithMouse: _spaceHeld,
       panOnly: _hand,
       penResponse: _settings.penResponse,
@@ -4154,7 +4484,9 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         _rememberColor();
         _refreshReferenceSoon();
       },
-      onCanvasDrag: _warp != null
+      onCanvasDrag: _shape != null
+          ? _onShapeDrag
+          : _warp != null
           ? _onWarpDrag
           : _drills.isNotEmpty && _practiceKind != null
           ? _onDrillDrag
@@ -4163,7 +4495,7 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
           : _tool == Tool.lines
           ? _onLinesDrag
           : null,
-      overlay: _tool == Tool.lines || _warp != null || _pixelArt || _practiceKind != null
+      overlay: _tool == Tool.lines || _warp != null || _shape != null || _pixelArt || _practiceKind != null
           ? (canvas, toScreen) => _paintOverlay(canvas, toScreen)
           : null,
       ringRadius: _liquifying ? _liqSize : null,
@@ -4229,8 +4561,18 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         Form.phone => (size.height < 700 ? 100 : 130, size.height < 700 ? 76 : 96),
       },
     );
-    final warp = _warp;
-    final selBar = warp != null
+    final warp = _warp, shape = _shape;
+    final selBar = shape != null
+        ? ShapeBar(
+            state: shape,
+            more: _shapeMore,
+            onMore: () => setState(() => _shapeMore = !_shapeMore),
+            onChanged: () => setState(() {}),
+            onUndoPoint: () => setState(shape.undoPoint),
+            onCancel: () => _endShapes(keep: false),
+            onDone: () => _endShapes(keep: true),
+          )
+        : warp != null
         ? WarpBar(
             kind: warp.kind,
             meshSize: warp.cols,
@@ -4396,6 +4738,12 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         ? 'Drag the points to bend the layer'
         : _warp?.kind == WarpKind.pins
         ? 'Tap to put a pin, drag a pin to bend · tap a pin to take it away'
+        : _warp?.kind == WarpKind.perspective
+        ? 'Drag the four corners to put the layer in perspective'
+        : _shape?.kind == ShapeKind.pen
+        ? 'Tap for corners, drag for curves · tap the first point to close'
+        : _shape != null
+        ? 'Drag to draw the shape'
         : _liquifying
         ? 'Drag over the drawing to liquify it'
         : moving
@@ -4667,6 +5015,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: _setSymmetry,
         onClose: _closeAll,
       ),
+      Panel.paper => PaperSheet(
+        choice: _paper,
+        advanced: _settings.showAdvanced,
+        onChanged: _setPaper,
+        onClose: _closeAll,
+      ),
+      Panel.storyboard => _storyboardSheet(),
       Panel.guides => GuidesSheet(
         guides: _guides,
         canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),
@@ -4815,6 +5170,11 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
               onReference: _openReference,
               onModel: _toggleModel,
               onWarp: () => _startWarp(),
+              onPaper: () => _openPanel(Panel.paper),
+              onShapes: _startShapes,
+              onStoryboard: _openStoryboard,
+              palmRejection: _settings.palmRejection,
+              onPalmRejection: (v) => _settings.palmRejection = v,
               onPractice: _openPractice,
               onTogether: _openTogether,
               onPixelArt: () => _setPixelArt(!_pixelArt),
@@ -4956,7 +5316,8 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
     final left = _settings.leftHanded;
     final bars = !_barsHidden;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final moving = _tool == Tool.move, selecting = _tool == Tool.select || _liquifying || _warp != null;
+    final moving = _tool == Tool.move,
+        selecting = _tool == Tool.select || _liquifying || _warp != null || _shape != null;
     final actions = LaptopMenuActions(
       onNew: () => unawaited(_newDrawing()),
       onDrawings: () => unawaited(_showGallery()),
@@ -4997,6 +5358,10 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
       modelOpen: _modelOpen,
       onModel: _toggleModel,
       onWarp: () => _startWarp(),
+      onPerspective: () => _startWarp(WarpKind.perspective),
+      onPaper: () => _openPanel(Panel.paper),
+      onShapes: _startShapes,
+      onStoryboard: _openStoryboard,
       onPractice: _openPractice,
       onTogether: _openTogether,
       onPixelArt: () => _setPixelArt(!_pixelArt),
@@ -5208,6 +5573,13 @@ class _StudioPageState extends State<StudioPage> with WidgetsBindingObserver {
         onChanged: _setSymmetry,
         onClose: _closeAll,
       ),
+      Panel.paper => PaperSheet(
+        choice: _paper,
+        advanced: _settings.showAdvanced,
+        onChanged: _setPaper,
+        onClose: _closeAll,
+      ),
+      Panel.storyboard => _storyboardSheet(),
       Panel.guides => GuidesSheet(
         guides: _guides,
         canvasSize: Size(canvas.width.toDouble(), canvas.height.toDouble()),

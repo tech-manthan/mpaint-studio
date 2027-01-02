@@ -13,7 +13,9 @@ const Map<String, String> firstUseTips = {
   'layers': 'Tap a layer to paint on it. The menu on a layer has masks, groups and more.',
   'liquify': 'Drag to push the drawing. Twirl, pinch and expand work while you hold still.',
   'warp':
-      'Drag the mesh points to bend the layer. Pins: tap to put a pin, drag it, and pins you leave still hold that part.',
+      'Drag the mesh points to bend the layer. Pins: tap to put a pin, drag it, and pins you leave still hold that part. Perspective: drag the four corners to lay the layer on a wall or a box.',
+  'shapes':
+      'Pen: tap for corners, drag for smooth curves, tap the first point to close, then Done. Box, Oval, Star and Line: drag corner to corner. They go on a stroke layer, so they stay sharp and you can change them with Edit lines.',
   'pixel': 'Brushes now paint whole pixels. Zoom in to see the grid. Size 1 is one pixel.',
   'animation': 'Each layer is one frame. The faint red and green show the frames before and after.',
   'clone': 'Tap the spot to copy from, then paint somewhere else. Pick a new spot with the target button.',

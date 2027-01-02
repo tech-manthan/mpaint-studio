@@ -1455,6 +1455,11 @@ class MoreMenu extends StatelessWidget {
     this.onTogether,
     this.onPixelArt,
     this.pixelArt = false,
+    this.onPaper,
+    this.onShapes,
+    this.onStoryboard,
+    this.palmRejection = true,
+    this.onPalmRejection,
     this.onSearch,
     this.onNavigator,
     this.onClone,
@@ -1470,7 +1475,11 @@ class MoreMenu extends StatelessWidget {
     this.onPadHost,
     this.onPad,
   });
-  final bool penOnly, dark, timing, symmetryOn, guidesOn, wrapOn, checkOn;
+  final bool penOnly, dark, timing, symmetryOn, guidesOn, wrapOn, checkOn, palmRejection;
+
+  /// Paper texture, the vector pen and shapes, and storyboard panels.
+  final VoidCallback? onPaper, onShapes, onStoryboard;
+  final ValueChanged<bool>? onPalmRejection;
   final VoidCallback? onSearch, onNavigator, onClone, onWrap, onCheck, onComic, onTemplates, onHistory, onPose;
 
   /// Edit lines on a stroke layer (or start one).
@@ -1582,7 +1591,10 @@ class MoreMenu extends StatelessWidget {
               if (onCheck != null) row('eye', checkOn ? 'Check the colours (on)' : 'Check the colours', onCheck!),
               if (onReference != null) row('reference', 'Reference', onReference!),
               if (onModel != null) row('cube', '3D reference', onModel!),
+              if (onShapes != null) row('vector', 'Pen and shapes', onShapes!),
               if (onWarp != null) row('bend', 'Warp', onWarp!),
+              if (onPaper != null) row('brush', 'Paper', onPaper!),
+              if (onStoryboard != null) row('frames', 'Storyboard', onStoryboard!),
               if (onPractice != null) row('pose', 'Practice', onPractice!),
               if (onTogether != null) row('pad', 'Draw together', onTogether!),
               if (onPixelArt != null) row('grid', pixelArt ? 'Turn off pixel art mode' : 'Pixel art mode', onPixelArt!),
@@ -1598,6 +1610,7 @@ class MoreMenu extends StatelessWidget {
               if (onTimelapse != null) row('film', 'Watch timelapse', onTimelapse!),
               divider,
               toggle('Pen only', penOnly, onPenOnly),
+              if (onPalmRejection case final palm?) toggle('Ignore my palm', palmRejection, palm),
               toggle('Dark look', dark, onDark),
               toggle('Show timing', timing, onTiming),
               divider,

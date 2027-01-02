@@ -61,6 +61,10 @@ class LaptopMenuActions {
     this.onModel,
     this.modelOpen = false,
     this.onWarp,
+    this.onPerspective,
+    this.onPaper,
+    this.onShapes,
+    this.onStoryboard,
     this.onPractice,
     this.onTogether,
     this.onPixelArt,
@@ -95,6 +99,7 @@ class LaptopMenuActions {
   final ValueChanged<bool>? onAnimation;
   final bool animating;
   final VoidCallback? onLiquify, onReference, onModel, onWarp, onPixelArt, onPractice, onTogether;
+  final VoidCallback? onPerspective, onPaper, onShapes, onStoryboard;
   final bool referenceOpen, modelOpen, pixelArt;
 
   /// Opens the search over every tool and setting.
@@ -204,6 +209,10 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Adjust colours and filters…', a.onAdjust, shortcut: cmd(LogicalKeyboardKey.keyU)),
                   item('Liquify', a.onLiquify, shortcut: cmd(LogicalKeyboardKey.keyX, shift: true)),
                   if (a.onWarp != null) item('Warp…', a.onWarp),
+                  if (a.onPerspective != null) item('Perspective distort…', a.onPerspective),
+                  if (a.onShapes != null)
+                    item('Pen and shapes…', a.onShapes, shortcut: const SingleActivator(LogicalKeyboardKey.keyU)),
+                  if (a.onPaper != null) item('Paper…', a.onPaper),
                   item('Clone from another spot', a.onClone, shortcut: const SingleActivator(LogicalKeyboardKey.keyC)),
                   item('Edit lines', a.onLines, shortcut: const SingleActivator(LogicalKeyboardKey.keyA)),
                 ],
@@ -244,6 +253,7 @@ class LaptopMenuBar extends StatelessWidget {
                   item('Drawing guides…', a.onGuides),
                   item('Watch timelapse', a.onTimelapse),
                   if (a.onAnimation != null) check('Animation', a.animating, a.onAnimation!),
+                  if (a.onStoryboard != null) item('Storyboard…', a.onStoryboard),
                   if (a.onReference != null) check('Reference window', a.referenceOpen, (_) => a.onReference!()),
                   if (a.onModel != null) check('3D reference', a.modelOpen, (_) => a.onModel!()),
                   if (a.onPixelArt != null) check('Pixel art mode', a.pixelArt, (_) => a.onPixelArt!()),

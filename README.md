@@ -19,7 +19,18 @@ More (or always open, with a switch in Settings):
   liquify, and real wet watercolour that flows and dries with dark edges.
 - **Warp:** bend part of a drawing without redrawing it, with a mesh you
   drag (3, 4 or 5 points a side under More) or with puppet pins: pins you
-  leave still hold their part while you drag the others.
+  leave still hold their part while you drag the others. Perspective pins
+  a layer's four corners, to lay a drawing onto a wall, a box or a sign.
+- **Pen and shapes:** a Bezier pen (tap for corners, drag for curves, tap
+  the first point to close), lines, boxes, ovals, stars and polygons (points
+  or sides and a fill under More). They go on a stroke layer, so they stay
+  sharp in SVG and PDF and can be changed later with Edit lines.
+- **Paper:** draw on fine drawing paper, smooth card, rough watercolour,
+  canvas or sanded pastel paper; every brush picks up its texture (how
+  strongly under More).
+- **Palm rejection:** a resting hand leaves no marks: wide touches, and any
+  touch while the pen is down, are ignored, and Pen only lets just the pen
+  draw. Both are in More and Settings.
 - **Pixel art mode:** brushes paint solid whole pixels, the drawing shows
   sharp pixels and a pixel grid when zoomed in, and animations export as a
   sprite sheet (one PNG with every frame, plus the JSON frame list game
@@ -56,9 +67,13 @@ More (or always open, with a switch in Settings):
 - **Animation:** frames, onion skin, in-between frames, a sound track with
   its wave, GIF, MP4 with sound, APNG, PNG frames, flipbook PDF; timelapse
   of every drawing.
+- **Storyboard:** the frames as numbered panels with a shot note and a time
+  each, the total running time, a rough video (animatic) that holds each
+  panel for its time with the sound under it, and the whole board as one
+  picture with the notes.
 - **Files:** autosave, version history, a history slider, Recently
   deleted; PNG, JPEG, TIFF, PDF, OpenRaster and Photoshop (with layers, and
-  PSD opening); SVG and PDF with sharp lines from stroke layers; each layer
+  PSD opening); Krita files open with their layers; SVG and PDF with sharp lines from stroke layers; each layer
   as its own PNG; export every drawing at once.
 - **Phone as a drawing pad:** draw on a phone or tablet and see it live on
   the computer, over your own Wi-Fi, linked with a 4-digit code.

@@ -73,6 +73,12 @@ class SettingsPage extends StatelessWidget {
                   value: settings.penOnly,
                   onChanged: (v) => settings.penOnly = v,
                 ),
+                SwitchRow(
+                  label: tr('Ignore my palm'),
+                  sub: tr('A hand resting on the screen, or touching it while the pen draws, leaves no marks'),
+                  value: settings.palmRejection,
+                  onChanged: (v) => settings.palmRejection = v,
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(
